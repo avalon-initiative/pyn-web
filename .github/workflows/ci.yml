@@ -47,6 +47,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Library build, then a composing app built against the packed tarball.
+      - name: Package smoke
+        run: make smoke-package
+
   # Manual only: builds the image from a fresh dist/ and smoke-tests it read-only against a stub API.
   docker-build:
     if: github.event_name == 'workflow_dispatch'

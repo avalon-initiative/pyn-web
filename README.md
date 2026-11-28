@@ -26,13 +26,14 @@ app shows only the setup wizard, which needs the setup token from the server's l
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `npm run dev`                                                           | Dev server                                                         |
 | `npm run build`                                                         | Production build into `dist/`                                      |
+| `npm run build:lib`                                                     | Package build into `lib/` (ES module and type declarations)        |
 | `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` | Checks run in CI                                                   |
 | `npm run api:generate`                                                  | Regenerate the API client types from the server's OpenAPI document |
 | `npm run api:check`                                                     | Fail when the generated types are out of date                      |
 
 ## Releasing
 
-Tag-driven: `make release` opens a version-bump PR, `make release-publish` tags the merged commit, and the `v*` tag publishes the image `ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z>` and a GitHub Release with the built app. See [docs/releasing.md](docs/releasing.md).
+Tag-driven: `make release` opens a version-bump PR, `make release-publish` tags the merged commit, and the `v*` tag publishes the image `ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z>`, the npm package `@avalon-initiative/pyn-web` and a GitHub Release with the built app. See [docs/releasing.md](docs/releasing.md).
 
 ## Deployment
 
@@ -78,6 +79,32 @@ An account with no role in a repository, or any outsider to a private one, sees 
 ## Extending
 
 A separately built application can add routes, nav and account-menu entries at build time through `createPynApp`. See [docs/extending.md](docs/extending.md).
+
+## Use it as a package
+
+Each release also publishes `@avalon-initiative/pyn-web` to GitHub Packages: the app as a library, for a build that
+composes it with its own pages at build time. Nothing is loaded at runtime. Map the scope to the registry in the
+consuming project's `.npmrc` (a token with `read:packages` is needed even for public packages):
+
+```ini
+@avalon-initiative:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+```
+
+```bash
+export NODE_AUTH_TOKEN=$(gh auth token)
+npm install @avalon-initiative/pyn-web @avalon-initiative/pyn-common-ui vue vue-router
+npm install -D vite @vitejs/plugin-vue
+```
+
+`vue`, `vue-router` and `@avalon-initiative/pyn-common-ui` are peer dependencies: install them next to the package and
+dedupe `vue` and `vue-router` in the build. The package exports `createPynApp`, `EXTENSION_PREFIX`, `configureHost`, the
+session key, the API client (`api`, `call`, `ApiError`, `describeError`) and their types, and ships `min-server.json`
+(also importable as `@avalon-initiative/pyn-web/min-server.json`). The entry shapes, the reserved `/_/x` prefix and a
+full example are in [docs/extending.md](docs/extending.md).
+
+From a checkout, `make pack` builds `lib/` and produces the tarball without publishing, and `make smoke-package` builds a
+minimal composing app against it.
 
 ## License
 
