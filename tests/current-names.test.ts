@@ -1,3 +1,4 @@
+import { PynAudit, auditTimeLabel, formatDateTime } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -114,6 +115,32 @@ describe('current author names', () => {
     )
     expect(w.text()).toContain('alicia')
     expect(w.text()).toContain('written as alice')
+  })
+
+  it('audit passes the entry times to the log', async () => {
+    const times = { expires_at: '2026-10-08T19:00:00Z' }
+    const w = await view(
+      RepoAuditView,
+      {
+        entries: [
+          {
+            id: 1,
+            at: '2026-10-08T11:00:00Z',
+            actor: 'alice',
+            hash: 'a'.repeat(64),
+            action: 'checkout',
+            detail: 'a.umap',
+            path: 'a.umap',
+            times,
+          },
+        ],
+        next_before: null,
+      },
+      '/alice/game/audit',
+    )
+    expect(w.findComponent(PynAudit).props('entries')[0].times).toEqual(times)
+    expect(w.text()).toContain(auditTimeLabel('expires_at'))
+    expect(w.text()).toContain(formatDateTime(times.expires_at))
   })
 
   it('locks and members show the holder identity', async () => {
