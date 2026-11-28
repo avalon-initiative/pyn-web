@@ -7,6 +7,7 @@ import {
   PynRepoLanding,
   PynRepoForm,
   PynRepoList,
+  PynSubNav,
 } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -66,6 +67,43 @@ describe('repository list', () => {
     await flushPromises()
     expect(action(w).exists()).toBe(false)
     expect(w.findComponent(PynRepoList).props('repos')).toHaveLength(3)
+  })
+
+  it('narrows the list to the view chosen in the side navigation', async () => {
+    const mixed = [
+      ...sampleRepos,
+      {
+        ...sampleRepos[0],
+        id: 'repo-acme-site',
+        owner: 'acme',
+        owner_id: 'org-acme',
+        role: 'writer' as const,
+      },
+    ]
+    vi.mocked(reposApi.listRepos).mockResolvedValue(mixed)
+    const w = mount(ReposView, options())
+    await flushPromises()
+    const nav = w.findComponent(PynSubNav)
+    expect(nav.props('current')).toBe('all')
+    expect(nav.props('groups')[0].items.map((i: { href: string }) => i.href)).toEqual([
+      '/_/repos',
+      '/_/repos?view=yours',
+      '/_/repos?view=admin',
+    ])
+    expect(w.findComponent(PynRepoList).props('repos')).toHaveLength(4)
+    await router.push('/_/repos?view=admin')
+    await flushPromises()
+    expect(w.findComponent(PynSubNav).props('current')).toBe('admin')
+    expect(w.findComponent(PynRepoList).props('repos')).toHaveLength(3)
+    await router.push('/_/repos?view=yours')
+    await flushPromises()
+    expect(
+      w
+        .findComponent(PynRepoList)
+        .props('repos')
+        .map((r: { owner: string }) => r.owner),
+    ).not.toContain('acme')
+    await router.push('/_/repos')
   })
 })
 
