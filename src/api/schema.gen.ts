@@ -1671,6 +1671,23 @@ export interface paths {
     patch: operations['update_repo']
     trace?: never
   }
+  '/v1/repos/{owner}/{name}/archive': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    get: operations['download_archive']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/repos/{owner}/{name}/audit': {
     parameters: {
       query?: never
@@ -12067,6 +12084,72 @@ export interface operations {
       }
       /** @description repo_exists */
       409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  download_archive: {
+    parameters: {
+      query?: {
+        /** @description the branch to download; the default branch if omitted */
+        branch?: string
+        /** @description a branch, tag or commit id (or unique abbreviation) to download, tried in that order; excludes branch */
+        ref?: string
+      }
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description a ZIP of every file at the ref under one folder named like the file, `Content-Disposition: attachment; filename="<owner>-<repo>-<ref>.zip"` (characters other than letters, digits, `.`, `_` and `-` become `-`). Streamed: a failure after the first byte ends the response early instead of completing the archive. Carries `X-Pyn-Ref-Kind` and `X-Pyn-Ref-Commit` as `content` does */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/zip': string
+        }
+      }
+      /** @description invalid_request for ref with branch, ambiguous_commit for a ref abbreviating several commits */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description branch_not_found, or ref_not_found when ref names no branch, tag or commit */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description archive_too_large: more files or content bytes than the server's archive limits */
+      413: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the caller downloaded too many archives in the last minute; Retry-After says how many seconds to wait */
+      429: {
         headers: {
           [name: string]: unknown
         }

@@ -139,6 +139,12 @@ export const fetchSummary = (r: Repo, activity = 6, on?: string) =>
     }),
   )
 
+/** A plain link to the ZIP of `on` (default branch when omitted); the server names the file. */
+export function archiveHref(r: Repo, on?: string): string {
+  const q = on ? `?ref=${encodeURIComponent(on)}` : ''
+  return `/v1/repos/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.name)}/archive${q}`
+}
+
 export const compareBranch = (r: Repo, head: string) =>
   call<BranchComparison>(
     api.GET('/v1/repos/{owner}/{name}/compare', { params: { path: r, query: { head } } }),

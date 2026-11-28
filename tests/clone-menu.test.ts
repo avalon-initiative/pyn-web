@@ -75,7 +75,10 @@ async function open(path: string, permissions = ['read', 'lock'], org: unknown =
   return { w, router }
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 describe('clone menu', () => {
   it('offers the address and the command for a reader, in the landing toolbar', async () => {
@@ -83,7 +86,48 @@ describe('clone menu', () => {
     const clone = w.findComponent(PynCloneMenu)
     expect(clone.exists()).toBe(true)
     expect(clone.props('httpsUrl')).toBe(`${window.location.origin}/acme/game`)
-    expect(clone.props('command')).toBe('pyn clone acme/game')
+    expect(clone.props('command')).toBe(`pyn clone ${window.location.origin}/acme/game`)
+  })
+
+  it('has no SSH tab while the server has no SSH transport', async () => {
+    const { w } = await open('/acme/game')
+    const clone = w.findComponent(PynCloneMenu)
+    expect(clone.props('sshUrl')).toBeUndefined()
+    await clone.find('button[aria-haspopup]').trigger('click')
+    expect(clone.find('[role=tablist]').exists()).toBe(false)
+    expect(clone.find('input').element.value).toBe(`${window.location.origin}/acme/game`)
+  })
+
+  async function downloaded(path: string) {
+    const hrefs: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      hrefs.push(this.getAttribute('href') ?? '')
+    })
+    const { w } = await open(path)
+    const clone = w.findComponent(PynCloneMenu)
+    expect(clone.props('downloadZip')).toBe(true)
+    await clone.find('button[aria-haspopup]').trigger('click')
+    const row = clone.findAll('button').find((b) => b.text() === 'Download ZIP')!
+    await row.trigger('click')
+    return hrefs
+  }
+
+  it('downloads the ZIP of the default branch', async () => {
+    expect(await downloaded('/acme/game')).toEqual(['/v1/repos/acme/game/archive'])
+  })
+
+  it('downloads the ZIP of the branch in view', async () => {
+    expect(await downloaded('/acme/game?branch=dev')).toEqual([
+      '/v1/repos/acme/game/archive?ref=dev',
+    ])
+  })
+
+  it('downloads the ZIP of the tag in view', async () => {
+    expect(await downloaded('/acme/game?ref=rel/1.0')).toEqual([
+      '/v1/repos/acme/game/archive?ref=rel%2F1.0',
+    ])
   })
 
   it('is absent without read access', async () => {
@@ -99,7 +143,7 @@ describe('landing toolbar wiring', () => {
     expect(landing.props('branches')).toHaveLength(6)
     expect(landing.props('branchCount')).toBe(6)
     expect(landing.props('branchesHref')).toBe('/acme/game/branches')
-    expect(landing.props('cloneCommand')).toBe('pyn clone acme/game')
+    expect(landing.props('cloneCommand')).toBe(`pyn clone ${window.location.origin}/acme/game`)
   })
 
   it('switches the branch through the address on select', async () => {

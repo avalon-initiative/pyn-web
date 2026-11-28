@@ -133,7 +133,7 @@ mkdir -p /srv/pyn-web && tar -xzf pyn-web-<tag>.tar.gz -C /srv/pyn-web
 The app is static files. It calls the API at `location.origin` (`src/api/http.ts`), with paths under `/v1`, so the web
 root and the API must share one origin. Serve `/srv/pyn-web` with a web server or reverse proxy that:
 
-- proxies `/v1` and `/healthz` to `pyn-server`;
+- proxies `/v1`, `/openapi.json` and `/healthz` to `pyn-server`;
 - falls back to `index.html` for every other path (client-side routing, history mode).
 
 There is no build-time or runtime setting for a separate API origin.

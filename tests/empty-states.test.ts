@@ -264,8 +264,18 @@ describe('repository with no files yet', () => {
     const setup = w.findComponent(PynQuickSetup)
     expect(setup.exists()).toBe(true)
     expect(setup.props('httpsUrl')).toBe(`${window.location.origin}/acme/castle-quest`)
-    expect(setup.props('command')).toBe('pyn clone acme/castle-quest')
+    expect(setup.props('command')).toBe(`pyn clone ${window.location.origin}/acme/castle-quest`)
     expect(w.findComponent(PynBranchBar).exists()).toBe(false)
+    expect(w.findComponent(PynRepoLanding).props('downloadZip')).toBe(false)
+  })
+
+  it('says SSH is not supported yet on the SSH tab', async () => {
+    const w = await open([])
+    const setup = w.findComponent(PynQuickSetup)
+    expect(setup.props('sshUrl')).toBeUndefined()
+    const ssh = setup.findAll('[role=tab]').find((t) => t.text() === 'SSH')!
+    await ssh.trigger('click')
+    expect(setup.find('[data-ssh-unsupported]').exists()).toBe(true)
   })
 
   it('caps the recent activity at five items', async () => {
