@@ -1,7 +1,8 @@
 name: Release
 
 # Pushing a v<X.Y.Z>[-title] tag (created by `make release-publish`) builds the app and publishes
-# ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z> (the title stays in the git tag) and a GitHub Release (Latest when it is the highest version) with pyn-web-<tag>.tar.gz and SHA256SUMS.
+# ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z> (the title stays in the git tag), the npm package @avalon-initiative/pyn-web@<X.Y.Z>
+# to the registry set in env below, and a GitHub Release (Latest when it is the highest version) with pyn-web-<tag>.tar.gz and SHA256SUMS.
 on:
   push:
     tags: ["v*"]
@@ -12,6 +13,8 @@ permissions:
 
 env:
   IMAGE: ghcr.io/avalon-initiative/pyn-web
+  NPM_REGISTRY: https://npm.pkg.github.com
+  NPM_SCOPE: "@avalon-initiative"
 
 concurrency:
   group: release-${{ github.ref }}
@@ -63,7 +66,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # format, lint, typecheck, test, build, api drift and the public boundary.
+      # format, lint, typecheck, test, build, package build and smoke, api drift and the public boundary.
       - name: Checks
         run: bash scripts/release-checks.sh
 
@@ -73,6 +76,9 @@ jobs:
           tar -C dist -czf "release/pyn-web-${GITHUB_REF_NAME}.tar.gz" .
           cd release
           sha256sum "pyn-web-${GITHUB_REF_NAME}.tar.gz" > SHA256SUMS
+
+      - name: Pack the npm package
+        run: mkdir npm-package && npm pack --pack-destination npm-package
 
       - uses: actions/upload-artifact@v7
         with:
@@ -84,6 +90,12 @@ jobs:
         with:
           name: release-files
           path: release/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: npm-package/*.tgz
           if-no-files-found: error
 
   # The image holds the same dist/ the tarball was packed from. COPY-only, so one multi-platform build needs no emulation.
@@ -122,8 +134,43 @@ jobs:
           tags: ${{ needs.build.outputs.image_tags }}
           push: true
 
+  # Publishes the tarball the checks composed against. A backport gets the `backport` dist-tag so `latest` never moves back.
+  package:
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /scripts/
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: ${{ env.NPM_REGISTRY }}
+          scope: ${{ env.NPM_SCOPE }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+          path: npm-package
+
+      - name: Publish package
+        run: |
+          dist_tag=latest
+          [[ "$(bash scripts/release-latest.sh "$GITHUB_REF_NAME")" == "--latest" ]] || dist_tag=backport
+          npm publish npm-package/*.tgz --tag "$dist_tag"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   release:
-    needs: [build, image]
+    needs: [build, image, package]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

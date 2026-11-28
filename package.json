@@ -1,15 +1,35 @@
 {
-  "name": "pyn-web",
-  "private": true,
-  "license": "Apache-2.0",
+  "name": "@avalon-initiative/pyn-web",
   "version": "0.3.0",
+  "description": "pyn web app: the standard static build, and a library for composing the app with extra pages at build time.",
+  "license": "Apache-2.0",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/avalon-initiative/pyn-web.git"
+  },
+  "files": [
+    "lib",
+    "min-server.json"
+  ],
+  "main": "./lib/index.js",
+  "module": "./lib/index.js",
+  "types": "./lib/types/src/index.d.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./lib/types/src/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./min-server.json": "./min-server.json",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
   },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:lib": "vite build --mode lib && vue-tsc -p tsconfig.build.json",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint .",
@@ -19,13 +39,16 @@
     "api:generate": "node scripts/gen-api.mjs",
     "api:check": "node scripts/gen-api.mjs --check"
   },
-  "dependencies": {
+  "peerDependencies": {
     "@avalon-initiative/pyn-common-ui": "^0.1.63",
-    "openapi-fetch": "0.17.0",
-    "vue": "^3.5.46",
-    "vue-router": "^5.5.1"
+    "vue": "^3.5.0",
+    "vue-router": "^5.0.0"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
+    "@avalon-initiative/pyn-common-ui": "^0.1.63",
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^6.0.11",
@@ -40,6 +63,8 @@
     "typescript-eslint": "^8.74.0",
     "vite": "^8.3.8",
     "vitest": "^5.1.1",
+    "vue": "^3.5.46",
+    "vue-router": "^5.5.1",
     "vue-tsc": "^3.3.14"
   },
   "overrides": {

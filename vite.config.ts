@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
 
@@ -19,8 +20,13 @@ function revision(): string {
 
 const api = process.env.PYN_API ?? 'http://127.0.0.1:7878'
 
+// Peer and runtime dependencies stay imports, so a composing build resolves one copy of each.
+const external = Object.keys({ ...pkg.peerDependencies, ...pkg.dependencies })
+const isExternal = (id: string) => external.some((dep) => id === dep || id.startsWith(`${dep}/`))
+
 // Dev: /v1 is proxied to pyn-server so the browser needs no CORS.
-export default defineConfig({
+// `--mode lib` builds the package (lib/) from src/index.ts instead of the static site (dist/).
+export default defineConfig(({ mode }) => ({
   plugins: [vue()],
   define: {
     __WEB_VERSION__: JSON.stringify(pkg.version),
@@ -30,9 +36,22 @@ export default defineConfig({
   server: {
     proxy: { '/v1': api, '/healthz': api },
   },
+  build:
+    mode === 'lib'
+      ? {
+          outDir: 'lib',
+          lib: {
+            entry: resolve(import.meta.dirname, 'src/index.ts'),
+            formats: ['es' as const],
+            fileName: 'index',
+          },
+          sourcemap: true,
+          rollupOptions: { external: isExternal },
+        }
+      : {},
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/setup.ts'],
   },
-})
+}))

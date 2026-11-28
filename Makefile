@@ -7,7 +7,7 @@ LOG_DIR := $(RUN_DIR)/logs
 PID_FILE := $(PID_DIR)/pyn-web.pid
 LOG_FILE := $(LOG_DIR)/pyn-web.log
 
-.PHONY: install help build run start stop restart status test fmt fmt-check lint boundary-check check clean release-checks release release-skip-tests release-publish release-test
+.PHONY: install help build build-lib smoke-package pack run start stop restart status test fmt fmt-check lint boundary-check check clean release-checks release release-skip-tests release-publish release-test
 
 install:
 	npm install
@@ -16,6 +16,9 @@ help:
 	@echo "pyn-web — local dev commands"
 	@echo ""
 	@echo "  make build         build the project"
+	@echo "  make build-lib     build the npm package into lib/ (library build and type declarations)"
+	@echo "  make smoke-package build lib/, pack it and build a composing app against the tarball"
+	@echo "  make pack          build lib/ and produce the publishable tarball without publishing"
 	@echo "  make run           run in the foreground"
 	@echo "  make start         run in the background (pid/log under $(RUN_DIR)/)"
 	@echo "  make stop          stop what 'make start' started"
@@ -27,11 +30,21 @@ help:
 	@echo "  make lint          linter, type check and public-boundary check"
 	@echo "  make boundary-check  fail on private references or secrets in tracked files"
 	@echo "  make check         fmt-check + lint + test — what CI runs"
-	@echo "  make release VER=x.y.z TITLE=...  run release checks, bump version, commit, tag (docs/releasing.md)"
+	@echo "  make release VER=x.y.z TITLE=...  run release checks, bump version, open the release PR (docs/releasing.md)"
+	@echo "  make release-publish  tag the merged release commit; the tag publishes the image, package and release"
 	@echo "  make clean         remove build artifacts and PID/log files"
 
 build:
 	npm run build
+
+build-lib:
+	npm run build:lib
+
+smoke-package: build-lib
+	bash scripts/smoke-package.sh
+
+pack: build-lib
+	npm pack
 
 run:
 	npm run dev
@@ -85,7 +98,7 @@ boundary-check:
 check: fmt-check lint test
 
 clean:
-	rm -rf dist
+	rm -rf dist lib *.tgz
 	rm -rf $(RUN_DIR)
 
 release-checks:
@@ -99,6 +112,7 @@ release:
 release-skip-tests: export SKIP_CHECKS=1
 release-skip-tests: release
 
+# Tags the merged release commit; the tag runs the release workflow (image, npm package, GitHub Release).
 release-publish:
 	@bash scripts/release.sh publish
 
