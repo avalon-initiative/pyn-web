@@ -2,9 +2,7 @@ import {
   PynAccounts,
   PynAddAccount,
   PynEmailStatus,
-  PynButton,
   PynServerInvitations,
-  PynSettingsRow,
   PynViewError,
   PynViewNotice,
 } from '@avalon-initiative/pyn-common-ui'
@@ -15,7 +13,6 @@ import * as admin from '../src/api/admin'
 import { fetchRegistration } from '../src/api/auth'
 import { ApiError, describeError } from '../src/api/client'
 import { sessionKey } from '../src/state/context.state'
-import { emailFacts } from '../src/state/admin-settings.state'
 import { invitationTargets } from '../src/state/server-invitations.state'
 import { sessionOrgs, sessionRepos } from '../src/state/session-data.state'
 import AdminAccessView from '../src/views/AdminAccessView.vue'
@@ -265,51 +262,66 @@ describe('email status on Server access', () => {
   ] as const)('shows the %s mailer', async (mailer, verification, label) => {
     const w = await open(mailer, verification)
     const status = w.findComponent(PynEmailStatus)
-    expect(status.props()).toEqual({ mailer, verification })
+    expect(status.props()).toMatchObject({
+      mailer,
+      verification,
+      lastCheck: null,
+      lastFailure: null,
+      lastSentAt: null,
+      canTest: true,
+      testing: false,
+      testResult: null,
+    })
     expect(status.text()).toContain(label)
   })
 
-  const rows = (w: Awaited<ReturnType<typeof open>>) =>
-    w
-      .findAllComponents(PynSettingsRow)
-      .map((r) => [r.props('title'), r.text().slice(r.props('title').length).trim()])
-  const sendButton = (w: Awaited<ReturnType<typeof open>>) =>
-    w.findAllComponents(PynButton).find((b) => b.props('label') === 'Send a test email')!
+  const status = (w: Awaited<ReturnType<typeof open>>) => w.findComponent(PynEmailStatus)
 
-  it('shows the last check, failure and delivery', async () => {
+  it('passes the last check, failure and delivery', async () => {
+    const at = new Date().toISOString()
     const w = await open('smtp', true, {
-      last_check: { at: new Date().toISOString(), error: 'sign-in refused' },
-      last_failure: { at: new Date().toISOString(), error: 'connection reset' },
-      last_sent_at: null,
+      last_check: { at, error: 'sign-in refused' },
+      last_failure: { at, error: 'connection reset' },
+      last_sent_at: at,
     })
-    expect(rows(w).slice(0, 3)).toEqual([
-      ['Connection check', 'Failed just now: sign-in refused'],
-      ['Last failure', 'just now: connection reset'],
-      ['Last sent', 'Nothing sent since the server started'],
-    ])
+    expect(status(w).props()).toMatchObject({
+      lastCheck: { at, error: 'sign-in refused' },
+      lastFailure: { at, error: 'connection reset' },
+      lastSentAt: at,
+    })
   })
 
   it('sends a test email and rereads the status', async () => {
     const w = await open('smtp', true)
+    const at = new Date().toISOString()
     vi.mocked(admin.sendTestEmail).mockResolvedValue({ delivered: true, error: null })
     vi.mocked(admin.fetchAdminSettings).mockResolvedValue({
-      email: { mailer: 'smtp', verification: true, last_sent_at: new Date().toISOString() },
+      email: { mailer: 'smtp', verification: true, last_sent_at: at },
     } as never)
-    await sendButton(w).trigger('click')
+    status(w).vm.$emit('test')
     await flushPromises()
     expect(admin.sendTestEmail).toHaveBeenCalled()
-    expect(w.findComponent(PynViewNotice).text()).toContain('accepted for delivery')
-    expect(rows(w)[2]).toEqual(['Last sent', 'just now'])
+    expect(status(w).props()).toMatchObject({
+      testing: false,
+      testResult: { delivered: true, error: null },
+      lastSentAt: at,
+    })
   })
 
-  it('shows why the mailer refused the test email', async () => {
+  it('marks the panel busy while the test email is sent', async () => {
+    const w = await open('smtp', true)
+    vi.mocked(admin.sendTestEmail).mockReturnValue(new Promise(() => {}))
+    status(w).vm.$emit('test')
+    await flushPromises()
+    expect(status(w).props('testing')).toBe(true)
+  })
+
+  it('passes why the mailer refused the test email', async () => {
     const w = await open('smtp', true)
     vi.mocked(admin.sendTestEmail).mockResolvedValue({ delivered: false, error: 'mailbox full' })
-    await sendButton(w).trigger('click')
+    status(w).vm.$emit('test')
     await flushPromises()
-    const notice = w.findComponent(PynViewNotice)
-    expect(notice.props('tone')).toBe('danger')
-    expect(notice.text()).toContain('mailbox full')
+    expect(status(w).props('testResult')).toEqual({ delivered: false, error: 'mailbox full' })
   })
 
   it('shows the server message when no test email can be sent', async () => {
@@ -317,24 +329,10 @@ describe('email status on Server access', () => {
     vi.mocked(admin.sendTestEmail).mockRejectedValue(
       new ApiError(400, 'invalid_request', 'the mailer sends nothing'),
     )
-    await sendButton(w).trigger('click')
+    status(w).vm.$emit('test')
     await flushPromises()
     expect(w.findComponent(PynViewError).text()).toBe('the mailer sends nothing')
-  })
-
-  it('words a status with nothing recorded yet', () => {
-    expect(emailFacts({ mailer: 'smtp', verification: true }, new Date())).toEqual([
-      { title: 'Connection check', value: 'Not checked yet' },
-      { title: 'Last failure', value: 'None since the server started' },
-      { title: 'Last sent', value: 'Nothing sent since the server started' },
-    ])
-    const at = new Date().toISOString()
-    expect(
-      emailFacts(
-        { mailer: 'smtp', verification: true, last_check: { at, error: null } },
-        new Date(),
-      )[0].value,
-    ).toBe('Passed just now')
+    expect(status(w).props('testResult')).toBeNull()
   })
 
   it('omits the panel when the settings cannot be read', async () => {
