@@ -19,5 +19,6 @@ export function createPynApp(ext: PynExtension = {}, history: RouterHistory = cr
   return createApp(App, {
     navItems: ext.navItems ?? [],
     accountMenuItems: ext.accountMenuItems ?? [],
+    support: ext.support !== false,
   }).use(makeRouter(history, ext.routes ?? []))
 }

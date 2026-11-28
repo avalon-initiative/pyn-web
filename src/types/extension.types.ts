@@ -6,7 +6,7 @@ export interface AccountMenuItem extends MenuItem {
   onSelect?: () => void
 }
 
-/** Build-time additions to the app; every list is optional. */
+/** Build-time additions to the app; every field is optional. */
 export interface PynExtension {
   /** Top-level routes; each path must sit under EXTENSION_PREFIX. */
   routes?: RouteRecordRaw[]
@@ -14,4 +14,6 @@ export interface PynExtension {
   navItems?: NavItem[]
   /** Account-menu entries, listed after the built-in ones. */
   accountMenuItems?: AccountMenuItem[]
+  /** false hides the footer's support button; the target is fixed. */
+  support?: boolean
 }

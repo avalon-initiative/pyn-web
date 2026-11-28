@@ -14,6 +14,7 @@ LABEL org.opencontainers.image.title="pyn-web" \
 # The base entrypoint renders templates/*.template with these variables only, so nginx's own $variables are untouched
 ENV PYN_API_URL=http://pyn-core:7878 \
     PYN_FONT_SET=default \
+    PYN_SUPPORT=true \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
     NGINX_ENVSUBST_FILTER="^(PYN_API_URL|NGINX_LOCAL_RESOLVERS)"
 COPY docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template

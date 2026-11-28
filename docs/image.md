@@ -26,17 +26,19 @@ what it writes to: `/tmp` for nginx's temporary files, and `/etc/nginx/conf.d` (
 | `PYN_API_URL`        | `http://pyn-core:7878` | Address of the server (`scheme://host:port`, no path): one upstream. Resolved per request, so recreating the API container needs no restart.                                                                                                                                                                                                                                                    |
 | `PYN_FONT_SET`       | `default`              | Optional. Font set of the app: `default` (Geist), `arcade` (Pixelify Sans headings) or `system` (no font download). Blank means the default; case is ignored. A malformed value falls back to the default with a start-up warning, an unknown id with a console warning in the browser.                                                                                                         |
 | `PYN_ICON_PACK_FILE` | none                   | Optional. Path to a JSON file inside the container (mount it read-only) mapping icon names to SVG inner markup, Lucide-style element nodes or a Lucide icon object. Blank means the built-in icons, as does a file that is unreadable or not a JSON object (a start-up warning is printed). A name missing from the pack falls back to the bundled icons. Trusted input: it is drawn as markup. |
+| `PYN_SUPPORT`        | `true`                 | Optional. `false` (or `off`, `no`, `0`) hides the footer's support button, which opens the pyn project's Ko-fi page. Blank means `true`; case is ignored; any other value keeps it shown with a start-up warning. The target is fixed.                                                                                                                                                          |
 
-The font set and icon pack are read once when the container starts: change the variable or the file and restart the container, there is no server API for them. They reach the browser through `/config.json`, a small file the start-up script renders next to the configuration, and the app reads it before it mounts. A static host that serves `dist/` itself can place its own `config.json` at the web root:
+The font set, icon pack and support setting are read once when the container starts: change the variable or the file and restart the container, there is no server API for them. They reach the browser through `/config.json`, a small file the start-up script renders next to the configuration, and the app reads it before it mounts. A static host that serves `dist/` itself can place its own `config.json` at the web root:
 
 ```json
 {
   "font_set": "arcade",
-  "icon_pack": { "repo": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"3\" />" }
+  "icon_pack": { "repo": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"3\" />" },
+  "support": false
 }
 ```
 
-Both keys are optional, and a missing, unreadable or invalid file leaves the defaults in place. The faces ship inside the app and are served from its own origin.
+Every key is optional (`support` is a boolean), and a missing, unreadable or invalid file leaves the defaults in place. The faces ship inside the app and are served from its own origin.
 
 There is nothing else to set. Several servers are a load balancer's job, not this container's.
 
@@ -46,7 +48,7 @@ There is nothing else to set. Several servers are a load balancer's job, not thi
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `/v1/...`             | The API, streamed (no request or response buffering).                                                                    |
 | `/healthz`, `/readyz` | The API, unchanged status and body, `Cache-Control: no-store`, not buffered. The app's fallback page never answers them. |
-| `/config.json`        | The host configuration rendered at start (`font_set`, `icon_pack`), never cached.                                        |
+| `/config.json`        | The host configuration rendered at start (`font_set`, `icon_pack`, `support`), never cached.                             |
 | `/nginx-health`       | The container itself (`ok`), for its `HEALTHCHECK`. It does not depend on the API.                                       |
 | anything else         | The app; unknown paths get `index.html` so client routes work.                                                           |
 

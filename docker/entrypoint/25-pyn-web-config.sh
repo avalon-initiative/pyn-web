@@ -14,6 +14,15 @@ case "$font" in
     font=default ;;
 esac
 
+support=$(printf '%s' "${PYN_SUPPORT:-}" | tr 'A-Z' 'a-z')
+case "$support" in
+  ''|true|on|yes|1) support=true ;;
+  false|off|no|0) support=false ;;
+  *)
+    echo "pyn-web: PYN_SUPPORT '$support' is not true or false, showing the support button" >&2
+    support=true ;;
+esac
+
 if [ -n "${PYN_ICON_PACK_FILE:-}" ]; then
   if [ ! -r "$PYN_ICON_PACK_FILE" ]; then
     echo "pyn-web: cannot read PYN_ICON_PACK_FILE '$PYN_ICON_PACK_FILE', using the built-in icons" >&2
@@ -24,4 +33,4 @@ if [ -n "${PYN_ICON_PACK_FILE:-}" ]; then
   fi
 fi
 
-printf '{"font_set":"%s","icon_pack":%s}\n' "$font" "$pack" > "$out"
+printf '{"font_set":"%s","icon_pack":%s,"support":%s}\n' "$font" "$pack" "$support" > "$out"
