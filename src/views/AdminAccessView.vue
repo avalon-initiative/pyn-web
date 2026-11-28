@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import {
   PynAccessMode,
-  PynButton,
   PynEmailStatus,
-  PynSettingsRow,
-  PynSettingsSection,
   PynViewError,
   PynViewHeader,
-  PynViewNotice,
   PynViewStack,
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, onMounted, ref } from 'vue'
@@ -15,7 +11,6 @@ import { fetchAccessMode, fetchAdminSettings, sendTestEmail, setAccessMode } fro
 import { fetchRegistration } from '../api/auth'
 import { useAction } from '../state/action.state'
 import { accessChecklist } from '../state/access.state'
-import { emailFacts } from '../state/admin-settings.state'
 import type { AccessMode } from '@avalon-initiative/pyn-common-ui'
 import type { RegistrationInfo } from '../types/auth.types'
 import type { AdminSettings, ServerSetup } from '../types/admin.types'
@@ -30,10 +25,6 @@ const testResult = ref<{ delivered: boolean; error: string | null } | null>(null
 
 const checklist = computed(() =>
   setup.value ? accessChecklist(setup.value, registration.value) : [],
-)
-
-const facts = computed(() =>
-  emailSettings.value ? emailFacts(emailSettings.value, new Date()) : [],
 )
 
 const readEmail = async () => {
@@ -76,27 +67,18 @@ const change = (mode: AccessMode) =>
       @change="change"
     />
     <template v-if="emailSettings">
-      <PynEmailStatus :mailer="emailSettings.mailer" :verification="emailSettings.verification" />
-      <PynSettingsSection title="Email delivery">
-        <PynSettingsRow v-for="f in facts" :key="f.title" :title="f.title">
-          {{ f.value }}
-        </PynSettingsRow>
-        <PynSettingsRow title="Test email" help="Sends a message to your primary verified address.">
-          <PynButton
-            label="Send a test email"
-            variant="secondary"
-            :disabled="test.busy.value"
-            @click="sendTest"
-          />
-        </PynSettingsRow>
-      </PynSettingsSection>
+      <PynEmailStatus
+        :mailer="emailSettings.mailer"
+        :verification="emailSettings.verification"
+        :last-check="emailSettings.last_check ?? null"
+        :last-failure="emailSettings.last_failure ?? null"
+        :last-sent-at="emailSettings.last_sent_at ?? null"
+        can-test
+        :testing="test.busy.value"
+        :test-result="testResult"
+        @test="sendTest"
+      />
       <PynViewError v-if="test.error.value">{{ test.error.value }}</PynViewError>
-      <PynViewNotice v-else-if="testResult?.delivered" tone="success">
-        The test email was accepted for delivery.
-      </PynViewNotice>
-      <PynViewNotice v-else-if="testResult" tone="danger" title="The test email was not sent">
-        {{ testResult.error }}
-      </PynViewNotice>
     </template>
   </PynViewStack>
 </template>
