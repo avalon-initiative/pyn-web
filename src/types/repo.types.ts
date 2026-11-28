@@ -10,13 +10,15 @@ export type ActivePolicy = Schemas['ActivePolicy']
 export type BranchComparison = Schemas['BranchComparison']
 export type HistoryPage = Schemas['HistoryPage']
 export type Tag = Schemas['Tag']
+export type ReadRef = Schemas['ReadRef']
 export type CreateTagRequest = Schemas['CreateTagRequest']
 
 export interface HistoryQuery {
   path?: string
   filter?: string
   before?: string | null
-  branch?: string
+  /** A branch, tag or commit id. */
+  ref?: string
   limit?: number
   author?: string
   since?: string

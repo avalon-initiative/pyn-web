@@ -12,7 +12,7 @@ import { createMemoryHistory } from 'vue-router'
 import { createTag, deleteTag, getTag, listTags } from '../src/api/tags'
 import { makeRouter } from '../src/router'
 import { repoKey } from '../src/state/context.state'
-import { newestFirst, tagItem } from '../src/state/tags.state'
+import { newestFirst, tagHref, tagItem } from '../src/state/tags.state'
 import RepoTagsView from '../src/views/RepoTagsView.vue'
 import { repo as repoInfo, rootListing, summary } from './fixtures/landing-data'
 
@@ -94,6 +94,7 @@ async function openPage(
     permissions?: string[]
     frozen?: boolean
     url?: string
+    branches?: string[]
     postReply?: () => Promise<Response>
     deleteReply?: () => Promise<Response>
   } = {},
@@ -121,7 +122,9 @@ async function openPage(
           target: ref({ owner: 'acme', name: 'game' }),
           permissions: ref(opts.permissions ?? ['read', 'checkin']),
           frozen: ref(opts.frozen ?? false),
-          branches: ref([{ name: 'main', isDefault: true }]),
+          branches: ref(
+            (opts.branches ?? ['main']).map((name) => ({ name, isDefault: name === 'main' })),
+          ),
           reloadTags,
         },
       },
@@ -134,7 +137,7 @@ async function openPage(
 describe('tags page', () => {
   it('lists the tags in camelCase with the branches as targets', async () => {
     const { page } = await openPage()
-    expect(page.props('tags')).toEqual([tagItem(tag('v1'))])
+    expect(page.props('tags')).toEqual([{ ...tagItem(tag('v1')), href: '/acme/game?branch=v1' }])
     expect(page.props('branches')).toEqual([{ name: 'main', isDefault: true }])
     expect(page.props('loading')).toBe(false)
   })
@@ -146,6 +149,14 @@ describe('tags page', () => {
       expect(page.props('canCreate')).toBe(false)
       expect(page.props('canDelete')).toBe(false)
     }
+  })
+
+  it('links each tag row to its tree, by commit when a branch shares the name', async () => {
+    const { page } = await openPage({ branches: ['main', 'v1'] })
+    expect(page.props('tags')[0]!.href).toBe(`/acme/game?branch=${'c'.repeat(40)}`)
+    expect(tagHref({ owner: 'acme', name: 'game' }, tag('v2'), ['main'])).toBe(
+      '/acme/game?branch=v2',
+    )
   })
 
   it('starts filtered by the tag named in the address', async () => {
@@ -209,24 +220,40 @@ describe('tags page', () => {
 
 const repo = { ...repoInfo, owner: 'acme', name: 'game' }
 
-function stubServer() {
+// What the server resolves `ref` to: v1 and v2 are tags, anything else the branch.
+function readRef(url: string) {
+  const name = new URLSearchParams(url.split('?')[1]).get('ref') ?? 'main'
+  if (name === 'nope') return null
+  const kind = name.startsWith('v') ? 'tag' : 'branch'
+  return { kind, name, commit: 'c'.repeat(40) }
+}
+
+function stubServer(calls: string[] = []) {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => {
+      calls.push(url)
       const [path] = url.split('?')
+      const at = readRef(url)
+      const reads = ['tree', 'summary', 'history', 'history/authors']
+      if (reads.some((r) => path === `/v1/repos/acme/game/${r}`) && !at)
+        return json({ code: 'ref_not_found', message: 'x' }, 404)
       if (path === '/v1/session')
         return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
       if (path === '/v1/setup') return json({ initialised: true })
       if (path === '/v1/me') return json({ user: 'bob', admin: false })
       if (path === '/v1/server') return json({ version: '0', revision: 'x' })
       if (path === '/v1/repos/acme/game') return json(repo)
-      if (path === '/v1/repos/acme/game/me') return json({ permissions: ['read', 'checkin'] })
+      if (path === '/v1/repos/acme/game/me')
+        return json({ permissions: ['read', 'checkin', 'lock'] })
       if (path === '/v1/repos/acme/game/branches')
         return json([branch('main', true), branch('feature')])
       if (path === '/v1/repos/acme/game/tags') return json([tag('v1'), tag('v2')])
-      if (path === '/v1/repos/acme/game/tree') return json(rootListing)
-      if (path === '/v1/repos/acme/game/summary') return json(summary)
-      if (path === '/v1/repos/acme/game/history') return json({ revisions: [], next_cursor: null })
+      if (path === '/v1/repos/acme/game/tree') return json({ ...rootListing, ref: at })
+      if (path === '/v1/repos/acme/game/summary') return json({ ...summary, ref: at })
+      if (path === '/v1/repos/acme/game/history/authors') return json({ authors: [], ref: at })
+      if (path === '/v1/repos/acme/game/history')
+        return json({ revisions: [], next_cursor: null, ref: at })
       if (path === '/v1/orgs/acme') return json({ code: 'org_not_found' }, 404)
       if (path.startsWith('/v1/owners/')) return json({ frozen: false })
       return json({ code: 'not_found', message: 'x' }, 404)
@@ -235,7 +262,8 @@ function stubServer() {
 }
 
 async function openApp(path: string) {
-  stubServer()
+  const calls: string[] = []
+  stubServer(calls)
   const router = makeRouter(createMemoryHistory())
   await router.push(path)
   await router.isReady()
@@ -243,8 +271,11 @@ async function openApp(path: string) {
   const w = mount(App, { global: { plugins: [router] } })
   await flushPromises()
   await flushPromises()
-  return { w, router }
+  return { w, router, calls }
 }
+
+const reads = (calls: string[], p: string) =>
+  calls.filter((c) => c.split('?')[0] === `/v1/repos/acme/game/${p}`)
 
 const tagOptions = [
   { name: 'v1', createdAt: '2026-11-01T09:00:00Z' },
@@ -271,15 +302,63 @@ describe('tags in the pickers', () => {
     }
   })
 
-  it('opens the tags page on a chosen tag and switches branches as before', async () => {
-    const { w, router } = await openApp('/acme/game/history')
+  it('browses a chosen tag in place and switches branches as before', async () => {
+    const { w, router, calls } = await openApp('/acme/game/history')
     w.findComponent(PynBranchPicker).vm.$emit('select', 'feature', 'branch')
     await flushPromises()
     expect(router.currentRoute.value.query.branch).toBe('feature')
+    expect(w.findComponent(PynHistory).props('currentKind')).toBe('branch')
     w.findComponent(PynBranchPicker).vm.$emit('select', 'v1', 'tag')
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/acme/game/tags')
-    expect(router.currentRoute.value.query).toEqual({ q: 'v1' })
-    expect(w.findComponent(PynTagsPage).props('query')).toBe('v1')
+    expect(router.currentRoute.value.path).toBe('/acme/game/history')
+    expect(router.currentRoute.value.query).toEqual({ branch: 'v1' })
+    expect(reads(calls, 'history').pop()).toContain('ref=v1')
+    expect(w.findComponent(PynHistory).props('currentKind')).toBe('tag')
+    expect(w.findComponent(PynHistory).props('newBranchButton')).toBe(false)
+  })
+})
+
+describe('browsing at a tag', () => {
+  it('reads the landing at the tag and names it as a tag', async () => {
+    const { w, calls } = await openApp('/acme/game?branch=v1')
+    expect(reads(calls, 'tree').every((c) => c.includes('ref=v1'))).toBe(true)
+    expect(reads(calls, 'summary').every((c) => c.includes('ref=v1'))).toBe(true)
+    const landing = w.findComponent(PynRepoLanding)
+    expect(landing.props('currentKind')).toBe('tag')
+    expect(w.findComponent(PynBranchPicker).props('current')).toBe('v1')
+  })
+
+  it('accepts the ref under ?ref= as well', async () => {
+    const { w, calls } = await openApp('/acme/game/history?ref=v2')
+    expect(reads(calls, 'history').pop()).toContain('ref=v2')
+    expect(w.findComponent(PynHistory).props('currentKind')).toBe('tag')
+  })
+
+  it('hides locking and branching on a file at a tag, not on a branch', async () => {
+    const atTag = (await openApp('/acme/game/blob/a.txt?branch=v1')).w.findComponent(PynFileView)
+    expect(atTag.props('currentKind')).toBe('tag')
+    expect(atTag.props('lockable')).toBe(false)
+    expect(atTag.props('creatable')).toBe(false)
+    expect(atTag.props('newBranchButton')).toBe(false)
+    const onBranch = (await openApp('/acme/game/blob/a.txt?branch=feature')).w.findComponent(
+      PynFileView,
+    )
+    expect(onBranch.props('currentKind')).toBe('branch')
+    expect(onBranch.props('lockable')).toBe(true)
+    expect(onBranch.props('creatable')).toBe(true)
+    expect(onBranch.props('newBranchButton')).toBe(true)
+  })
+
+  it('reads content at the tag for the raw and download links', async () => {
+    const { w } = await openApp('/acme/game/blob/Game.uproject?branch=v1')
+    const links = w.findAll('a[href*="/content"]').map((a) => a.attributes('href'))
+    expect(links.length).toBeGreaterThan(0)
+    expect(links.every((h) => h?.includes('ref=v1'))).toBe(true)
+  })
+
+  it('shows the not-found state for a ref the server cannot find', async () => {
+    const { w } = await openApp('/acme/game?branch=nope')
+    expect(w.find('[data-unknown-branch]').text()).toContain('no branch, tag or commit named nope')
+    expect(w.findComponent(PynRepoLanding).exists()).toBe(false)
   })
 })

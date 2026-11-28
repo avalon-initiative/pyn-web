@@ -25,6 +25,7 @@ function stubServer(calls: string[]) {
     vi.fn((url: string) => {
       calls.push(url)
       const [path] = url.split('?')
+      if (url.includes('ref=gone')) return json({ code: 'ref_not_found', message: 'x' }, 404)
       if (path === '/v1/session')
         return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
       if (path === '/v1/setup') return json({ initialised: true })
@@ -95,7 +96,7 @@ describe('branch picker', () => {
     const { calls } = await open('/acme/game')
     const tree = ofPath(calls, '/v1/repos/acme/game/tree')
     expect(tree.length).toBeGreaterThan(0)
-    expect(tree.every((u) => !u.includes('branch='))).toBe(true)
+    expect(tree.every((u) => !u.includes('branch=') && !u.includes('ref='))).toBe(true)
   })
 
   it('selecting a branch updates the address and refetches the tree', async () => {
@@ -103,7 +104,7 @@ describe('branch picker', () => {
     w.findComponent(PynBranchPicker).vm.$emit('select', 'feature')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ branch: 'feature' })
-    expect(ofPath(calls, '/v1/repos/acme/game/tree').pop()).toContain('branch=feature')
+    expect(ofPath(calls, '/v1/repos/acme/game/tree').pop()).toContain('ref=feature')
     expect(w.findComponent(PynBranchPicker).props('current')).toBe('feature')
     w.findComponent(PynBranchPicker).vm.$emit('select', 'main')
     await flushPromises()
@@ -130,30 +131,31 @@ describe('branch picker', () => {
     await target?.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ branch: 'feature' })
-    expect(ofPath(calls, '/v1/repos/acme/game/tree').pop()).toContain('branch=feature')
+    expect(ofPath(calls, '/v1/repos/acme/game/tree').pop()).toContain('ref=feature')
     w.unmount()
     host.remove()
   })
 
   it('opens a linked branch and reads it on every page', async () => {
     const { router, calls } = await open('/acme/game?branch=feature')
-    expect(
-      ofPath(calls, '/v1/repos/acme/game/tree').every((u) => u.includes('branch=feature')),
-    ).toBe(true)
+    expect(ofPath(calls, '/v1/repos/acme/game/tree').every((u) => u.includes('ref=feature'))).toBe(
+      true,
+    )
     await router.push('/acme/game/history?branch=feature')
     await flushPromises()
-    expect(ofPath(calls, '/v1/repos/acme/game/history').pop()).toContain('branch=feature')
+    expect(ofPath(calls, '/v1/repos/acme/game/history').pop()).toContain('ref=feature')
     await router.push('/acme/game/blob/a.txt?branch=feature')
     await flushPromises()
-    expect(ofPath(calls, '/v1/repos/acme/game/tree').pop()).toContain('branch=feature')
+    expect(ofPath(calls, '/v1/repos/acme/game/tree').pop()).toContain('ref=feature')
   })
 
-  it('shows a message and a way back for an unknown branch', async () => {
-    const { w, calls } = await open('/acme/game?branch=gone')
-    const note = w.findComponent(PynViewSummary)
-    expect(note.text()).toContain('no branch named gone')
-    expect(note.find('a').attributes('href')).toBe('/acme/game')
-    expect(ofPath(calls, '/v1/repos/acme/game/tree')).toHaveLength(0)
+  it('shows a message and a way back when the server finds no such ref', async () => {
+    for (const path of ['/acme/game', '/acme/game/blob/a.txt', '/acme/game/history']) {
+      const { w } = await open(`${path}?branch=gone`)
+      const note = w.findComponent(PynViewSummary)
+      expect(note.text()).toContain('no branch, tag or commit named gone')
+      expect(note.find('a').attributes('href')).toBe(path)
+    }
   })
 
   it('leaves settings pages unaffected by a branch', async () => {
@@ -208,7 +210,7 @@ describe('branch-aware file page', () => {
     expect(
       links.some((h) => h.startsWith('/acme/game/history') && h.includes('branch=feature')),
     ).toBe(true)
-    expect(w.find('img[src*="/content"]').attributes('src')).toContain('branch=feature')
+    expect(w.find('img[src*="/content"]').attributes('src')).toContain('ref=feature')
   })
 
   it('links the default branch without a branch parameter', async () => {
@@ -218,7 +220,7 @@ describe('branch-aware file page', () => {
 })
 
 describe('branch-aware requests', () => {
-  it('pass the branch to the tree, content and history reads, and omit it when absent', async () => {
+  it('pass the ref to the tree, content and history reads, and omit it when absent', async () => {
     const calls: string[] = []
     vi.stubGlobal(
       'fetch',
@@ -230,11 +232,11 @@ describe('branch-aware requests', () => {
     const r = { owner: 'acme', name: 'game' }
     await fetchTree(r, 'src', 'feature')
     await fetchContent(r, 'a.txt', 100, undefined, 'feature')
-    await fetchHistory(r, { branch: 'feature' })
+    await fetchHistory(r, { ref: 'feature' })
     await fetchTree(r, 'src')
     await fetchContent(r, 'a.txt', 100)
     await fetchHistory(r)
-    expect(calls.map((c) => c.includes('branch=feature'))).toEqual([
+    expect(calls.map((c) => c.includes('ref=feature'))).toEqual([
       true,
       true,
       true,

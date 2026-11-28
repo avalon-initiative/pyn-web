@@ -383,6 +383,7 @@ describe('history view', () => {
       id,
       path: 'a.ts',
       author: 'alice',
+      commit: 'f'.repeat(40),
       content: '0'.repeat(64),
       message: `m${id}`,
       created_at: '2026-10-08T11:00:00Z',
@@ -438,7 +439,7 @@ describe('history view', () => {
     expect(w.text()).not.toContain('Load more')
   })
 
-  it('wires the branch picker and leaves the browse link off', async () => {
+  it('wires the branch picker and browses each row at its commit', async () => {
     const select = vi.fn()
     const fn = vi.fn((url: string, _init?: RequestInit) =>
       Promise.resolve(reply(url.includes('/authors') ? { authors: ['alice'] } : page([1], null))),
@@ -469,7 +470,8 @@ describe('history view', () => {
     expect(history.props('branchesHref')).toBe('/alice/game/branches')
     expect(history.props('users')).toEqual(['alice'])
     expect(history.props('range')).toBe('all')
-    expect(history.props('browseHref')).toBeUndefined()
+    const browse = history.props('browseHref')!
+    expect(browse({ id: 1, path: 'a.ts' } as never)).toBe(`/alice/game?branch=${'f'.repeat(40)}`)
     history.vm.$emit('selectBranch', 'feature', 'branch')
     expect(select).toHaveBeenCalledWith('feature', 'branch')
 

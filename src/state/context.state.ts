@@ -3,7 +3,7 @@ import type { AccountDeletionStatus } from '../api/account-deletion'
 import type { PynBranchCompare } from '@avalon-initiative/pyn-common-ui'
 import type { BranchSummary, LockInfo, OrgInfo } from '@avalon-initiative/pyn-common-ui'
 import type { RefKind, TagOption } from '@avalon-initiative/pyn-common-ui'
-import type { RepoDetails } from '../types/repo.types'
+import type { ReadRef, RepoDetails } from '../types/repo.types'
 
 export interface SessionContext {
   user: Ref<string>
@@ -33,8 +33,16 @@ export interface RepoContext {
   branches: ComputedRef<BranchSummary[]>
   branchesLoading?: Ref<boolean>
   branchesError?: Ref<string>
-  /** Switches the page to a branch through the address; a tag opens the tags page. */
+  /** Switches the page to a branch or a tag through the address. */
   selectBranch?: (name: string, kind?: RefKind) => unknown
+  /** What the file views read at, from their last response; a tag or commit is read-only. */
+  viewing?: {
+    kind: ComputedRef<RefKind | undefined>
+    onBranch: ComputedRef<boolean>
+    see: (r: ReadRef | undefined) => void
+    /** Reports `ref_not_found` to the repository page; false for any other error. */
+    fail: (e: unknown) => boolean
+  }
   /** Rereads the branch list, e.g. after one was created, renamed or deleted. */
   reloadBranches?: () => Promise<void>
   tags?: ComputedRef<TagOption[]>

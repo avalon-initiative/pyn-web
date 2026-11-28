@@ -27,7 +27,7 @@ import OwnerView from '../src/views/OwnerView.vue'
 import RepoFilesView from '../src/views/RepoFilesView.vue'
 import ReposView from '../src/views/ReposView.vue'
 import { invitations, orgs } from './fixtures/org-data'
-import { repo as landingRepo } from './fixtures/landing-data'
+import { repo as landingRepo, onMain } from './fixtures/landing-data'
 import { sampleRepos } from './fixtures/shell-data'
 
 vi.mock('../src/api/orgs')
@@ -232,7 +232,7 @@ describe('repository with no files yet', () => {
   const entry = (name: string, kind: 'file' | 'folder') =>
     ({ name, path: name, kind, mode: 'shared' }) as never
   const open = async (entries: never[], path = '', extra: Record<string, unknown> = {}) => {
-    vi.mocked(reposApi.fetchTree).mockResolvedValue({ path, entries })
+    vi.mocked(reposApi.fetchTree).mockResolvedValue({ path, entries, ref: onMain })
     vi.mocked(reposApi.fetchSummary).mockResolvedValue({
       default_branch: 'main',
       files: 0,

@@ -2,7 +2,13 @@ import type { FileRow, LockInfo, MyLock } from '@avalon-initiative/pyn-common-ui
 import type { FileEntry, FilePage, Me } from '../types/lock.types'
 import type { CheckinBody, CheckinResult, PolicyPreview } from '../types/policy.types'
 import type { InviteInfo, Member, RoleGrant } from '@avalon-initiative/pyn-common-ui'
-import type { AuditPage, BranchComparison, HistoryPage, HistoryQuery } from '../types/repo.types'
+import type {
+  AuditPage,
+  BranchComparison,
+  HistoryPage,
+  HistoryQuery,
+  ReadRef,
+} from '../types/repo.types'
 import {
   type AuditFilter,
   type FetchedContent,
@@ -125,17 +131,17 @@ export async function fetchFiles(r: Repo): Promise<FileRow[]> {
   return rows
 }
 
-export const fetchTree = (r: Repo, path = '', branch?: string) =>
-  call<TreeListing>(
+export const fetchTree = (r: Repo, path = '', on?: string) =>
+  call<TreeListing & { ref: ReadRef }>(
     api.GET('/v1/repos/{owner}/{name}/tree', {
-      params: { path: r, query: { path: blank(path), branch: blank(branch) } },
+      params: { path: r, query: { path: blank(path), ref: blank(on) } },
     }),
   )
 
-export const fetchSummary = (r: Repo, activity = 6, branch?: string) =>
+export const fetchSummary = (r: Repo, activity = 6, on?: string) =>
   call<RepoSummary>(
     api.GET('/v1/repos/{owner}/{name}/summary', {
-      params: { path: r, query: { activity, branch: blank(branch) } },
+      params: { path: r, query: { activity, ref: blank(on) } },
     }),
   )
 
@@ -150,10 +156,10 @@ export async function fetchContent(
   path: string,
   limit: number,
   revision?: number,
-  branch?: string,
+  on?: string,
 ): Promise<FetchedContent> {
   const { data } = await api.GET('/v1/repos/{owner}/{name}/content', {
-    params: { path: r, query: { path, revision, branch: blank(branch) } },
+    params: { path: r, query: { path, revision, ref: blank(on) } },
     parseAs: 'stream',
   })
   const reader = data?.getReader()
@@ -237,7 +243,7 @@ export const fetchHistory = (r: Repo, q: HistoryQuery = {}) =>
           path: blank(q.path),
           filter: blank(q.filter),
           before: blank(q.before),
-          branch: blank(q.branch),
+          ref: blank(q.ref),
           limit: q.limit,
           author: q.author ? [q.author] : undefined,
           since: blank(q.since),
@@ -246,10 +252,10 @@ export const fetchHistory = (r: Repo, q: HistoryQuery = {}) =>
     }),
   )
 
-export const historyAuthors = (r: Repo, branch?: string) =>
+export const historyAuthors = (r: Repo, on?: string) =>
   call<Schemas['HistoryAuthors']>(
     api.GET('/v1/repos/{owner}/{name}/history/authors', {
-      params: { path: r, query: { branch: blank(branch) } },
+      params: { path: r, query: { ref: blank(on) } },
     }),
   )
 

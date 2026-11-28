@@ -47,6 +47,7 @@ function stubServer(calls: string[], compare: () => Promise<Response>) {
     vi.fn((url: string) => {
       calls.push(url)
       const [path] = url.split('?')
+      if (url.includes('ref=gone')) return json({ code: 'ref_not_found', message: 'x' }, 404)
       if (path === '/v1/session')
         return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
       if (path === '/v1/setup') return json({ initialised: true })
@@ -175,7 +176,7 @@ describe('branch comparison', () => {
     expect(compares(explicit.calls)).toHaveLength(0)
     const gone = await open('/acme/game?branch=gone')
     expect(compares(gone.calls)).toHaveLength(0)
-    expect(gone.w.text()).toContain('no branch named gone')
+    expect(gone.w.text()).toContain('no branch, tag or commit named gone')
   })
 
   it('refetches on a branch change and on focus, not on a route change', async () => {
@@ -202,7 +203,7 @@ describe('branch summary', () => {
 
   it('carries the branch on a branch and shows it in the bar', async () => {
     const { w, calls } = await open('/acme/game?branch=feature')
-    expect(summaries(calls).every((c) => c.includes('branch=feature'))).toBe(true)
+    expect(summaries(calls).every((c) => c.includes('ref=feature'))).toBe(true)
     expect(w.findComponent(PynBranchBar).props('branch')).toBe('feature')
   })
 
