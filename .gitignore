@@ -1,5 +1,7 @@
 node_modules
 dist/
+lib/
+*.tgz
 
 # -----------------------------------------------------------------------------
 # Common patterns — OS junk, editors, secrets, scratch. Stack-specific entries

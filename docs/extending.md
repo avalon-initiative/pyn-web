@@ -7,12 +7,13 @@ no runtime loading: nothing is fetched from an address, and the extras are compi
 ## Entry point
 
 ```ts
-import { createPynApp, EXTENSION_PREFIX } from 'pyn-web'
+import { configureHost, createPynApp, EXTENSION_PREFIX } from '@avalon-initiative/pyn-web'
 import '@avalon-initiative/pyn-common-ui/tokens.css'
+import '@avalon-initiative/pyn-common-ui/fonts.css'
 import '@avalon-initiative/pyn-common-ui/global.css'
 import '@avalon-initiative/pyn-common-ui/style.css'
 
-createPynApp({
+const app = createPynApp({
   routes: [{ path: `${EXTENSION_PREFIX}/reports`, name: 'reports', component: ReportsView }],
   navItems: [
     { id: 'reports', label: 'Reports', href: `${EXTENSION_PREFIX}/reports`, icon: 'settings' },
@@ -21,10 +22,13 @@ createPynApp({
     { id: 'usage', label: 'Usage report', href: `${EXTENSION_PREFIX}/usage` },
     { id: 'help', label: 'Get help', onSelect: () => openHelp() },
   ],
-}).mount('#app')
+})
+void configureHost(app).then(() => app.mount('#app'))
 ```
 
 `createPynApp(extension?, history?)` returns the Vue app, not yet mounted. `src/main.ts` calls it with nothing.
+`configureHost(app)` applies the host's font set and icon pack from `/config.json` ([image.md](image.md)), as the
+standard app does; skip it when the build is not served by the image.
 
 ## Entry shapes
 
@@ -49,14 +53,24 @@ Pages render inside the shell, so they get the top bar and theme for free. A pag
 
 - the session: `inject(sessionKey)` gives `{ user, admin, expire }` (refs; call `expire()` when the server answers 401);
 - the API: `api` (typed `openapi-fetch` client, adds the CSRF header) and `call(request)` (unwraps the body and throws
-  `ApiError`); `describeError(e)` turns an error into text.
+  `ApiError`); `describeError(e)` turns an error into text; `Schemas` is the server's wire types.
 
 All are exported from the package root. The server stays the only authority: a page decides what to show, and the server
 re-checks every request ([trust-boundary.md](trust-boundary.md)).
 
 ## Consuming it
 
-The package is not built to a bundle; the root export (`exports["."]`) points at `src/index.ts`, so the consumer's Vite
-build with `@vitejs/plugin-vue` compiles `pyn-web` from source together with its own code. The consumer must resolve a
-single copy of `vue` and `vue-router` (`resolve.dedupe`), and imports the library CSS itself, as `src/main.ts` does.
+`@avalon-initiative/pyn-web` is published to GitHub Packages on every release tag (installing it is in the
+[README](../README.md#use-it-as-a-package)). The package is a library build of `src/index.ts`: one ES module
+(`lib/index.js`) with type declarations, plus `min-server.json`. `vue`, `vue-router` and `@avalon-initiative/pyn-common-ui`
+are peer dependencies and stay imports in the bundle, so the consumer installs them and its build resolves one copy of
+each (`resolve.dedupe: ['vue', 'vue-router']` in Vite). The consumer imports the library CSS itself, as `src/main.ts`
+does, and needs `@vitejs/plugin-vue` only for its own `.vue` files.
+
+The server-version warning is compiled in from the package's `min-server.json`; the file is also exported
+(`@avalon-initiative/pyn-web/min-server.json`) so the consumer's own release can state the same minimum.
+
 Presentation still belongs in `pyn-common-ui`: extra pages use its components and tokens.
+
+`scripts/smoke-package.sh` (`make smoke-package`, part of CI and the release checks) packs the package and builds a
+minimal composing app with one extension page against the tarball, offline; it is the reference setup.

@@ -2,8 +2,9 @@
 
 A release is a `v<X.Y.Z>[-title]` tag on a commit on `main`. The title is a free-text slug (`v1.0.0-first-stable`); it
 names the release and changes no flag. Pushing the tag runs `.github/workflows/release.yml`, which builds
-the app, publishes the container image `ghcr.io/avalon-initiative/pyn-web` and creates a GitHub Release with the tarball.
-pyn-web is an application, so nothing is published to a package registry. There is no `latest` tag.
+the app, publishes the container image `ghcr.io/avalon-initiative/pyn-web`, publishes the npm package
+`@avalon-initiative/pyn-web` to GitHub Packages (the app as a library for build-time composition, [extending.md](extending.md))
+and creates a GitHub Release with the tarball. There is no `latest` image tag.
 
 The web release is versioned independently of the server: its tag need not match any `pyn` server tag, and no release
 requires a specific server version. What the app needs is stated as `min_server`, below.
@@ -37,7 +38,7 @@ grows within `/v1`.
    ```
 
    It refuses unless you are on `main`, the tree is clean, `main` matches `origin/main` and `gh` is authenticated. It runs
-   `scripts/release-checks.sh` (format, lint, typecheck, tests, build, API drift, public boundary) unless
+   `scripts/release-checks.sh` (format, lint, typecheck, tests, build, package build and smoke, API drift, public boundary) unless
    [CI already passed on this tree](#when-the-checks-are-skipped), then creates
    `release-v<ver>`, bumps `package.json` and `package-lock.json`, commits `[RELEASE] - <tag>` and, on `y`, pushes
    the branch and opens the PR. `make release-skip-tests` (or `SKIP_CHECKS=1`) skips the checks and `FORCE_CHECKS=1` always runs them. The version must be greater
@@ -96,15 +97,20 @@ exists, locally or on origin.
 1. Checks the tagged commit is on `main` and the tag matches `package.json`.
 2. Picks the OpenAPI document: `docs/generated/openapi.json` of the `pyn` release named by `min_server` if it exists, else
    `pyn` `main` (as CI does). It never looks for a `pyn` tag equal to the web tag.
-3. Runs `scripts/release-checks.sh`, which includes `npm run build`.
-4. Packs `dist/` as `pyn-web-<tag>.tar.gz` and writes `SHA256SUMS`; both, and `dist/` itself, are handed to the later jobs.
+3. Runs `scripts/release-checks.sh`, which includes `npm run build`, `npm run build:lib` and the package smoke check
+   (`scripts/smoke-package.sh`).
+4. Packs `dist/` as `pyn-web-<tag>.tar.gz` and writes `SHA256SUMS`, and packs the npm package (`npm pack`, `lib/` and
+   `min-server.json`); these, and `dist/` itself, are handed to the later jobs.
 5. Builds the image from that same `dist/` for linux/amd64 and linux/arm64 and pushes `ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z>`.
    The Dockerfile only copies files (no Node, no registry token in the build), so the multi-platform build needs no
    emulation.
-6. Creates the GitHub Release with the tarball, `SHA256SUMS` and the body described above, once the image is pushed. It is
-   Latest only when its version is the highest.
+6. Publishes the packed npm package to GitHub Packages with the dist-tag `latest` when its version is the highest
+   (`scripts/release-latest.sh`), else `backport`, so `latest` never moves back.
+7. Creates the GitHub Release with the tarball, `SHA256SUMS` and the body described above, once the image and the package
+   are published. It is Latest only when its version is the highest.
 
-If a run fails after the image push, fix forward with a new patch version rather than re-tagging. After the first push the
+If a run fails after the image or package push, fix forward with a new patch version rather than re-tagging; a
+published package version cannot be published again. After the first push the
 org owner must set the `pyn-web` package on ghcr.io to public (GitHub Packages settings); it starts private.
 
 `docker-build` in `ci.yml` (manual `workflow_dispatch` only, never on pull requests) builds the image from a fresh build and
