@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { computed, inject, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   completeSetup,
@@ -71,6 +71,7 @@ import {
   securityNotice,
 } from './state/security-notice.state'
 import { selectAccountItem } from './state/extension.state'
+import { hostSupportKey, supportOptions } from './state/support.state'
 import type { AccountMenuItem } from './types/extension.types'
 import {
   PynAccessSessionBanner,
@@ -79,6 +80,7 @@ import {
   PynShell,
   PynSideRail,
   PynShortcutsHelp,
+  PynSupportDialog,
   PynSecondFactor,
   PynSignIn,
   PynTopBar,
@@ -105,12 +107,15 @@ import { helpHint, recoveryHint } from './state/two-factor.state'
 import type { RegistrationInfo, Session, SignInOptions } from './types/auth.types'
 
 const props = withDefaults(
-  defineProps<{ navItems?: NavItem[]; accountMenuItems?: AccountMenuItem[] }>(),
+  defineProps<{ navItems?: NavItem[]; accountMenuItems?: AccountMenuItem[]; support?: boolean }>(),
   {
     navItems: () => [],
     accountMenuItems: () => [],
+    support: true,
   },
 )
+const showSupport = props.support && inject(hostSupportKey, true)
+const supportOpen = ref(false)
 const router = useRouter()
 const route = useRoute()
 const user = ref('')
@@ -635,12 +640,20 @@ onMounted(async () => {
           label="Keyboard shortcuts"
           @close="palette.helpOpen.value = false"
         />
+        <PynSupportDialog
+          v-if="showSupport"
+          :open="supportOpen"
+          :options="supportOptions"
+          @close="supportOpen = false"
+        />
         <template #footer>
           <PynVersionFooter
             :web-version="webVersion"
             :web-revision="webRevision"
             :server-version="serverBuild?.version"
             :server-revision="serverBuild?.revision"
+            :support-button="showSupport ? {} : null"
+            @support="supportOpen = true"
           />
         </template>
       </PynShell>

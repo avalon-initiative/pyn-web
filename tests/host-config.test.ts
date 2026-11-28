@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
 import { fetchHostConfig } from '../src/api/host-config'
 import { applyHostConfig, parseHostConfig } from '../src/state/host-config.state'
+import { hostSupportKey } from '../src/state/support.state'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -17,27 +18,30 @@ const stubFetch = (res: Response | Error) =>
 
 describe('host configuration', () => {
   it('takes the default font set and no icon pack without a file', () => {
-    expect(parseHostConfig(undefined)).toEqual({ fontSet: 'default', iconPack: null })
-    expect(parseHostConfig([])).toEqual({ fontSet: 'default', iconPack: null })
+    const defaults = { fontSet: 'default', iconPack: null, support: true }
+    expect(parseHostConfig(undefined)).toEqual(defaults)
+    expect(parseHostConfig([])).toEqual(defaults)
   })
 
   it('accepts each shipped font set and an icon pack object', () => {
     for (const id of ['default', 'arcade', 'system'])
       expect(parseHostConfig({ font_set: id }).fontSet).toBe(id)
     const pack = { repo: '<rect width="4" height="4" />' }
-    expect(parseHostConfig({ font_set: 'arcade', icon_pack: pack })).toEqual({
+    expect(parseHostConfig({ font_set: 'arcade', icon_pack: pack, support: false })).toEqual({
       fontSet: 'arcade',
       iconPack: pack,
+      support: false,
     })
   })
 
-  it('drops an unknown font set and a malformed pack with a warning', () => {
+  it('drops an unknown font set, a malformed pack and a non-boolean support with a warning', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    expect(parseHostConfig({ font_set: 'comic', icon_pack: 'x' })).toEqual({
+    expect(parseHostConfig({ font_set: 'comic', icon_pack: 'x', support: 'no' })).toEqual({
       fontSet: 'default',
       iconPack: null,
+      support: true,
     })
-    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledTimes(3)
   })
 
   it('a null pack is no pack and stays quiet', () => {
@@ -49,13 +53,16 @@ describe('host configuration', () => {
   it('sets the font set on the root and provides the pack only when configured', () => {
     const root = document.createElement('html')
     const app = createApp({})
-    applyHostConfig(app, { fontSet: 'arcade', iconPack: null }, root)
+    applyHostConfig(app, { fontSet: 'arcade', iconPack: null, support: true }, root)
     expect(root.getAttribute('data-pyn-font-set')).toBe('arcade')
     expect(app._context.provides[PYN_ICON_PACK as symbol]).toBeUndefined()
+    expect(app._context.provides[hostSupportKey as symbol]).toBe(true)
+    const other = createApp({})
     const pack = { repo: '<circle r="2" />' }
-    applyHostConfig(app, { fontSet: 'system', iconPack: pack }, root)
+    applyHostConfig(other, { fontSet: 'system', iconPack: pack, support: false }, root)
     expect(root.getAttribute('data-pyn-font-set')).toBe('system')
-    expect(app._context.provides[PYN_ICON_PACK as symbol]).toBe(pack)
+    expect(other._context.provides[PYN_ICON_PACK as symbol]).toBe(pack)
+    expect(other._context.provides[hostSupportKey as symbol]).toBe(false)
   })
 
   it('reads /config.json and falls back when it is missing, not JSON or unreachable', async () => {

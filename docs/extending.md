@@ -27,8 +27,8 @@ void configureHost(app).then(() => app.mount('#app'))
 ```
 
 `createPynApp(extension?, history?)` returns the Vue app, not yet mounted. `src/main.ts` calls it with nothing.
-`configureHost(app)` applies the host's font set and icon pack from `/config.json` ([image.md](image.md)), as the
-standard app does; skip it when the build is not served by the image.
+`configureHost(app)` applies the host's font set, icon pack and support setting from `/config.json` ([image.md](image.md)),
+as the standard app does; skip it when the build is not served by the image.
 
 ## Entry shapes
 
@@ -37,9 +37,16 @@ standard app does; skip it when the build is not served by the image.
 | `routes`           | `RouteRecordRaw[]`  | Top-level records. `path` must be `EXTENSION_PREFIX` or below it; no `alias`.                                                            |
 | `navItems`         | `NavItem[]`         | `{ id, label, href, icon? }`, listed after the built-in entries. The entry is marked current on `href` and below it.                     |
 | `accountMenuItems` | `AccountMenuItem[]` | `MenuItem` plus `onSelect`. With `href` the item is a link; without it a button that runs `onSelect`. Listed after the built-in entries. |
+| `support`          | `boolean`           | `false` hides the footer's support button. Shown by default.                                                                             |
 
 `createPynApp` throws, naming the entry, when a route is outside the prefix, declares an alias or reuses a built-in
 route name, when an entry id is already taken, or when an `href` is not an internal path.
+
+## Support button
+
+The footer carries a "Support pyn" button that opens a dialog with the project's Ko-fi page (a link and a bundled QR code;
+no third-party script is loaded). It always points at the pyn project: a build can hide it with `support: false`, and a
+host with `PYN_SUPPORT=false` ([image.md](image.md)), but neither can change where it points.
 
 ## Reserved prefix
 

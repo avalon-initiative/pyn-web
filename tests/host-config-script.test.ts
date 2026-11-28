@@ -27,12 +27,12 @@ describe('25-pyn-web-config.sh', () => {
   it('writes the defaults when nothing is set or the values are blank', () => {
     for (const env of [
       {} as Record<string, string>,
-      { PYN_FONT_SET: '', PYN_ICON_PACK_FILE: '' },
+      { PYN_FONT_SET: '', PYN_ICON_PACK_FILE: '', PYN_SUPPORT: '' },
     ]) {
       const r = run(env)
       expect(r.status).toBe(0)
       expect(r.stderr).toBe('')
-      expect(r.config).toEqual({ font_set: 'default', icon_pack: null })
+      expect(r.config).toEqual({ font_set: 'default', icon_pack: null, support: true })
     }
   })
 
@@ -45,6 +45,16 @@ describe('25-pyn-web-config.sh', () => {
     expect(r.status).toBe(0)
     expect(r.stderr).toContain('PYN_FONT_SET')
     expect(r.config.font_set).toBe('default')
+  })
+
+  it('turns the support button off and keeps it on for an unknown value', () => {
+    for (const v of ['false', 'OFF', 'no', '0'])
+      expect(run({ PYN_SUPPORT: v }).config.support).toBe(false)
+    expect(run({ PYN_SUPPORT: 'True' }).config.support).toBe(true)
+    const r = run({ PYN_SUPPORT: 'maybe' })
+    expect(r.status).toBe(0)
+    expect(r.stderr).toContain('PYN_SUPPORT')
+    expect(r.config.support).toBe(true)
   })
 
   it('embeds a JSON object icon pack', () => {

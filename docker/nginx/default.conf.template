@@ -59,7 +59,7 @@ server {
         include snippets/security-headers.conf;
     }
 
-    # Written at start from PYN_FONT_SET and PYN_ICON_PACK_FILE; the app falls back to its defaults when it is missing.
+    # Written at start from PYN_FONT_SET, PYN_ICON_PACK_FILE and PYN_SUPPORT; the app falls back to its defaults when it is missing.
     location = /config.json {
         alias /etc/nginx/conf.d/config.json;
         default_type application/json;
