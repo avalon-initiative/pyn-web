@@ -5,7 +5,7 @@ import { ApiError } from '../api/client'
 import { fetchContent, fetchSummary, fetchTree } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { paletteKey, repoKey, sessionKey } from '../state/context.state'
-import { useBranch } from '../state/branch.state'
+import { useRefName } from '../state/branch.state'
 import { useHashScroll } from '../state/hash.state'
 import {
   fileBody,
@@ -31,6 +31,7 @@ const {
   branchesLoading,
   branchesError,
   selectBranch,
+  viewing,
   tags,
   tagsLoading,
   tagsError,
@@ -45,7 +46,7 @@ const route = useRoute()
 const origin = window.location.origin
 const slug = computed(() => `${target.value.owner}/${target.value.name}`)
 const path = computed(() => folderParam(route.params.path))
-const branch = useBranch()
+const branch = useRefName()
 const listing = ref<TreeListing | null>(null)
 const summary = ref<RepoSummary | null>(null)
 // The branch bar names summary.default_branch (on a branch, that branch).
@@ -109,12 +110,14 @@ async function refresh() {
         fetchSummary(target.value, undefined, b),
       ])
       if (p !== path.value || b !== branch.value) return
+      viewing?.see(tree.ref)
       listing.value = tree
       summary.value = sum
       locks.value = sum.locks
       missing.value = false
       await loadReadme(tree.entries, p)
     } catch (e) {
+      if (viewing?.fail(e)) return
       if (!(e instanceof ApiError && e.code === 'path_not_found')) throw e
       listing.value = null
       readme.value = null
@@ -161,6 +164,7 @@ onUnmounted(() => clearInterval(timer))
     :tags-error="tagsError || undefined"
     :tags-href="tagsHref"
     :tag-count="tagsLoading || tagsError ? undefined : tags?.length"
+    :current-kind="viewing?.kind.value"
     :https-url="permissions.includes('read') ? `${origin}/${slug}` : undefined"
     :clone-command="`pyn clone ${slug}`"
     :readme="readme"

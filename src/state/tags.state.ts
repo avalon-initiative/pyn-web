@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import type { TagItem, TagOption } from '@avalon-initiative/pyn-common-ui'
+import { treePath, type TagItem, type TagOption } from '@avalon-initiative/pyn-common-ui'
 import { describeError } from '../api/client'
 import type { Tag } from '../types/repo.types'
 
@@ -14,6 +14,11 @@ export function tagItem(t: Tag): TagItem {
     createdBy: t.created_by,
     committedAt: t.committed_at,
   }
+}
+
+/** The tag's tree; by commit when a branch of the same name would be read instead. */
+export function tagHref(r: { owner: string; name: string }, t: Tag, branches: string[]): string {
+  return treePath(r, '', branches.includes(t.name) ? t.commit : t.name)
 }
 
 /** Newest first, as the picker and the tags page list them; the server orders by name. */

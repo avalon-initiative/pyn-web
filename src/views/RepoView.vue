@@ -36,7 +36,7 @@ import {
 import { listPulls } from '../api/pulls'
 import { listTags } from '../api/tags'
 import { useAction } from '../state/action.state'
-import { useBranch, useBranches } from '../state/branch.state'
+import { useBranches, useRefName, useViewing } from '../state/branch.state'
 import { compareChanges, useBranchCompare } from '../state/compare.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { useOwnerFreeze } from '../state/freeze.state'
@@ -48,7 +48,7 @@ import { withPolicyTabs } from '../state/repo-tabs.state'
 import { isRepoOwner } from '../state/repo-access.state'
 import { lockHolders, railBranches } from '../state/repo-rail.state'
 import { useTags } from '../state/tags.state'
-import type { LockInfo, OrgInfo, RefKind, RepoFact } from '@avalon-initiative/pyn-common-ui'
+import type { LockInfo, OrgInfo, RepoFact } from '@avalon-initiative/pyn-common-ui'
 import type { RepoDetails } from '../types/repo.types'
 
 const route = useRoute()
@@ -78,21 +78,16 @@ const ownerAvatar = computed(() => repo.value?.owner_identity?.avatar_url ?? nul
 // A signed-out miss reads the same for a private and a missing repository.
 const gated = ref(false)
 const { error, attempt } = useAction()
-const branch = useBranch()
+const branch = useRefName()
 const picker = useBranches(target, listBranches)
+const viewing = useViewing(branch)
 const tagList = useTags(target, listTags)
 const tagsHref = computed(() => repoPath(target.value, 'tags'))
 
-// Content is read by branch only, so a tag opens on the tags page.
-function selectRef(name: string, kind: RefKind = 'branch') {
-  if (kind === 'tag') return router.push({ path: tagsHref.value, query: { q: name } })
-  return picker.select(name)
-}
+// The address names a tag the same way as a branch; the server tells them apart.
+const selectRef = (name: string) => picker.select(name)
 const compareHead = computed(() =>
-  picker.loaded.value &&
-  !picker.unknown.value &&
-  branch.value &&
-  branch.value !== picker.defaultName.value
+  branch.value && picker.has(branch.value) && branch.value !== picker.defaultName.value
     ? branch.value
     : undefined,
 )
@@ -253,6 +248,12 @@ provide(repoKey, {
   branchesLoading: picker.loading,
   branchesError: picker.error,
   selectBranch: selectRef,
+  viewing: {
+    kind: viewing.kind,
+    onBranch: viewing.onBranch,
+    see: viewing.see,
+    fail: viewing.fail,
+  },
   reloadBranches: picker.reload,
   tags: tagList.options,
   tagsLoading: tagList.loading,
@@ -327,12 +328,12 @@ const ownerHref = computed(() => (org.value ? orgPath(owner.value) : `/${owner.v
       <PynViewSummary v-if="!permissions.includes('read')">
         You have no role in this repository. Ask an admin to add you or send an invitation.
       </PynViewSummary>
-      <PynViewSummary v-else-if="picker.unknown.value" data-unknown-branch>
-        This repository has no branch named {{ route.query.branch }}. It may have been deleted or
+      <PynViewSummary v-else-if="viewing.missing.value" data-unknown-branch>
+        This repository has no branch, tag or commit named {{ branch }}. It may have been deleted or
         renamed.
         <PynViewAction :href="route.path" primary>Back to the default branch</PynViewAction>
       </PynViewSummary>
-      <template v-else-if="!picker.pending.value">
+      <template v-else>
         <PynBranchCompare
           v-if="showCompare && !landing"
           v-bind="compareProps"

@@ -9,6 +9,8 @@ type RepoSummary = Schemas['RepoSummary']
 
 export const now = new Date('2026-10-08T12:00:00Z')
 
+export const onMain: Schemas['ReadRef'] = { kind: 'branch', name: 'main', commit: 'a'.repeat(40) }
+
 export const repo: RepoDetails = {
   id: 'repo-castle-quest',
   owner_id: 'owner-acme',
@@ -90,10 +92,11 @@ export const rootEntries: TreeEntry[] = [
   },
 ]
 
-export const rootListing: TreeListing = { path: '', entries: rootEntries }
+export const rootListing: TreeListing = { path: '', entries: rootEntries, ref: onMain }
 
 export const folderListing: TreeListing = {
   path: 'Content/Levels',
+  ref: onMain,
   entries: [
     {
       name: 'Level01.umap',
@@ -114,6 +117,7 @@ export const folderListing: TreeListing = {
 }
 
 export const summary: RepoSummary = {
+  ref: onMain,
   default_branch: 'main',
   branch_count: 1,
   files: 5,

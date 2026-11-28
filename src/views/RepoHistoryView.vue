@@ -3,7 +3,7 @@ import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createBranch, fetchHistory, historyAuthors } from '../api/repos'
 import { useAction } from '../state/action.state'
-import { useBranch } from '../state/branch.state'
+import { useRefName } from '../state/branch.state'
 import { useBranchDialog } from '../state/branch-dialog.state'
 import { repoKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
@@ -15,11 +15,15 @@ import {
   type HistoryRange,
 } from '../state/history-filters.state'
 import type { Revision } from '@avalon-initiative/pyn-common-ui'
+import type { HistoryPage } from '../types/repo.types'
 import {
   PynBranchDialog,
   PynHistory,
+  blobPath,
   historyQuery,
+  parentOf,
   repoPath,
+  treePath,
 } from '@avalon-initiative/pyn-common-ui'
 
 const {
@@ -30,6 +34,7 @@ const {
   branchesLoading,
   branchesError,
   selectBranch,
+  viewing,
   reloadBranches,
   tags,
   tagsLoading,
@@ -38,8 +43,12 @@ const {
 } = inject(repoKey)!
 const route = useRoute()
 const router = useRouter()
-const branch = useBranch()
-const creatable = computed(() => canWrite(permissions.value.includes('checkin'), frozen.value))
+const branch = useRefName()
+const creatable = computed(
+  () =>
+    (viewing?.onBranch.value ?? true) &&
+    canWrite(permissions.value.includes('checkin'), frozen.value),
+)
 const dialog = useBranchDialog({
   create: async (name, from) => {
     await createBranch(target.value, name, from)
@@ -52,7 +61,7 @@ const filter = ref(path.value ? '' : String(route.query.filter ?? ''))
 const author = ref(path.value ? '' : String(route.query.author ?? ''))
 const range = ref<HistoryRange>(path.value ? 'all' : asRange(route.query.range))
 const authors = ref<string[] | null>(null)
-const revisions = ref<Revision[]>([])
+const revisions = ref<HistoryPage['revisions']>([])
 const cursor = ref<string | null>(null)
 const { busy, error, attempt } = useAction()
 const loading = ref(true)
@@ -66,12 +75,16 @@ async function load(more = false) {
   const ok = await attempt(async () => {
     const page = await fetchHistory(target.value, {
       path: path.value,
-      branch: branch.value,
+      ref: branch.value,
       filter: filter.value,
       before: more ? cursor.value : null,
       ...(path.value ? {} : { author: author.value, since }),
+    }).catch((e) => {
+      if (mine === seq && viewing?.fail(e)) return null
+      throw e
     })
-    if (mine !== seq) return
+    if (mine !== seq || !page) return
+    viewing?.see(page.ref)
     revisions.value = more ? [...revisions.value, ...page.revisions] : page.revisions
     cursor.value = page.next_cursor
   })
@@ -115,6 +128,15 @@ async function apply(
   await load()
 }
 
+// A commit id never moves, unlike the branch or tag in view.
+function browseHref(row: Revision) {
+  const rev = revisions.value.find((r) => r.id === row.id && r.path === row.path)
+  if (!rev) return ''
+  if (!path.value) return treePath(target.value, '', rev.commit)
+  if (rev.deleted) return treePath(target.value, parentOf(path.value), rev.commit)
+  return blobPath(target.value, path.value, rev.commit)
+}
+
 const users = computed(() =>
   path.value || !authors.value ? undefined : authorOptions(authors.value, author.value),
 )
@@ -143,6 +165,8 @@ onMounted(() => {
     :tags-loading="tagsLoading"
     :tags-error="tagsError || undefined"
     :tags-href="tagsHref"
+    :current-kind="viewing?.kind.value"
+    :browse-href="browseHref"
     :new-branch-button="creatable"
     :branches-href="branches?.length ? repoPath(target, 'branches') : undefined"
     :filter="filter"

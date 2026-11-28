@@ -8,7 +8,7 @@ import { createTag, deleteTag, listTags } from '../api/tags'
 import { useAction } from '../state/action.state'
 import { repoKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
-import { newestFirst, tagItem } from '../state/tags.state'
+import { newestFirst, tagHref, tagItem } from '../state/tags.state'
 import type { Tag } from '../types/repo.types'
 
 const { target, permissions, frozen, branches, reloadTags } = inject(repoKey)!
@@ -16,7 +16,10 @@ const route = useRoute()
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const page = ref(1)
 const tags = ref<Tag[]>([])
-const items = computed(() => tags.value.map(tagItem))
+const items = computed(() => {
+  const names = branches.value.map((b) => b.name)
+  return tags.value.map((t) => ({ ...tagItem(t), href: tagHref(target.value, t, names) }))
+})
 const loading = ref(true)
 const { error, attempt } = useAction()
 const writable = computed(() => canWrite(permissions.value.includes('checkin'), frozen.value))

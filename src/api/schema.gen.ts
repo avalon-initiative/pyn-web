@@ -3975,6 +3975,8 @@ export interface components {
       entries: components['schemas']['FileEntry'][]
       /** @description Pass as `after` to fetch the next page; null on the last page. */
       next_after: string | null
+      /** @description What the read was made at: the `ref` or `branch` asked for, resolved. */
+      ref: components['schemas']['ReadRef']
     }
     /** @description Distinct stored bytes of one top-level folder. */
     FolderUsage: {
@@ -4022,10 +4024,14 @@ export interface components {
     HistoryAuthors: {
       /** @description Account names as written in the revisions (what `author` filters on), sorted; a renamed account's older revisions keep its old name. */
       authors: string[]
+      /** @description What the read was made at: the `ref` or `branch` asked for, resolved. */
+      ref: components['schemas']['ReadRef']
     }
     HistoryPage: {
       /** @description Pass as `before` to fetch the next page (the next newer one with `path`, the next older one without); null on the last page. */
       next_cursor: string | null
+      /** @description What the read was made at: the `ref` or `branch` asked for, resolved. */
+      ref: components['schemas']['ReadRef']
       /** @description With `path`: that path's revisions, oldest first. Without: newest first. */
       revisions: components['schemas']['Revision'][]
     }
@@ -4950,6 +4956,17 @@ export interface components {
      * @enum {string}
      */
     ReadOnlySource: 'repository' | 'organization' | 'default'
+    /**
+     * @description A read target: a `ref` resolves to a branch, else a tag, else a commit id or unique abbreviation. Only a branch has
+     *     locks and takes writes; a tag or a commit is read-only.
+     */
+    ReadRef: {
+      /** @description The full id of the commit read, for a stable link; null only for a default branch with no commits. */
+      commit: string | null
+      kind: components['schemas']['RefKind']
+      /** @description The branch or tag name, or the full commit id. */
+      name: string
+    }
     ReadinessCheck: {
       /** @description Why the check failed; absent when it passed. */
       detail?: string | null
@@ -4971,6 +4988,8 @@ export interface components {
     RecoveryCodes: {
       recovery_codes: string[]
     }
+    /** @enum {string} */
+    RefKind: 'branch' | 'tag' | 'commit'
     RegisterPasskeyRequest: {
       ceremony: string
       credential: components['schemas']['PasskeyAttestationCredential']
@@ -5168,6 +5187,8 @@ export interface components {
       files: number
       /** @description Live locks with their holders, ordered by path. */
       locks: components['schemas']['Lock'][]
+      /** @description What `files`, `exclusive_files`, `shared_files` and `updated_at` describe: the `ref` or `branch` asked for, resolved. */
+      ref: components['schemas']['ReadRef']
       /** Format: int64 */
       shared_files: number
       /**
@@ -5776,6 +5797,8 @@ export interface components {
       entries: components['schemas']['TreeEntry'][]
       /** @description The listed folder; empty for the root. */
       path: string
+      /** @description What the read was made at: the `ref` or `branch` asked for, resolved. */
+      ref: components['schemas']['ReadRef']
     }
     /** @enum {string} */
     TreeMode: 'shared' | 'exclusive' | 'mixed'
@@ -12682,6 +12705,8 @@ export interface operations {
         revision?: number
         /** @description the branch whose revision is read when no revision is given; the default branch if omitted */
         branch?: string
+        /** @description a branch, tag or commit id (or unique abbreviation) whose revision is read when no revision is given, tried in that order; excludes branch */
+        ref?: string
         /** @description when present (any value, `download=1` by convention), the response carries `Content-Disposition: attachment` with the file's name */
         download?: string
       }
@@ -12714,7 +12739,16 @@ export interface operations {
           'application/octet-stream': string
         }
       }
-      /** @description revision_not_found or branch_not_found */
+      /** @description invalid_request for ref with branch, ambiguous_commit for a ref abbreviating several commits */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description revision_not_found, branch_not_found or ref_not_found */
       404: {
         headers: {
           [name: string]: unknown
@@ -12834,6 +12868,8 @@ export interface operations {
       query?: {
         /** @description the branch to read; the default branch if omitted */
         branch?: string
+        /** @description a branch, tag or commit id (or unique abbreviation) to read at, tried in that order; excludes branch */
+        ref?: string
         /** @description return paths after this one */
         after?: string
         /** @description page size, default 200, max 1000 */
@@ -12858,7 +12894,16 @@ export interface operations {
           'application/json': components['schemas']['FilePage']
         }
       }
-      /** @description branch_not_found */
+      /** @description invalid_request for ref with branch, ambiguous_commit for an abbreviation of several commits */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description branch_not_found, or ref_not_found when ref names no branch, tag or commit */
       404: {
         headers: {
           [name: string]: unknown
@@ -13020,6 +13065,8 @@ export interface operations {
       query?: {
         /** @description the branch to read; the default branch if omitted */
         branch?: string
+        /** @description a branch, tag or commit id (or unique abbreviation) to read at, tried in that order; excludes branch */
+        ref?: string
         /** @description one path's revisions, oldest first, paged; excludes filter */
         path?: string
         /** @description glob over paths for repository history; no slash matches at any depth */
@@ -13054,7 +13101,7 @@ export interface operations {
           'application/json': components['schemas']['HistoryPage']
         }
       }
-      /** @description invalid_request for a bad filter, cursor or timestamp, path combined with filter, or path combined with author, since or until */
+      /** @description invalid_request for a bad filter, cursor or timestamp, path combined with filter, path combined with author, since or until, or ref with branch; ambiguous_commit for a ref abbreviating several commits */
       400: {
         headers: {
           [name: string]: unknown
@@ -13063,7 +13110,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description branch_not_found */
+      /** @description branch_not_found, or ref_not_found when ref names no branch, tag or commit */
       404: {
         headers: {
           [name: string]: unknown
@@ -13079,6 +13126,8 @@ export interface operations {
       query?: {
         /** @description the branch to read; the default branch if omitted */
         branch?: string
+        /** @description a branch, tag or commit id (or unique abbreviation) to read at, tried in that order; excludes branch */
+        ref?: string
       }
       header?: never
       path: {
@@ -13099,7 +13148,16 @@ export interface operations {
           'application/json': components['schemas']['HistoryAuthors']
         }
       }
-      /** @description branch_not_found */
+      /** @description invalid_request for ref with branch, ambiguous_commit for an abbreviation of several commits */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description branch_not_found, or ref_not_found when ref names no branch, tag or commit */
       404: {
         headers: {
           [name: string]: unknown
@@ -15134,6 +15192,8 @@ export interface operations {
         activity?: number
         /** @description the branch the file counts and time describe; the default branch if omitted */
         branch?: string
+        /** @description a branch, tag or commit id (or unique abbreviation) to read at, tried in that order; excludes branch */
+        ref?: string
       }
       header?: never
       path: {
@@ -15154,7 +15214,16 @@ export interface operations {
           'application/json': components['schemas']['RepoSummary']
         }
       }
-      /** @description branch_not_found */
+      /** @description invalid_request for ref with branch, ambiguous_commit for an abbreviation of several commits */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description branch_not_found, or ref_not_found when ref names no branch, tag or commit */
       404: {
         headers: {
           [name: string]: unknown
@@ -15487,6 +15556,8 @@ export interface operations {
       query?: {
         /** @description the branch to read; the default branch if omitted */
         branch?: string
+        /** @description a branch, tag or commit id (or unique abbreviation) to read at, tried in that order; excludes branch */
+        ref?: string
         /** @description folder to list; the root if omitted or empty */
         path?: string
       }
@@ -15509,7 +15580,7 @@ export interface operations {
           'application/json': components['schemas']['TreeListing']
         }
       }
-      /** @description invalid_path, or the path is a file */
+      /** @description invalid_path, the path is a file, ref with branch, or ambiguous_commit for a ref abbreviating several commits */
       400: {
         headers: {
           [name: string]: unknown
@@ -15518,7 +15589,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description path_not_found or branch_not_found */
+      /** @description path_not_found, branch_not_found or ref_not_found */
       404: {
         headers: {
           [name: string]: unknown

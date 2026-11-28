@@ -6,7 +6,7 @@ import { checkout, createBranch, fetchContent, fetchPolicy, fetchTree } from '..
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
-import { useBranch } from '../state/branch.state'
+import { useRefName } from '../state/branch.state'
 import { useBranchDialog } from '../state/branch-dialog.state'
 import { useHashScroll } from '../state/hash.state'
 import { toggled } from '../state/file-tree.state'
@@ -41,6 +41,7 @@ const {
   branchesLoading,
   branchesError,
   selectBranch,
+  viewing,
   reloadBranches,
   tags,
   tagsLoading,
@@ -51,7 +52,7 @@ const user = inject(sessionKey)!.user
 const route = useRoute()
 const router = useRouter()
 const path = computed(() => folderParam(route.params.path))
-const branch = useBranch()
+const branch = useRefName()
 const entry = ref<TreeEntry | null>(null)
 const body = ref<FileBody | null>(null)
 const missing = ref(false)
@@ -64,8 +65,14 @@ const loaded = ref<Record<string, TreeEntry[]>>({})
 const expanded = ref<string[]>([])
 const treeLoading = ref<string[]>([])
 const tree = computed(() => Object.values(loaded.value).flat())
-const creatable = computed(() => canWrite(permissions.value.includes('checkin'), frozen.value))
-const lockable = computed(() => canWrite(permissions.value.includes('lock'), frozen.value))
+// A tag or a commit is read-only: no locking and no branching from the picker.
+const onBranch = computed(() => viewing?.onBranch.value ?? true)
+const creatable = computed(
+  () => onBranch.value && canWrite(permissions.value.includes('checkin'), frozen.value),
+)
+const lockable = computed(
+  () => onBranch.value && canWrite(permissions.value.includes('lock'), frozen.value),
+)
 let loadedRevision: number | null = null
 let timer: ReturnType<typeof setInterval> | undefined
 
@@ -90,7 +97,10 @@ async function loadRule(p: string) {
 // Another open folder that fails to read keeps what it had: the file itself does not depend on it.
 async function loadFolder(folder: string, b?: string) {
   const listing = await fetchTree(target.value, folder, b)
-  if (b === branch.value) loaded.value = { ...loaded.value, [folder]: listing.entries }
+  if (b === branch.value) {
+    loaded.value = { ...loaded.value, [folder]: listing.entries }
+    viewing?.see(listing.ref)
+  }
   return listing
 }
 
@@ -113,6 +123,7 @@ async function refresh() {
       }
       found = hit ?? undefined
     } catch (e) {
+      if (viewing?.fail(e)) return
       if (!(e instanceof ApiError && e.code === 'path_not_found')) throw e
     }
     if (p !== path.value || b !== branch.value) return
@@ -212,6 +223,7 @@ onUnmounted(() => clearInterval(timer))
     :tags-loading="tagsLoading"
     :tags-error="tagsError || undefined"
     :tags-href="tagsHref"
+    :current-kind="viewing?.kind.value"
     :branches-href="branches?.length ? repoPath(target, 'branches') : undefined"
     :creatable="creatable"
     :new-branch-button="creatable"
