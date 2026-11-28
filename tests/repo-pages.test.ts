@@ -28,7 +28,7 @@ import RepoHistoryView from '../src/views/RepoHistoryView.vue'
 import { repoKey, sessionKey } from '../src/state/context.state'
 import { internalPath } from '../src/state/links.state'
 import { releaseEach } from '../src/state/my-locks.state'
-import { sortRepos } from '../src/state/repo.state'
+import { inRepoView, repoView, sortRepos } from '../src/state/repo.state'
 import { makeRouter } from '../src/router'
 
 const now = new Date('2026-10-08T12:00:00Z')
@@ -64,6 +64,20 @@ describe('repo state', () => {
     expect(
       sortRepos([repo('bob', 'a'), repo('alice', 'z'), repo('alice', 'b')]).map((r) => r.name),
     ).toEqual(['b', 'z', 'a'])
+  })
+
+  it('reads the Repositories view and falls back to All', () => {
+    expect(repoView('admin')).toBe('admin')
+    expect(repoView('forks')).toBe('all')
+    expect(repoView(['yours'])).toBe('all')
+    expect(repoView(undefined)).toBe('all')
+  })
+
+  it('keeps own repositories for Yours and admin roles for Admin access', () => {
+    const repos = [repo('alice', 'a', 'reader'), repo('acme', 'b', 'admin'), repo('bob', 'c')]
+    expect(inRepoView(repos, 'yours', 'alice').map((r) => r.name)).toEqual(['a'])
+    expect(inRepoView(repos, 'admin', 'alice').map((r) => r.name)).toEqual(['b'])
+    expect(inRepoView(repos, 'all', 'alice')).toHaveLength(3)
   })
 })
 

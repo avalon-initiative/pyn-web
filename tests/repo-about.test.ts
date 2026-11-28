@@ -87,7 +87,9 @@ describe('repository rows', () => {
       updated_at: '2026-11-20T09:00:00Z',
     })
     vi.mocked(reposApi.listRepos).mockResolvedValue([repo])
-    const w = mount(ReposView, { global: { plugins: [makeRouter(createMemoryHistory())] } })
+    const w = mount(ReposView, {
+      global: { plugins: [makeRouter(createMemoryHistory())], provide: session },
+    })
     await flushPromises()
     expect(w.findComponent(PynRepoList).props('repos')[0]).toMatchObject({
       description: 'A castle game',
