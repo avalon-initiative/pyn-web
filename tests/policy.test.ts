@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { checkin, fetchFileEntry, putObject } from '../src/api/repos'
+import { checkin, checkout, fetchFileHead, putObject } from '../src/api/repos'
 import { ApiError } from '../src/api/client'
 import {
   EDIT_POLICY,
@@ -9,12 +9,7 @@ import {
 } from '../src/state/policy.state'
 import type { PolicyDeps } from '../src/state/policy.state'
 
-const entry = (revision: number | null) => ({
-  path: POLICY_PATH,
-  mode: 'shared' as const,
-  file_mode: '100644' as const,
-  revision,
-})
+const entry = (revision: number) => ({ revision, commit: `c${revision}` })
 
 function setup(over: Partial<PolicyDeps> = {}, perms = [EDIT_POLICY]) {
   const deps: PolicyDeps = {
@@ -35,6 +30,7 @@ describe('policy editor state', () => {
     expect(deps.read).toHaveBeenCalledWith(3)
     expect(ed.text.value).toBe('[rules]\n')
     expect(ed.revision.value).toBe(3)
+    expect(ed.commit.value).toBe('c3')
     expect(ed.dirty.value).toBe(false)
   })
 
@@ -42,6 +38,7 @@ describe('policy editor state', () => {
     const { deps, ed } = setup({ entry: vi.fn().mockResolvedValue(null) })
     await ed.load()
     expect(deps.read).not.toHaveBeenCalled()
+    expect(ed.commit.value).toBeNull()
     ed.text.value = 'x'
     await ed.save('add')
     expect(deps.checkin).toHaveBeenCalledWith({
@@ -131,24 +128,42 @@ describe('policy api calls', () => {
   const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('finds the policy entry with a cursor just before its path', async () => {
-    const fn = vi
-      .fn()
-      .mockResolvedValue(
-        reply(200, { entries: [{ path: POLICY_PATH, revision: 2 }], next_after: null }),
-      )
+  const lastChange = { id: 2, commit: 'c2' }
+
+  it('reads the head revision and commit from the parent folder', async () => {
+    const fn = vi.fn().mockResolvedValue(
+      reply(200, {
+        path: '.pyn',
+        entries: [{ path: POLICY_PATH, kind: 'file', last_change: lastChange }],
+        ref: { kind: 'branch', name: 'main', commit: 'c9' },
+      }),
+    )
     vi.stubGlobal('fetch', fn)
-    expect((await fetchFileEntry(r, POLICY_PATH))?.revision).toBe(2)
-    const url = String(fn.mock.calls[0][0])
-    expect(url).toContain('after=.pyn%2Fpyn.tom&limit=1')
+    expect(await fetchFileHead(r, POLICY_PATH)).toEqual({ revision: 2, commit: 'c2' })
+    expect(String(fn.mock.calls[0][0])).toContain('/tree?path=.pyn')
   })
 
-  it('has no entry when the next path is another file', async () => {
+  it('has no head when the file or its folder is missing', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(reply(200, { entries: [{ path: 'a.txt' }], next_after: null })),
+      vi.fn().mockResolvedValue(reply(200, { path: '.pyn', entries: [{ path: '.pyn/ignore' }] })),
     )
-    expect(await fetchFileEntry(r, POLICY_PATH)).toBeNull()
+    expect(await fetchFileHead(r, POLICY_PATH)).toBeNull()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(reply(404, { code: 'path_not_found', message: 'no' })),
+    )
+    expect(await fetchFileHead(r, POLICY_PATH)).toBeNull()
+  })
+
+  it('sends the base commit and branch when locking, and neither when absent', async () => {
+    const fn = vi.fn().mockImplementation(() => Promise.resolve(reply(200, {})))
+    vi.stubGlobal('fetch', fn)
+    await checkout(r, 'a.bin', 'abc123', 'dev')
+    await checkout(r, 'a.bin', null)
+    const body = (i: number) => JSON.parse(fn.mock.calls[i][1].body)
+    expect(body(0)).toEqual({ path: 'a.bin', base_commit: 'abc123', branch: 'dev' })
+    expect(body(1)).toEqual({ path: 'a.bin' })
   })
 
   it('uploads the text and checks in, surfacing the error code', async () => {

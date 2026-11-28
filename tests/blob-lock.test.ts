@@ -1,4 +1,4 @@
-import { PynFileView } from '@avalon-initiative/pyn-common-ui'
+import { PynFileView, PynViewError } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -27,7 +27,12 @@ const entry = {
   },
 }
 
-async function open(permissions: string[], frozen = false) {
+async function open(
+  permissions: string[],
+  frozen = false,
+  at = '/acme/game/blob/a.bin',
+  lockReply: () => Promise<Response> = () => json({ path: 'a.bin', owner: 'alice' }),
+) {
   const calls: { url: string; body?: string }[] = []
   vi.stubGlobal(
     'fetch',
@@ -36,12 +41,12 @@ async function open(permissions: string[], frozen = false) {
       if (url.includes('/tree')) return json({ path: '', entries: [entry] })
       if (url.includes('/policy')) return json({ paths: [] })
       if (url.includes('/content')) return Promise.resolve(new Response(new Uint8Array([1])))
-      if (url.endsWith('/checkout')) return json({ path: 'a.bin', owner: 'alice' })
+      if (url.endsWith('/checkout')) return lockReply()
       return json({})
     }),
   )
   const router = makeRouter(createMemoryHistory())
-  await router.push('/acme/game/blob/a.bin')
+  await router.push(at)
   const w = mount(RepoBlobView, {
     global: {
       plugins: [router],
@@ -62,14 +67,40 @@ async function open(permissions: string[], frozen = false) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('file view locking', () => {
-  it('offers Lock with the lock permission and checks the file out at its revision', async () => {
+  it('offers Lock with the lock permission and checks the file out at its commit', async () => {
     const { w, calls } = await open(['read', 'lock'])
     const view = w.findComponent(PynFileView)
     expect(view.props('lockable')).toBe(true)
     view.vm.$emit('lock')
     await flushPromises()
     const post = calls.find((c) => c.url.endsWith('/checkout'))
-    expect(JSON.parse(post!.body!)).toEqual({ path: 'a.bin', base_revision: 7 })
+    expect(JSON.parse(post!.body!)).toEqual({ path: 'a.bin', base_commit: 'a'.repeat(40) })
+  })
+
+  it('locks on the viewed branch', async () => {
+    const { w, calls } = await open(['read', 'lock'], false, '/acme/game/blob/a.bin?branch=dev')
+    w.findComponent(PynFileView).vm.$emit('lock')
+    await flushPromises()
+    const post = calls.find((c) => c.url.endsWith('/checkout'))
+    expect(JSON.parse(post!.body!)).toEqual({
+      path: 'a.bin',
+      base_commit: 'a'.repeat(40),
+      branch: 'dev',
+    })
+  })
+
+  it.each([
+    [409, 'stale_base', 'The file changed since this copy was loaded.'],
+    [404, 'commit_not_found', 'No commit matches that id.'],
+    [400, 'ambiguous_commit', 'That id matches several commits.'],
+  ])('shows a %i %s from the lock and reloads the file', async (status, code, message) => {
+    const reply = () => Promise.resolve(new Response(JSON.stringify({ code, message }), { status }))
+    const { w, calls } = await open(['read', 'lock'], false, undefined, reply)
+    const before = calls.filter((c) => c.url.includes('/tree')).length
+    w.findComponent(PynFileView).vm.$emit('lock')
+    await flushPromises()
+    expect(w.findComponent(PynViewError).text()).toBe(message)
+    expect(calls.filter((c) => c.url.includes('/tree')).length).toBeGreaterThan(before)
   })
 
   it('is not lockable without the permission or when the owner is frozen', async () => {

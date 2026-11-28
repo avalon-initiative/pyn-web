@@ -1,21 +1,14 @@
 import type { FileRow, LockInfo, MyLock } from '@avalon-initiative/pyn-common-ui'
-import type { FileEntry, FilePage, Me } from '../types/lock.types'
+import type { FileHead, FilePage, Me } from '../types/lock.types'
 import type { CheckinBody, CheckinResult, PolicyPreview } from '../types/policy.types'
 import type { InviteInfo, Member, RoleGrant } from '@avalon-initiative/pyn-common-ui'
-import type {
-  AuditPage,
-  BranchComparison,
-  HistoryPage,
-  HistoryQuery,
-  ReadRef,
-} from '../types/repo.types'
+import type { AuditPage, BranchComparison, HistoryPage, HistoryQuery } from '../types/repo.types'
 import {
   type AuditFilter,
   type FetchedContent,
   type NewUser,
   type RepoSettings,
   type RepoSummary,
-  type TreeListing,
 } from '@avalon-initiative/pyn-common-ui'
 import type {
   ActivePolicy,
@@ -25,6 +18,7 @@ import type {
   WatchedRepo,
 } from '../types/repo.types'
 import type { Registered } from '../types/auth.types'
+import { ApiError } from './client'
 import { api, binaryBody, call } from './http'
 import type { Schemas } from './schema'
 
@@ -132,7 +126,7 @@ export async function fetchFiles(r: Repo): Promise<FileRow[]> {
 }
 
 export const fetchTree = (r: Repo, path = '', on?: string) =>
-  call<TreeListing & { ref: ReadRef }>(
+  call<Schemas['TreeListing']>(
     api.GET('/v1/repos/{owner}/{name}/tree', {
       params: { path: r, query: { path: blank(path), ref: blank(on) } },
     }),
@@ -184,14 +178,17 @@ export async function fetchContent(
   return { bytes, truncated }
 }
 
-/** The head entry of one path, or null when the branch has none; `after` is the path with its last character dropped. */
-export async function fetchFileEntry(r: Repo, path: string): Promise<FileEntry | null> {
-  const page = await call<FilePage>(
-    api.GET('/v1/repos/{owner}/{name}/files', {
-      params: { path: r, query: { after: path.slice(0, -1), limit: 1 } },
-    }),
-  )
-  return page.entries.find((e) => e.path === path) ?? null
+/** The head revision of one path and the commit it belongs to, or null when the branch has none. */
+export async function fetchFileHead(r: Repo, path: string): Promise<FileHead | null> {
+  const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
+  try {
+    const listing = await fetchTree(r, folder)
+    const last = listing.entries.find((e) => e.path === path)?.last_change
+    return last ? { revision: last.id, commit: last.commit } : null
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'path_not_found') return null
+    throw e
+  }
 }
 
 /** Uploads the text (as UTF-8) as an object and returns its blob id. */
@@ -218,11 +215,16 @@ export const listLocks = (r: Repo) =>
 
 export const listMyLocks = () => call<MyLock[]>(api.GET('/v1/me/locks'))
 
-export const checkout = (r: Repo, path: string, baseRevision?: number | null) =>
+/** Locks `path` on `branch` (the default when omitted) for a copy based on `baseCommit`, if any. */
+export const checkout = (r: Repo, path: string, baseCommit?: string | null, branch?: string) =>
   call<LockInfo>(
     api.POST('/v1/repos/{owner}/{name}/checkout', {
       ...at(r),
-      body: { path, ...(baseRevision == null ? {} : { base_revision: baseRevision }) },
+      body: {
+        path,
+        ...(baseCommit ? { base_commit: baseCommit } : {}),
+        ...(branch ? { branch } : {}),
+      },
     }),
   )
 
