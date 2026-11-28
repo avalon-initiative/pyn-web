@@ -3473,8 +3473,16 @@ export interface components {
     }
     CheckoutRequest: {
       /**
+       * @description The commit the caller's copy is based on (full id or a unique prefix), on any branch: the path's revision there
+       *     must be the locking branch's current one (`stale_base` otherwise). Omit if the caller has no copy. Needs contents
+       *     read on top of locks write (`forbidden` otherwise); empty or non-hex is `invalid_request`.
+       */
+      base_commit?: string | null
+      /**
        * Format: int64
-       * @description Revision the caller's copy is at (omit if none); must equal the head.
+       * @deprecated
+       * @description Deprecated: send `base_commit`. Without it, the revision the caller's copy is at (omit if none); must equal the
+       *     head. Ignored when `base_commit` is set.
        */
       base_revision?: number | null
       /**
@@ -12513,7 +12521,7 @@ export interface operations {
           'application/json': components['schemas']['Lock']
         }
       }
-      /** @description not_exclusive (under the branch's effective policy) or invalid_path */
+      /** @description not_exclusive (under the branch's effective policy), invalid_path, ambiguous_commit, or invalid_request for an empty or non-hex base_commit */
       400: {
         headers: {
           [name: string]: unknown
@@ -12522,7 +12530,16 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description branch_not_found */
+      /** @description forbidden: a base_commit also needs contents read */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description branch_not_found, or commit_not_found for an unknown base_commit */
       404: {
         headers: {
           [name: string]: unknown

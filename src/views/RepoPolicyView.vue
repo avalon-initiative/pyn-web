@@ -7,18 +7,19 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ApiError } from '../api/client'
 import {
   checkin,
   checkout,
   fetchContent,
-  fetchFileEntry,
+  fetchFileHead,
   listLocks,
   previewPolicy,
   putObject,
 } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { repoKey } from '../state/context.state'
-import { POLICY_PATH, usePolicyEditor } from '../state/policy.state'
+import { POLICY_PATH, policyConflict, usePolicyEditor } from '../state/policy.state'
 
 const POLICY_LIMIT = 1024 * 1024
 const SAVE_MESSAGE = 'Update repository policy'
@@ -30,7 +31,7 @@ const router = useRouter()
 
 const ed = usePolicyEditor(
   {
-    entry: () => fetchFileEntry(target.value, POLICY_PATH),
+    entry: () => fetchFileHead(target.value, POLICY_PATH),
     read: async (revision) => {
       const { bytes } = await fetchContent(target.value, POLICY_PATH, POLICY_LIMIT, revision)
       return new TextDecoder().decode(bytes)
@@ -67,7 +68,15 @@ function openPath(path: string) {
 
 const takeLock = () =>
   locking.attempt(async () => {
-    await checkout(target.value, POLICY_PATH, ed.revision.value)
+    try {
+      await checkout(target.value, POLICY_PATH, ed.commit.value)
+    } catch (e) {
+      // A stale base offers the reload a save conflict offers; anything else shows as the lock's error.
+      ed.conflict.value =
+        e instanceof ApiError && e.code === 'stale_base' ? policyConflict(e) : null
+      if (ed.conflict.value) return
+      throw e
+    }
     await save()
   })
 

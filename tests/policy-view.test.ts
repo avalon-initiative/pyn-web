@@ -15,12 +15,7 @@ import RepoPolicyView from '../src/views/RepoPolicyView.vue'
 
 vi.mock('../src/api/repos')
 
-const entry = (revision: number) => ({
-  path: POLICY_PATH,
-  mode: 'shared' as const,
-  file_mode: '100644' as const,
-  revision,
-})
+const entry = (revision: number) => ({ revision, commit: `c${revision}` })
 
 const summary = { to_shared: ['a.txt'], to_exclusive: ['b.bin'], released_locks: [] }
 
@@ -68,7 +63,7 @@ async function edited(text = 'new') {
 
 beforeEach(() => {
   vi.resetAllMocks()
-  vi.mocked(repos.fetchFileEntry).mockResolvedValue(entry(3))
+  vi.mocked(repos.fetchFileHead).mockResolvedValue(entry(3))
   vi.mocked(repos.fetchContent).mockResolvedValue(content('[rules]\n'))
   vi.mocked(repos.previewPolicy).mockResolvedValue(summary)
   vi.mocked(repos.putObject).mockResolvedValue('blob1')
@@ -98,7 +93,7 @@ describe('RepoPolicyView', () => {
     const w = mountView(['read'])
     await flushPromises()
     expect(editor(w).exists()).toBe(false)
-    expect(repos.fetchFileEntry).not.toHaveBeenCalled()
+    expect(repos.fetchFileHead).not.toHaveBeenCalled()
   })
 
   it('keeps the editor visible and read-only while frozen', async () => {
@@ -131,9 +126,49 @@ describe('RepoPolicyView', () => {
     expect(notice(w).props('kind')).toBe('lock_required')
     notice(w).vm.$emit('takeLock')
     await flushPromises()
-    expect(repos.checkout).toHaveBeenCalledWith({ owner: 'acme', name: 'game' }, POLICY_PATH, 3)
+    expect(repos.checkout).toHaveBeenCalledWith({ owner: 'acme', name: 'game' }, POLICY_PATH, 'c3')
     expect(repos.checkin).toHaveBeenCalledTimes(2)
     expect(notice(w).exists()).toBe(false)
+  })
+
+  it('takes the lock with no base when the policy file has no revision', async () => {
+    vi.mocked(repos.fetchFileHead).mockResolvedValue(null)
+    vi.mocked(repos.checkin)
+      .mockRejectedValueOnce(new ApiError(409, 'lock_required', 'lock it'))
+      .mockResolvedValueOnce({} as never)
+    vi.mocked(repos.checkout).mockResolvedValue({} as never)
+    const w = await edited()
+    await saved(w)
+    notice(w).vm.$emit('takeLock')
+    await flushPromises()
+    expect(repos.checkout).toHaveBeenCalledWith({ owner: 'acme', name: 'game' }, POLICY_PATH, null)
+  })
+
+  it('offers the reload when the lock finds the copy out of date', async () => {
+    vi.mocked(repos.checkin).mockRejectedValueOnce(new ApiError(409, 'lock_required', 'lock it'))
+    vi.mocked(repos.checkout).mockRejectedValue(new ApiError(409, 'stale_base', 'moved'))
+    const w = await edited()
+    await saved(w)
+    notice(w).vm.$emit('takeLock')
+    await flushPromises()
+    expect(notice(w).props()).toMatchObject({ kind: 'stale_base', message: 'moved' })
+    expect(repos.checkin).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    [404, 'commit_not_found'],
+    [400, 'ambiguous_commit'],
+    [400, 'invalid_request'],
+    [403, 'forbidden'],
+  ])('shows a %i %s from the lock as an error', async (status, code) => {
+    vi.mocked(repos.checkin).mockRejectedValueOnce(new ApiError(409, 'lock_required', 'lock it'))
+    vi.mocked(repos.checkout).mockRejectedValue(new ApiError(status, code, `failed: ${code}`))
+    const w = await edited()
+    await saved(w)
+    notice(w).vm.$emit('takeLock')
+    await flushPromises()
+    expect(notice(w).props()).toMatchObject({ kind: 'error', message: `failed: ${code}` })
+    expect(repos.checkin).toHaveBeenCalledTimes(1)
   })
 
   it('names the holder on lock_held', async () => {
@@ -151,7 +186,7 @@ describe('RepoPolicyView', () => {
     const w = await edited('mine')
     await saved(w)
     expect(notice(w).props('kind')).toBe('stale_base')
-    vi.mocked(repos.fetchFileEntry).mockResolvedValue(entry(4))
+    vi.mocked(repos.fetchFileHead).mockResolvedValue(entry(4))
     notice(w).vm.$emit('reload')
     await flushPromises()
     expect(editor(w).props()).toMatchObject({ text: 'mine', headRevision: 4, dirty: true })

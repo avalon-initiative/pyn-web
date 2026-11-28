@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { ApiError, describeError } from '../api/client'
-import type { FileEntry } from '../types/lock.types'
+import type { FileHead } from '../types/lock.types'
 import type { PolicyPreview } from '../types/policy.types'
 import type { ActivePolicy } from '../types/repo.types'
 
@@ -36,8 +36,8 @@ export function policyConflict(e: unknown): PolicyConflict {
 }
 
 export interface PolicyDeps {
-  /** The head entry of the policy file, or null when the repository has none. */
-  entry: () => Promise<FileEntry | null>
+  /** The policy file's head revision and its commit, or null when the repository has none. */
+  entry: () => Promise<FileHead | null>
   /** The policy file's text at the given revision. */
   read: (revision: number) => Promise<string>
   /** What the proposed policy text would change, without applying it. */
@@ -56,7 +56,7 @@ export function usePolicyEditor(deps: PolicyDeps, permissions: () => string[]) {
   const saved = ref('')
   const text = ref('')
   const revision = ref<number | null>(null)
-  const entry = ref<FileEntry | null>(null)
+  const commit = ref<string | null>(null)
   const loading = ref(false)
   const saving = ref(false)
   const loadError = ref('')
@@ -77,7 +77,7 @@ export function usePolicyEditor(deps: PolicyDeps, permissions: () => string[]) {
       const head = await deps.entry()
       const rev = head?.revision ?? null
       const body = rev === null ? '' : await deps.read(rev)
-      entry.value = head
+      commit.value = head?.commit ?? null
       revision.value = rev
       saved.value = body
       if (!keepEdits) text.value = body
@@ -156,7 +156,7 @@ export function usePolicyEditor(deps: PolicyDeps, permissions: () => string[]) {
   return {
     text,
     revision,
-    entry,
+    commit,
     loading,
     saving,
     loadError,

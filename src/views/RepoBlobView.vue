@@ -54,6 +54,8 @@ const router = useRouter()
 const path = computed(() => folderParam(route.params.path))
 const branch = useRefName()
 const entry = ref<TreeEntry | null>(null)
+// The commit of the entry's last change, the base a lock names; the library's entry type omits it.
+const baseCommit = ref<string | undefined>()
 const body = ref<FileBody | null>(null)
 const missing = ref(false)
 const rule = ref('')
@@ -114,6 +116,7 @@ async function refresh() {
   void Promise.allSettled(others.map((f) => loadFolder(f, b)))
   await attempt(async () => {
     let found: TreeEntry | undefined
+    let commit: string | undefined
     try {
       const tree = await loadFolder(parent, b)
       const hit = entryAt(tree.entries, p)
@@ -122,6 +125,7 @@ async function refresh() {
         return
       }
       found = hit ?? undefined
+      commit = tree.entries.find((e) => e === hit)?.last_change?.commit
     } catch (e) {
       if (viewing?.fail(e)) return
       if (!(e instanceof ApiError && e.code === 'path_not_found')) throw e
@@ -129,6 +133,7 @@ async function refresh() {
     if (p !== path.value || b !== branch.value) return
     missing.value = !found
     entry.value = found ?? null
+    baseCommit.value = commit
     if (!found) return
     void loadRule(p)
     const revision = found.last_change?.id ?? null
@@ -146,6 +151,7 @@ watch(branch, () => {
 
 watch([path, branch], () => {
   entry.value = null
+  baseCommit.value = undefined
   body.value = null
   missing.value = false
   rule.value = ''
@@ -155,8 +161,11 @@ watch([path, branch], () => {
 
 const lock = () =>
   attempt(async () => {
-    await checkout(target.value, path.value, entry.value?.last_change?.id)
-    await refresh()
+    try {
+      await checkout(target.value, path.value, baseCommit.value, branch.value)
+    } finally {
+      await refresh()
+    }
   })
 
 const toggleFolder = (folder: string) =>
