@@ -34,7 +34,7 @@ export default defineConfig(({ mode }) => ({
   },
   resolve: { dedupe: ['vue'] },
   server: {
-    proxy: { '/v1': api, '/healthz': api },
+    proxy: { '/v1': api, '/healthz': api, '/openapi.json': api },
   },
   build:
     mode === 'lib'

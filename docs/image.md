@@ -3,8 +3,8 @@
 `ghcr.io/avalon-initiative/pyn-web` is a small nginx (the unprivileged build) serving the built app. It speaks plain HTTP on
 port 8080: HTTPS comes from a proxy in front of it. It serves the app with the `index.html` fallback for client routes,
 caches the hashed files under `/assets/` for a year and never caches `index.html`, sets a content security policy and the
-usual hardening headers, and forwards `/v1`, `/healthz` and `/readyz` to the API, so the browser sees one origin. Request
-bodies are not limited or buffered, responses are streamed, and the timeouts are 300 seconds.
+usual hardening headers, and forwards `/v1`, `/openapi.json`, `/healthz` and `/readyz` to the API, so the browser sees one
+origin. Request bodies are not limited or buffered, responses are streamed, and the timeouts are 300 seconds.
 
 ## Running it
 
@@ -48,6 +48,7 @@ There is nothing else to set. Several servers are a load balancer's job, not thi
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `/v1/...`             | The API, streamed (no request or response buffering).                                                                    |
 | `/healthz`, `/readyz` | The API, unchanged status and body, `Cache-Control: no-store`, not buffered. The app's fallback page never answers them. |
+| `/openapi.json`       | The API's description, which `pyn clone https://host/owner/name` reads to tell a pyn server from a git host.             |
 | `/config.json`        | The host configuration rendered at start (`font_set`, `icon_pack`, `support`), never cached.                             |
 | `/nginx-health`       | The container itself (`ok`), for its `HEALTHCHECK`. It does not depend on the API.                                       |
 | anything else         | The app; unknown paths get `index.html` so client routes work.                                                           |

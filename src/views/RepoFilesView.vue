@@ -2,7 +2,7 @@
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '../api/client'
-import { fetchContent, fetchSummary, fetchTree } from '../api/repos'
+import { archiveHref, fetchContent, fetchSummary, fetchTree } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { paletteKey, repoKey, sessionKey } from '../state/context.state'
 import { useRefName } from '../state/branch.state'
@@ -44,7 +44,7 @@ const user = inject(sessionKey)!.user
 const palette = inject(paletteKey, null)
 const route = useRoute()
 const origin = window.location.origin
-const slug = computed(() => `${target.value.owner}/${target.value.name}`)
+const httpsUrl = computed(() => `${origin}/${target.value.owner}/${target.value.name}`)
 const path = computed(() => folderParam(route.params.path))
 const branch = useRefName()
 const listing = ref<TreeListing | null>(null)
@@ -137,6 +137,14 @@ watch([path, branch], () => {
 
 useHashScroll(() => readme.value)
 
+/** A plain link: the server's 413 and 429 answers show as a failed download, not inline. */
+function download() {
+  const a = document.createElement('a')
+  a.href = archiveHref(target.value, branch.value)
+  a.download = ''
+  a.click()
+}
+
 onMounted(() => {
   refresh()
   timer = setInterval(refresh, 15_000)
@@ -165,8 +173,9 @@ onUnmounted(() => clearInterval(timer))
     :tags-href="tagsHref"
     :tag-count="tagsLoading || tagsError ? undefined : tags?.length"
     :current-kind="viewing?.kind.value"
-    :https-url="permissions.includes('read') ? `${origin}/${slug}` : undefined"
-    :clone-command="`pyn clone ${slug}`"
+    :https-url="permissions.includes('read') ? httpsUrl : undefined"
+    :clone-command="`pyn clone ${httpsUrl}`"
+    :download-zip="!isEmpty"
     :readme="readme"
     :missing="missing"
     :me="user"
@@ -183,6 +192,7 @@ onUnmounted(() => clearInterval(timer))
     go-to-file
     @select="(name, kind) => selectBranch?.(name, kind)"
     @go-to-file="palette?.show()"
+    @download="download"
   >
     <template v-if="compare?.show.value" #compare>
       <PynBranchCompare v-bind="compare.props.value" @select="compare.open" />

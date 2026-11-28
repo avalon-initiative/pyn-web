@@ -44,6 +44,18 @@ server {
         proxy_send_timeout 300s;
     }
 
+    # `pyn clone https://host/owner/name` asks for /openapi.json to tell a pyn server from a git host.
+    location = /openapi.json {
+        resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+        set $pyn_api ${PYN_API_URL};
+        proxy_pass $pyn_api;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $pyn_proto;
+        proxy_set_header X-Forwarded-Host $pyn_host;
+    }
+
     # Both are answered by the API only, never by the SPA fallback, and are never cached.
     location ~ ^/(healthz|readyz)$ {
         resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;

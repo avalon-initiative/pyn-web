@@ -99,6 +99,8 @@ jobs:
           # the stub answers 404 for /v1/, so 404 (not our 502) proves the proxy reached it by name
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/v1/)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz)" = 200
+          # /openapi.json is the API's (the stub's 404), never the SPA page
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/openapi.json)" = 404
           # /readyz is the stub's answer (X-Stub, JSON), never the SPA page, and the 503 passes through
           up=$(curl -sS -D - http://127.0.0.1:8080/readyz)
           grep -q '^HTTP/1.1 200' <<<"$up"

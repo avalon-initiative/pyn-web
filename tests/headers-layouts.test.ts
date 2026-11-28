@@ -178,7 +178,7 @@ describe('overview Branches panel', () => {
     expect(landing.props('branches')).toHaveLength(7)
   })
 
-  it('wires the code toolbar: go to file opens the palette, no ZIP and no SSH yet', async () => {
+  it('wires the code toolbar: go to file opens the palette, the ZIP row and no SSH yet', async () => {
     const { w } = await open('/acme/game')
     const landing = w.findComponent(PynRepoLanding)
     expect(landing.props('goToFile')).toBe(true)
@@ -191,7 +191,7 @@ describe('overview Branches panel', () => {
       forks: 0,
       languages: [],
     })
-    expect(landing.props('downloadZip')).toBeFalsy()
+    expect(landing.props('downloadZip')).toBe(true)
     expect(landing.props('sshUrl')).toBeUndefined()
   })
 
