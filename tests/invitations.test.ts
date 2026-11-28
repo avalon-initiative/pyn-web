@@ -1,7 +1,10 @@
 import {
+  PynAudit,
   PynOrgInvitations,
   PynOrgMembers,
   PynOrgPendingInvitations,
+  auditTimeLabel,
+  formatDateTime,
 } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -289,5 +292,37 @@ describe('OrgAuditView', () => {
     await flushPromises()
     expect(w.text()).toContain('Member invited')
     expect(w.text()).toContain('org_unknown')
+  })
+
+  it('keeps the entry times through the action labels', async () => {
+    const times = { expires_at: '2026-10-09T09:00:00Z' }
+    const page = {
+      entries: [
+        {
+          id: 1,
+          at: '2026-10-02T09:00:00Z',
+          actor: 'alice',
+          action: 'org_member_invited',
+          detail: 'dave',
+          times,
+        },
+      ],
+      next_before: null,
+    }
+    stub(() => json(page))
+    const w = mount(OrgAuditView, {
+      global: {
+        provide: {
+          [sessionKey as symbol]: session,
+          [orgKey as symbol]: { ...orgCtx(), org: ref({ ...orgs[0], role: 'owner' as const }) },
+        },
+      },
+    })
+    await flushPromises()
+    const entry = w.findComponent(PynAudit).props('entries')[0]
+    expect(entry.action).toBe('Member invited')
+    expect(entry.times).toEqual(times)
+    expect(w.text()).toContain(auditTimeLabel('expires_at'))
+    expect(w.text()).toContain(formatDateTime(times.expires_at))
   })
 })

@@ -3,6 +3,8 @@ import {
   PynAdminLayout,
   PynAudit,
   PynPageNotFound,
+  auditTimeLabel,
+  formatDateTime,
 } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -140,6 +142,19 @@ describe('AdminAuditView', () => {
     expect(urls.at(-1)).toBe('/v1/admin/audit?before=2')
     expect(audit.props('entries').map((e: { id: number }) => e.id)).toEqual([3, 2, 1])
     expect(audit.props('hasMore')).toBe(false)
+  })
+
+  it('passes the entry times to the log', async () => {
+    const times = { purge_at: '2026-11-07T09:00:00Z' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => json({ entries: [{ ...entry(1), times }], next_before: null })),
+    )
+    const w = view()
+    await flushPromises()
+    expect(w.findComponent(PynAudit).props('entries')[0].times).toEqual(times)
+    expect(w.text()).toContain(auditTimeLabel('purge_at'))
+    expect(w.text()).toContain(formatDateTime(times.purge_at))
   })
 
   it('shows the server error', async () => {
