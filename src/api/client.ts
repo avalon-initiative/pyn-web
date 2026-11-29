@@ -8,6 +8,7 @@ export class ApiError extends Error {
     message: string,
     readonly retryAfter?: number,
     readonly blockers?: { repos: string[]; orgs: string[] },
+    readonly pullRequest?: number,
   ) {
     super(message)
   }

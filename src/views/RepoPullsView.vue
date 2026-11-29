@@ -29,6 +29,7 @@ const route = useRoute()
 const router = useRouter()
 const all = ref<PullRequestSummary[]>([])
 const capped = ref(false)
+const total = ref(0)
 const loading = ref(true)
 const page = ref(1)
 const queryOf = (q: unknown) => (typeof q === 'string' ? q : 'is:open')
@@ -46,9 +47,11 @@ async function load() {
     const out: PullRequestSummary[] = []
     let before: number | undefined
     let more = false
+    let count = 0
     try {
       for (let i = 0; i < MAX_PAGES; i++) {
         const res = await listPulls(t, { before, limit: 100 })
+        if (i === 0) count = res.total
         out.push(...res.pulls.map((p) => toPullSummary(p, repoPath(t, `pulls/${p.number}`))))
         more = res.next_before != null
         if (!more) break
@@ -60,6 +63,7 @@ async function load() {
     if (t !== target.value) return
     all.value = out
     capped.value = more
+    total.value = count
   })
   if (t === target.value) loading.value = false
 }
@@ -80,6 +84,7 @@ watch(
   () => {
     all.value = []
     capped.value = false
+    total.value = 0
     loading.value = true
     void load()
   },
@@ -89,7 +94,7 @@ watch(
 
 <template>
   <PynViewNotice v-if="capped" tone="info">
-    Showing the newest {{ all.length }} pull requests.
+    Showing the newest {{ all.length }} of {{ total }} pull requests.
   </PynViewNotice>
   <PynPullRequestList
     v-model:query="query"

@@ -88,7 +88,7 @@ function stubServer(calls: Call[], reply: Reply, permissions = ['read', 'checkin
       if (path === '/v1/repos/acme/game/tags') return json([])
       if (path === '/v1/repos/acme/game/locks') return json([])
       if (path === '/v1/repos/acme/game/pulls' && method === 'GET')
-        return json({ pulls: [pull(1), pull(2)], next_before: null })
+        return json({ pulls: [pull(1)], next_before: 1, total: 140 })
       if (path === '/v1/repos/acme/game/diff') return json(diff)
       if (path === '/v1/repos/acme/game/tree') return json(rootListing)
       if (path === '/v1/repos/acme/game/summary') return json(summary)
@@ -118,12 +118,12 @@ afterEach(() => {
 })
 
 describe('open pull request count', () => {
-  it('reads one page of open pull requests for the tab', async () => {
+  it('takes the tab count from the server total', async () => {
     const { w, calls } = await openApp('/acme/game')
-    expect(w.findComponent(PynRepoShell).props('pullCount')).toBe(2)
+    expect(w.findComponent(PynRepoShell).props('pullCount')).toBe(140)
     expect(
       calls.filter((c) => c.url.startsWith('/v1/repos/acme/game/pulls')).map((c) => c.url),
-    ).toEqual(['/v1/repos/acme/game/pulls?state=open&limit=100'])
+    ).toEqual(['/v1/repos/acme/game/pulls?state=open&limit=1'])
   })
 
   it('counts a comparison', () => {
@@ -169,12 +169,10 @@ describe('new pull request', () => {
   })
 
   it('links the open pull request the server says already exists', async () => {
-    const { w, calls } = await openApp('/acme/game/pulls/new', (p, m, url) =>
+    const { w, calls } = await openApp('/acme/game/pulls/new', (p, m) =>
       p === '/v1/repos/acme/game/pulls' && m === 'POST'
-        ? json({ code: 'pull_request_exists', message: 'exists' }, 409)
-        : url.includes('head=feature')
-          ? json({ pulls: [pull(4)], next_before: null })
-          : undefined,
+        ? json({ code: 'pull_request_exists', message: 'exists', pull_request: 4 }, 409)
+        : undefined,
     )
     w.findComponent(PynPullRequestForm).vm.$emit('submit', {
       title: 'T',
@@ -184,9 +182,7 @@ describe('new pull request', () => {
       head: 'feature',
     })
     await flushPromises()
-    expect(calls.at(-1)!.url).toBe(
-      '/v1/repos/acme/game/pulls?state=open&head=feature&base=main&limit=1',
-    )
+    expect(calls.at(-1)!.method).toBe('POST')
     expect(w.text()).toContain('A pull request already exists')
     expect(w.find('a[href="/acme/game/pulls/4"]').exists()).toBe(true)
     expect(w.findComponent(PynPullRequestForm).props('error')).toBeUndefined()

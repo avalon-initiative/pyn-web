@@ -328,8 +328,8 @@ describe('pull request list page', () => {
   it('reads every page and shows the open ones with links', async () => {
     const { w, calls } = await mountAt('/acme/game/pulls', RepoPullsView, (u) =>
       u.includes('before=')
-        ? { pulls: [summary(1, 'closed')], next_before: null }
-        : { pulls: [summary(3), summary(2, 'merged')], next_before: 2 },
+        ? { pulls: [summary(1, 'closed')], next_before: null, total: 3 }
+        : { pulls: [summary(3), summary(2, 'merged')], next_before: 2, total: 3 },
     )
     expect(calls.map((c) => c.url)).toEqual([
       '/v1/repos/acme/game/pulls?limit=100',
@@ -340,6 +340,16 @@ describe('pull request list page', () => {
     expect(list.props('pulls')[0].href).toBe('/acme/game/pulls/3')
     expect(list.props('counts')).toEqual({ open: 1, closed: 2 })
     expect(list.props('status')).toBe('open')
+  })
+
+  it('says how many of the total it read when the pages run out', async () => {
+    const { w, calls } = await mountAt('/acme/game/pulls', RepoPullsView, () => ({
+      pulls: [summary(3)],
+      next_before: 2,
+      total: 1500,
+    }))
+    expect(calls).toHaveLength(10)
+    expect(w.text()).toContain('Showing the newest 10 of 1500 pull requests.')
   })
 
   it('reloads for another repository and follows the address', async () => {
