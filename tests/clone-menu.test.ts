@@ -1,11 +1,8 @@
 import { PynCloneMenu, PynRepoLanding } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { computed, ref } from 'vue'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
-import { repoKey, sessionKey } from '../src/state/context.state'
-import RepoSettingsLayout from '../src/views/RepoSettingsLayout.vue'
 
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }))
