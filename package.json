@@ -48,7 +48,7 @@
     "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
-    "@avalon-initiative/pyn-common-ui": "^0.1.69",
+    "@avalon-initiative/pyn-common-ui": "^0.1.70",
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^6.0.11",
