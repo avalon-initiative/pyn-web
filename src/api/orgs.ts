@@ -108,6 +108,9 @@ export const setOrgSettings = (org: string, s: OrgSettings) =>
   call<OrgSettings>(
     api.PUT('/v1/orgs/{org}/settings', {
       ...org_(org),
-      body: { exclusive_read_only: s.exclusive_read_only ?? null },
+      body: {
+        exclusive_read_only: s.exclusive_read_only ?? null,
+        base_role: (s.base_role ?? null) as Schemas['Role'] | null,
+      },
     }),
   )

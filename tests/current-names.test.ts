@@ -117,6 +117,33 @@ describe('current author names', () => {
     expect(w.text()).toContain('written as alice')
   })
 
+  it('audit shows and filters base role changes', async () => {
+    const w = await view(
+      RepoAuditView,
+      {
+        entries: [
+          {
+            id: 1,
+            at: '2026-11-29T11:00:00Z',
+            actor: 'alice',
+            hash: 'a'.repeat(64),
+            action: 'base_role_changed',
+            detail: 'base role: none -> reader',
+          },
+        ],
+        next_before: null,
+      },
+      '/alice/game/audit',
+    )
+    expect(w.text()).toContain('base_role_changed')
+    expect(w.text()).toContain('base role: none -> reader')
+    await w.find('select[aria-label=Action]').setValue('base_role_changed')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    const urls = vi.mocked(fetch).mock.calls.map((c) => String(c[0]))
+    expect(urls.at(-1)).toContain('action=base_role_changed')
+  })
+
   it('audit passes the entry times to the log', async () => {
     const times = { expires_at: '2026-10-08T19:00:00Z' }
     const w = await view(

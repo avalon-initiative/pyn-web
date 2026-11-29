@@ -47,7 +47,7 @@ const FRIENDLY: Record<string, string> = {
   org_member_not_found: 'That account is not a member of the organization.',
   team_not_found: 'That team does not exist.',
   team_member_not_found: 'That user is not in the team.',
-  not_org_repo: 'Only repositories owned by an organization can grant roles to teams.',
+  not_org_repo: 'Only repositories owned by an organization have teams and a base role.',
   creation_rule_not_found: 'That rule does not exist.',
   owner_frozen:
     'This account is frozen: it can be viewed but not changed. Contact a server administrator.',

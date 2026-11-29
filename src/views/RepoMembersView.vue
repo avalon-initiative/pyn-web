@@ -21,10 +21,12 @@ import { useRouter } from 'vue-router'
 import {
   addUser,
   createInvite,
+  getBaseRole,
   listInvites,
   listMembers,
   listRoles,
   revokeInvite,
+  setBaseRole,
   setMember,
 } from '../api/repos'
 import { listTeams, listRepoTeams, removeRepoTeam, setRepoTeam } from '../api/teams'
@@ -38,6 +40,7 @@ const { user } = inject(sessionKey)!
 const router = useRouter()
 const members = ref<Member[]>([])
 const roles = ref<string[]>([])
+const baseRole = ref<string | null>()
 const granted = ref<RepoTeam[]>([])
 const orgTeams = ref<TeamInfo[]>([])
 const invites = ref<InviteInfo[]>([])
@@ -55,6 +58,7 @@ const people = useAction()
 const teams = useAction()
 const granting = useAction()
 const inviting = useAction()
+const basing = useAction()
 
 const manage = computed(() => permissions.value.includes('manage_users'))
 const showTeams = computed(() => org.value !== null && manage.value)
@@ -65,6 +69,7 @@ async function load() {
   roles.value = (await listRoles(target.value)).map((g) => g.role)
   invites.value = await listInvites(target.value)
   if (!showTeams.value) return
+  baseRole.value = await getBaseRole(target.value)
   granted.value = await listRepoTeams(target.value)
   orgTeams.value = await listTeams(target.value.owner)
 }
@@ -131,10 +136,16 @@ const invite = (f: { role: string; hours: number }) =>
     inviteCode.value = (await createInvite(target.value, f.role, f.hours)).code
     inviteOpen.value = false
   })
+const changeBaseRole = (role: string | null) =>
+  run(basing, async () => {
+    baseRole.value = await setBaseRole(target.value, role)
+  })
 const dropInvite = (id: string) => run(inviting, () => revokeInvite(target.value, id))
 
-const busy = computed(() => people.busy.value || teams.busy.value)
-const error = computed(() => loading.error.value || people.error.value || teams.error.value)
+const busy = computed(() => people.busy.value || teams.busy.value || basing.busy.value)
+const error = computed(
+  () => loading.error.value || people.error.value || teams.error.value || basing.error.value,
+)
 
 onMounted(async () => {
   await loading.attempt(load)
@@ -152,6 +163,8 @@ onMounted(async () => {
     :rows="rows"
     :count="matching.length"
     :roles="roles"
+    :base-role="baseRole"
+    :can-set-base-role="showTeams && !frozen"
     :visibility="repo?.visibility"
     :can-manage-visibility="isOwner && !frozen"
     :direct-people="countOf(allRows.direct, 'person')"
@@ -179,6 +192,7 @@ onMounted(async () => {
     @update:page="page = $event"
     @set-role="setRole"
     @revoke="revoke"
+    @set-base-role="changeBaseRole"
     @add-user="add"
     @grant="grant"
     @create-invite="invite"

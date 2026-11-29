@@ -130,15 +130,46 @@ describe('organization settings', () => {
     expect(w.findComponent(PynTwoFactorRequirement).props('title')).toBe(
       'Two-factor authentication',
     )
-    w.findComponent(PynOrgSettings).vm.$emit('save', { exclusive_read_only: true })
+    w.findComponent(PynOrgSettings).vm.$emit('save', {
+      exclusive_read_only: true,
+      base_role: 'reader',
+    })
     w.findComponent(PynTwoFactorRequirement).vm.$emit('change', { required: true, grace_days: 3 })
     await flushPromises()
-    expect(body(fn, 'PUT /v1/orgs/studio/settings')[0]).toEqual({ exclusive_read_only: true })
+    expect(body(fn, 'PUT /v1/orgs/studio/settings')[0]).toEqual({
+      exclusive_read_only: true,
+      base_role: 'reader',
+    })
     expect(body(fn, 'PUT /v1/orgs/studio/two-factor')[0]).toEqual({
       required: true,
       grace_days: 3,
     })
-    expect(w.findComponent(PynOrgSettings).props('settings')).toEqual({ exclusive_read_only: true })
+    expect(w.findComponent(PynOrgSettings).props('settings')).toEqual({
+      exclusive_read_only: true,
+      base_role: 'reader',
+    })
+  })
+
+  it('keeps the base role when only the read-only setting changes', async () => {
+    const fn = serve({
+      'GET /v1/orgs/studio/settings': () =>
+        reply(200, { exclusive_read_only: null, base_role: 'writer' }),
+      'PUT /v1/orgs/studio/settings': (b) => reply(200, JSON.parse(b)),
+      'GET /v1/orgs/studio/two-factor': () => reply(200, { required: false }),
+    })
+    const w = mount(OrgSettingsView, { global: { provide } })
+    await flushPromises()
+    const form = w.findComponent(PynOrgSettings)
+    expect(form.find('label:has(select[data-base-role])').text()).toContain(
+      'Base role for new repositories',
+    )
+    await form.find('select').setValue('off')
+    await form.find('form').trigger('submit')
+    await flushPromises()
+    expect(body(fn, 'PUT /v1/orgs/studio/settings')[0]).toEqual({
+      exclusive_read_only: false,
+      base_role: 'writer',
+    })
   })
 })
 
