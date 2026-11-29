@@ -123,6 +123,8 @@ const draft = ref('')
 const pending = ref<PullLineComment[]>([])
 const composing = ref<DiffLineRef | null>(null)
 const replying = ref<number | null>(null)
+const acting = ref<number | null>(null)
+const lineDraft = ref('')
 const reviewing = ref(false)
 const dismissing = ref<number | null>(null)
 const candidates = ref<string[] | undefined>(undefined)
@@ -164,6 +166,9 @@ const discussion = computed<DiffDiscussion | undefined>(() =>
         me: me.value || undefined,
         composing: composing.value,
         replying: replying.value,
+        acting: acting.value,
+        draft: lineDraft.value,
+        frozen: frozen.value,
         busy: threadAction.busy.value,
         error: threadAction.error.value || undefined,
         owner: target.value.owner,
@@ -208,9 +213,12 @@ async function loadEvents(stale: () => boolean) {
   if (!stale()) events.value = out
 }
 
+// Only the latest load lands: a refresh can start one while an older one is in flight.
+let threadLoads = 0
 async function loadThreads(stale: () => boolean) {
+  const mine = ++threadLoads
   const list = (await listThreads(target.value, number.value)).map(toThread)
-  if (!stale()) threads.value = list
+  if (!stale() && mine === threadLoads) threads.value = list
 }
 
 // Only those who may list members can be offered reviewers by name.
@@ -229,7 +237,7 @@ async function loadCandidates(stale: () => boolean) {
 async function loadTab() {
   const t = target.value
   const n = number.value
-  if (!threads.value && !threadsLoad.busy.value) void forPull(threadsLoad, loadThreads)
+  if (!threads.value) void forPull(threadsLoad, loadThreads)
   if (tab.value === 'overview' && candidates.value === undefined) {
     const mine = seq
     void loadCandidates(() => mine !== seq)
@@ -262,6 +270,8 @@ watch(
     pending.value = []
     composing.value = null
     replying.value = null
+    acting.value = null
+    lineDraft.value = ''
     reviewing.value = false
     dismissing.value = null
     viewed.value = []
@@ -298,13 +308,12 @@ async function reloadReviews(stale: () => boolean) {
   await loadTab()
 }
 
-// A head that moved under the reviewer reloads what they were looking at.
+// A head that moved under the reviewer reloads what they were looking at; an open comment form,
+// its text and the pending comments stay, and those the new diff lacks show below their file.
 async function onHeadMoved(e: unknown, stale: () => boolean) {
   if (stale() || !(e instanceof ApiError) || e.code !== 'pull_head_moved') return
   const p = await getPull(target.value, number.value)
-  if (stale()) return
-  composing.value = null
-  await refresh(p)
+  if (!stale()) await refresh(p)
 }
 
 const seenHead = () => diff.value?.head_commit ?? server.value?.head_commit ?? null
@@ -357,6 +366,7 @@ const onLineComment = (c: PullLineComment) =>
       if (stale()) return
       threads.value = [...(threads.value ?? []), toThread(made)]
       composing.value = null
+      lineDraft.value = ''
     } catch (e) {
       await onHeadMoved(e, stale)
       throw e
@@ -366,6 +376,7 @@ const onLineComment = (c: PullLineComment) =>
 function onPend(c: PullLineComment) {
   pending.value = [...pending.value, c]
   composing.value = null
+  lineDraft.value = ''
 }
 
 const onDiscard = (c: PullLineComment) => (pending.value = pending.value.filter((p) => p !== c))
@@ -379,21 +390,30 @@ const onReply = (r: { thread: number; body: string }) =>
     replying.value = null
   })
 
-const onResolve = (thread: number, resolved: boolean) =>
-  forPull(threadAction, async (stale) => {
+const onResolve = (thread: number, resolved: boolean) => {
+  acting.value = thread
+  replying.value = null
+  return forPull(threadAction, async (stale) => {
     const t = target.value
     const n = number.value
     const next = resolved ? await resolveThread(t, n, thread) : await unresolveThread(t, n, thread)
-    if (!stale()) setThread(toThread(next))
+    if (stale()) return
+    setThread(toThread(next))
+    acting.value = null
   })
+}
 
 function onCompose(line: DiffLineRef | null) {
   threadAction.error.value = ''
+  acting.value = null
+  const key = (l: DiffLineRef | null) => (l ? `${l.path}:${l.side}:${l.line}` : '')
+  if (key(line) !== key(composing.value)) lineDraft.value = ''
   composing.value = line
 }
 
 function onReplyTo(thread: number | null) {
   threadAction.error.value = ''
+  acting.value = null
   replying.value = thread
 }
 
@@ -560,6 +580,7 @@ const pageError = computed(() => page.error.value || undefined)
       @reply="onReply"
       @resolve="onResolve($event, true)"
       @unresolve="onResolve($event, false)"
+      @draft="lineDraft = $event"
     >
       <template #notices>
         <PynViewNotice v-if="pull.draft && pull.state === 'open'" tone="info" title="Draft">

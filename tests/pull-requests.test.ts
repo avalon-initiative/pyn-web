@@ -864,10 +864,61 @@ describe('pull request page', () => {
     )
     const page = w.findComponent(PynPullRequestPage)
     const before = calls.filter((c) => c.url.endsWith('/diff')).length
+    page.vm.$emit('pend', { path: 'src/a.rs', side: 'right', line: 10, body: 'p' })
+    page.vm.$emit('compose', { path: 'src/a.rs', side: 'right', line: 11 })
+    page.vm.$emit('draft', 'x')
+    await flushPromises()
     page.vm.$emit('comment', { path: 'src/a.rs', side: 'right', line: 11, body: 'x' })
     await flushPromises()
     expect(calls.filter((c) => c.url.endsWith('/diff')).length).toBe(before + 1)
-    expect(page.props('discussion')!.error).toContain('New commits arrived')
+    const d = page.props('discussion')!
+    expect(d.error).toContain('New commits arrived')
+    expect(d.composing).toMatchObject({ line: 11 })
+    expect(d.draft).toBe('x')
+    expect(d.pending).toHaveLength(1)
+  })
+
+  it('shows a resolve error on that thread and passes the freeze', async () => {
+    const { w } = await mountAt(
+      '/acme/game/pulls/7/files',
+      RepoPullView,
+      routes(detail(), (u, init) =>
+        u.endsWith('/threads') && (init?.method ?? 'GET') === 'GET'
+          ? [thread()]
+          : init?.method === 'POST' && u.endsWith('/resolve')
+            ? new Response(JSON.stringify({ code: 'forbidden', message: 'no' }), { status: 403 })
+            : undefined,
+      ),
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    expect(page.props('discussion')!.frozen).toBe(false)
+    page.vm.$emit('resolve', 5)
+    await flushPromises()
+    expect(page.props('discussion')).toMatchObject({ acting: 5, error: 'no' })
+  })
+
+  it('keeps only the newest thread load', async () => {
+    const answers: ((r: Response) => void)[] = []
+    const { w } = await mountAt(
+      '/acme/game/pulls/7/files',
+      RepoPullView,
+      routes(detail(), (u, init) =>
+        u.endsWith('/threads') && (init?.method ?? 'GET') === 'GET'
+          ? new Promise<Response>((resolve) => answers.push(resolve))
+          : u.endsWith('/merge')
+            ? detail()
+            : undefined,
+      ),
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    page.vm.$emit('merge', 'allow')
+    await flushPromises()
+    expect(answers).toHaveLength(2)
+    answers[1]!(new Response(JSON.stringify([thread({ id: 8 })])))
+    await flushPromises()
+    answers[0]!(new Response(JSON.stringify([thread({ id: 1 })])))
+    await flushPromises()
+    expect(page.props('discussion')!.threads.map((t) => t.id)).toEqual([8])
   })
 
   it('requests and withdraws reviewers, offering members with checkin', async () => {
