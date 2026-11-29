@@ -3858,6 +3858,7 @@ export interface components {
       signature?: string | null
       /** @description The id of the root git tree of the repository as of this commit. */
       tree: string
+      verification?: components['schemas']['SignatureVerification'] | null
     }
     CommitPage: {
       /** @description Newest first. */
@@ -5969,6 +5970,7 @@ export interface components {
        *     versions on other branches that the change stranded. Empty, and omitted, everywhere else.
        */
       stranded?: components['schemas']['StrandedVersion'][]
+      verification?: components['schemas']['SignatureVerification'] | null
     }
     /**
      * @description A role in a repository, lowest to highest.
@@ -6168,6 +6170,18 @@ export interface components {
       passkeys?: boolean
       /** @description Whether anyone may sign in with a password. When false, server administrators still can. */
       password: boolean
+    }
+    /**
+     * @description Whether a commit's signature verifies against an SSH key registered on this server, computed when read so it
+     *     follows keys and verified addresses as they change (docs/concepts/commits.md#signed-commits).
+     */
+    SignatureVerification: {
+      /** @description The signing key's `SHA256:...` fingerprint, when the signature names a key. */
+      key_fingerprint?: string | null
+      reason?: components['schemas']['UnverifiedReason'] | null
+      /** @description The account the key is registered to; only when verified. */
+      signer?: string | null
+      state: components['schemas']['VerificationState']
     }
     /** @description A path as of a commit: the revision the commit's ancestry gives it. `mode` is what `.pyn/pyn.toml` says at that commit. */
     SnapshotEntry: {
@@ -6445,6 +6459,8 @@ export interface components {
       recovery_codes_left: number
       required?: components['schemas']['TwoFactorRequired'] | null
     }
+    /** @enum {string} */
+    UnverifiedReason: 'unsupported_format' | 'bad_signature' | 'unknown_key' | 'email_mismatch'
     /** @description The organization profile text; each field that is blank or left out is cleared. */
     UpdateOrgProfileRequest: {
       description?: string | null
@@ -6539,6 +6555,8 @@ export interface components {
        */
       stored_bytes: number
     }
+    /** @enum {string} */
+    VerificationState: 'verified' | 'unverified' | 'unsigned'
     VerifyEmailRequest: {
       /** @description The token from the verification link. */
       token: string
