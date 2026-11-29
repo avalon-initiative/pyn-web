@@ -117,6 +117,38 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/admin/announcements': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post: operations['create_announcement']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/admin/announcements/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete: operations['delete_announcement']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/admin/audit': {
     parameters: {
       query?: never
@@ -624,6 +656,22 @@ export interface paths {
     put?: never
     post?: never
     delete: operations['retire_webhook_secret']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/announcements': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['list_announcements']
+    put?: never
+    post?: never
+    delete?: never
     options?: never
     head?: never
     patch?: never
@@ -3482,6 +3530,31 @@ export interface components {
       /** @description True when exactly one does: one lost credential from needing host recovery. */
       single: boolean
     }
+    /** @description A short note a server administrator published to every signed-in user. */
+    Announcement: {
+      /** Format: date-time */
+      created_at: string
+      /** @description The administrator who published it. */
+      created_by: string
+      /**
+       * Format: int64
+       * @description Increasing: a higher id is a newer announcement.
+       */
+      id: number
+      /** @description An `http` or `https` address; null when there is none. */
+      link: string | null
+      /** @description 1 to 200 characters, plain text. */
+      title: string
+    }
+    AnnouncementPage: {
+      /** @description Newest first. */
+      announcements: components['schemas']['Announcement'][]
+      /**
+       * Format: int64
+       * @description Pass as `before` to fetch the next, older page; null on the last page.
+       */
+      next_before: number | null
+    }
     /** @description Chunks already uploaded as objects, to be joined into one object. */
     AssembleObjectRequest: {
       /** @description SHA-256 hex digests of stored chunks, in order; each at most 4 MiB. */
@@ -3780,6 +3853,12 @@ export interface components {
     CompareChangeKind: 'added' | 'modified' | 'deleted'
     /** @enum {string} */
     CompareStatus: 'identical' | 'ahead' | 'behind' | 'diverged'
+    CreateAnnouncementRequest: {
+      /** @description An `http` or `https` address, at most 200 bytes; blank or left out for none. */
+      link?: string | null
+      /** @description Trimmed; 1 to 200 characters without control characters. */
+      title: string
+    }
     CreateBranchRequest: {
       /** @description Git ref rules apply: no spaces, none of `~ ^ : ? * [ \`, no `..`. */
       name: string
@@ -6899,6 +6978,87 @@ export interface operations {
       }
     }
   }
+  create_announcement: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateAnnouncementRequest']
+      }
+    }
+    responses: {
+      /** @description published to every signed-in user */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Announcement']
+        }
+      }
+      /** @description invalid_request: a title that is blank, over 200 characters or holds control characters, or a link that is not an http or https address */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_admin_required: also for any service credential or narrower token */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  delete_announcement: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the announcement's id */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description removed for everyone */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description server_admin_required */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description announcement_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   admin_audit: {
     parameters: {
       query?: {
@@ -8727,6 +8887,31 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  list_announcements: {
+    parameters: {
+      query?: {
+        /** @description announcements older than this id */
+        before?: number
+        /** @description page size, default 20, max 100 */
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the server's announcements, newest first */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnnouncementPage']
         }
       }
     }
