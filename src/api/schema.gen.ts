@@ -790,6 +790,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/me/activity': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['my_activity']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/me/avatar': {
     parameters: {
       query?: never
@@ -3430,6 +3446,11 @@ export interface components {
       id: number
       path?: string | null
     }
+    /**
+     * @description What kind of change a recent activity entry records.
+     * @enum {string}
+     */
+    ActivityKind: 'push' | 'branch' | 'tag' | 'lock' | 'access'
     /** @description An account an administrator creates with a one-time password. */
     AddAccountRequest: {
       /** @description The one-time password: the person must replace it at their first sign-in. */
@@ -3837,6 +3858,7 @@ export interface components {
       signature?: string | null
       /** @description The id of the root git tree of the repository as of this commit. */
       tree: string
+      verification?: components['schemas']['SignatureVerification'] | null
     }
     CommitPage: {
       /** @description Newest first. */
@@ -5491,6 +5513,45 @@ export interface components {
     }
     /** @enum {string} */
     ReadinessStatus: 'ok' | 'unavailable' | 'draining'
+    /** @description One event in a repository the caller can read. */
+    RecentActivity: {
+      /** @description The administrator who acted as `actor` in an access session. */
+      acting_admin?: string | null
+      /** @description The audit action, such as `checkin` or `branch_created`. */
+      action: string
+      /** @description The name the event was recorded with. */
+      actor: string
+      /** @description The actor's name now, when it differs from `actor`. */
+      actor_current?: string | null
+      actor_public?: components['schemas']['PublicIdentity'] | null
+      /** Format: date-time */
+      at: string
+      detail: string
+      /**
+       * Format: int64
+       * @description The audit event id; pass the last one as `before` for older entries.
+       */
+      id: number
+      kind: components['schemas']['ActivityKind']
+      name: string
+      /** @description The repository's owner and name now. */
+      owner: string
+      /** @description The file the event is about, for push and lock events. */
+      path?: string | null
+      /** @description Times the event names, by name, for clients to format; absent when none. */
+      times?: {
+        [key: string]: string
+      }
+    }
+    RecentActivityPage: {
+      /** @description Newest first. */
+      entries: components['schemas']['RecentActivity'][]
+      /**
+       * Format: int64
+       * @description Pass as `before` to fetch the next, older page; null on the last page.
+       */
+      next_before: number | null
+    }
     /** @description New recovery codes, shown once. The old ones no longer work. */
     RecoveryCodes: {
       recovery_codes: string[]
@@ -5909,6 +5970,7 @@ export interface components {
        *     versions on other branches that the change stranded. Empty, and omitted, everywhere else.
        */
       stranded?: components['schemas']['StrandedVersion'][]
+      verification?: components['schemas']['SignatureVerification'] | null
     }
     /**
      * @description A role in a repository, lowest to highest.
@@ -6108,6 +6170,18 @@ export interface components {
       passkeys?: boolean
       /** @description Whether anyone may sign in with a password. When false, server administrators still can. */
       password: boolean
+    }
+    /**
+     * @description Whether a commit's signature verifies against an SSH key registered on this server, computed when read so it
+     *     follows keys and verified addresses as they change (docs/concepts/commits.md#signed-commits).
+     */
+    SignatureVerification: {
+      /** @description The signing key's `SHA256:...` fingerprint, when the signature names a key. */
+      key_fingerprint?: string | null
+      reason?: components['schemas']['UnverifiedReason'] | null
+      /** @description The account the key is registered to; only when verified. */
+      signer?: string | null
+      state: components['schemas']['VerificationState']
     }
     /** @description A path as of a commit: the revision the commit's ancestry gives it. `mode` is what `.pyn/pyn.toml` says at that commit. */
     SnapshotEntry: {
@@ -6385,6 +6459,8 @@ export interface components {
       recovery_codes_left: number
       required?: components['schemas']['TwoFactorRequired'] | null
     }
+    /** @enum {string} */
+    UnverifiedReason: 'unsupported_format' | 'bad_signature' | 'unknown_key' | 'email_mismatch'
     /** @description The organization profile text; each field that is blank or left out is cleared. */
     UpdateOrgProfileRequest: {
       description?: string | null
@@ -6479,6 +6555,8 @@ export interface components {
        */
       stored_bytes: number
     }
+    /** @enum {string} */
+    VerificationState: 'verified' | 'unverified' | 'unsigned'
     VerifyEmailRequest: {
       /** @description The token from the verification link. */
       token: string
@@ -9193,6 +9271,54 @@ export interface operations {
       }
       /** @description forbidden for a token that is not full scope; access_session_not_allowed for an access session */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  my_activity: {
+    parameters: {
+      query?: {
+        /** @description only repositories of this user or organization */
+        owner?: string
+        /** @description only the repository `owner/name`; needs `owner` */
+        name?: string
+        /** @description only this kind: push, branch, tag, lock or access */
+        kind?: string
+        /** @description entries older than this id */
+        before?: number
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description events in the repositories where the caller holds a role or watches (not at `ignore`), that they may read and their credential covers, newest first; access changes only where they hold view_audit or manage_users */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecentActivityPage']
+        }
+      }
+      /** @description invalid_request: an unknown kind, or `name` without `owner` */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: {
         headers: {
           [name: string]: unknown
         }

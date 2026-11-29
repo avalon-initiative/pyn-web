@@ -1,6 +1,9 @@
-import { ref } from 'vue'
-import type { Ref } from 'vue'
+import { computed, ref } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
 import { ApiError, describeError } from '../api/client'
+
+export const NOTICES_SHOWN = 4
+export const ACTIVITY_PAGE = 10
 
 export interface Card<T> {
   data: Ref<T>
@@ -26,4 +29,49 @@ export function useCard<T>(fetch: () => Promise<T>, initial: T, onExpired?: () =
     }
   }
   return { data, loading, error, load }
+}
+
+export interface Page<T> {
+  items: T[]
+  next: number | null
+}
+
+export interface PagedCard<T> extends Card<T[]> {
+  hasMore: ComputedRef<boolean>
+  busy: Ref<boolean>
+  more: () => Promise<void>
+}
+
+/** A card fed by a newest-first paged request; `more` appends the page older than the last one. */
+export function usePagedCard<T>(
+  fetch: (before?: number) => Promise<Page<T>>,
+  onExpired?: () => void,
+): PagedCard<T> {
+  const next = ref<number | null>(null)
+  const busy = ref(false)
+  const card = useCard<T[]>(
+    async () => {
+      const page = await fetch()
+      next.value = page.next
+      return page.items
+    },
+    [],
+    onExpired,
+  )
+  async function more() {
+    if (next.value === null || busy.value) return
+    busy.value = true
+    card.error.value = ''
+    try {
+      const page = await fetch(next.value)
+      card.data.value = [...card.data.value, ...page.items]
+      next.value = page.next
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) onExpired?.()
+      card.error.value = describeError(e)
+    } finally {
+      busy.value = false
+    }
+  }
+  return { ...card, hasMore: computed(() => next.value !== null), busy, more }
 }
