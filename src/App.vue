@@ -458,6 +458,8 @@ onMounted(async () => {
 </script>
 
 <template>
+  <!-- Delegated link navigation: Enter on a link fires click too, so no key handler is needed. -->
+  <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
   <div @click="followLink">
     <main v-if="ready && setup">
       <PynSetup

@@ -15,7 +15,6 @@ import {
   parseLockLimit,
   repoPath,
   repoShellTabs,
-  repoTabs,
 } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
