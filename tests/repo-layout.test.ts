@@ -114,6 +114,7 @@ describe('repository routes', () => {
     ['/members', 'settings-members'],
     ['/roles', 'settings-roles'],
     ['/policy', 'settings-policy'],
+    ['/rules', 'settings-rules'],
     ['/storage', 'settings-storage'],
     ['/audit', 'settings-audit'],
   ])('routes settings%s to %s', (suffix, name) => {
@@ -261,7 +262,15 @@ describe('RepoSettingsLayout', () => {
       'edit_policy',
       'view_audit',
     ])
-    expect(sections(w)).toEqual(['settings', 'members', 'roles', 'policy', 'storage', 'audit'])
+    expect(sections(w)).toEqual([
+      'settings',
+      'members',
+      'roles',
+      'policy',
+      'rules',
+      'storage',
+      'audit',
+    ])
     expect(w.findComponent(PynRepoSettings).props('current')).toBe('settings')
   })
 

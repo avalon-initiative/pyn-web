@@ -87,6 +87,13 @@ const FRIENDLY: Record<string, string> = {
   pull_request_exists: 'An open pull request already merges these branches.',
   pull_request_not_open: 'This pull request is no longer open. Reload to see where it stands.',
   pull_request_draft: 'This pull request is a draft. Mark it ready for review before merging.',
+  pull_head_moved:
+    'New commits arrived on the head branch since this page loaded. It has been reloaded; review the changes again.',
+  pull_approvals_required: 'The review rule needs more approving reviews before this can merge.',
+  pull_changes_requested:
+    'A reviewer requested changes. The merge waits until that review is dismissed or replaced.',
+  review_not_found: 'That review no longer exists. Reload to see where the reviews stand.',
+  review_thread_not_found: 'That conversation no longer exists. Reload to see the comments.',
   pull_locks_held:
     'Someone else holds locks on paths this pull request changes. They must release them, or someone who may force unlocks can merge.',
   merge_conflict: 'The branches conflict. Resolve the conflicts on the head branch, then merge.',
