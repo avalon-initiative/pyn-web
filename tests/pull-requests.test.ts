@@ -2,6 +2,7 @@ import {
   PynCommentForm,
   PynPullRequestList,
   PynPullRequestPage,
+  PynReviewRuleSettings,
 } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -21,7 +22,9 @@ import {
   pullAbilities,
   pullListView,
   pullStatus,
+  reviewerCandidates,
   toPull,
+  toPullEvent,
   toPullSummary,
   withPullStatus,
 } from '../src/state/pull.state'
@@ -29,6 +32,7 @@ import { withPolicyTabs } from '../src/state/repo-tabs.state'
 import type { ServerDiffFile, ServerDiffHunk } from '../src/types/pull.types'
 import RepoPullView from '../src/views/RepoPullView.vue'
 import RepoPullsView from '../src/views/RepoPullsView.vue'
+import RepoRulesView from '../src/views/RepoRulesView.vue'
 
 const who = (user: string) => ({ user })
 const summary = (number: number, state = 'open', extra: object = {}) => ({
@@ -43,6 +47,21 @@ const summary = (number: number, state = 'open', extra: object = {}) => ({
   comments: 0,
   ...extra,
 })
+const reviewStatus = (extra: object = {}) => ({
+  rule: {
+    required_approvals: 0,
+    dismiss_stale_approvals: false,
+    block_on_requested_changes: false,
+  },
+  approvals: 0,
+  stale_approvals: 0,
+  changes_requested_by: [],
+  reviewers: [],
+  requested_reviewers: [],
+  unresolved_threads: 0,
+  blocked_by: null,
+  ...extra,
+})
 const detail = (extra: object = {}) => ({
   ...summary(7),
   body: 'Why',
@@ -55,6 +74,7 @@ const detail = (extra: object = {}) => ({
   base_commit: 'b'.repeat(40),
   head_commit: 'h'.repeat(40),
   outcome: 'merge',
+  review: reviewStatus(),
   ...extra,
 })
 
@@ -150,7 +170,7 @@ describe('pull request list query', () => {
 
 describe('pull request abilities', () => {
   it('lets the author manage and checkin merge, and nobody on a frozen owner', () => {
-    expect(pullAbilities(['read'], 'bob', 'bob', false)).toEqual({
+    expect(pullAbilities(['read'], 'bob', 'bob', false)).toMatchObject({
       canMerge: false,
       canManage: true,
       canOverrideLocks: false,
@@ -158,11 +178,14 @@ describe('pull request abilities', () => {
     })
     expect(pullAbilities(['read', 'checkin'], 'al', 'bob', false).canMerge).toBe(true)
     expect(pullAbilities(['read'], 'al', 'bob', false).canManage).toBe(false)
-    expect(pullAbilities(['read', 'checkin'], 'bob', 'bob', true)).toEqual({
+    expect(pullAbilities(['read', 'checkin'], 'bob', 'bob', true)).toMatchObject({
       canMerge: false,
       canManage: false,
       canOverrideLocks: false,
       canComment: false,
+      canApprove: false,
+      canDismiss: false,
+      canRequestReviewers: false,
     })
   })
 
@@ -376,37 +399,39 @@ describe('pull request page', () => {
     (pull: object, extra: Reply = () => undefined): Reply =>
     (u, init) =>
       extra(u, init) ??
-      (u.endsWith('/events?limit=100')
-        ? [{ id: '1', kind: 'comment', actor: who('al'), at: '2026-11-01T11:00:00Z', body: 'ok' }]
-        : u.endsWith('/commits')
-          ? [
-              {
-                id: 'c'.repeat(40),
-                message: 'Work',
-                author: who('bob'),
-                committed_at: '2026-11-01T10:00:00Z',
-              },
-            ]
-          : u.endsWith('/diff')
-            ? {
-                base: 'main',
-                base_commit: 'b'.repeat(40),
-                head: 'topic-7',
-                head_commit: 'h'.repeat(40),
-                from_commit: 'b'.repeat(40),
-                files: [file()],
-                truncated: false,
-              }
-            : u.includes('/lines?')
+      (u.endsWith('/threads')
+        ? []
+        : u.endsWith('/events?limit=100')
+          ? [{ id: '1', kind: 'comment', actor: who('al'), at: '2026-11-01T11:00:00Z', body: 'ok' }]
+          : u.endsWith('/commits')
+            ? [
+                {
+                  id: 'c'.repeat(40),
+                  message: 'Work',
+                  author: who('bob'),
+                  committed_at: '2026-11-01T10:00:00Z',
+                },
+              ]
+            : u.endsWith('/diff')
               ? {
-                  path: 'src/a.rs',
-                  commit: 'h',
-                  revision: 1,
-                  total: 26,
-                  start: 22,
-                  lines: ['a', 'b'],
+                  base: 'main',
+                  base_commit: 'b'.repeat(40),
+                  head: 'topic-7',
+                  head_commit: 'h'.repeat(40),
+                  from_commit: 'b'.repeat(40),
+                  files: [file()],
+                  truncated: false,
                 }
-              : pull)
+              : u.includes('/lines?')
+                ? {
+                    path: 'src/a.rs',
+                    commit: 'h',
+                    revision: 1,
+                    total: 26,
+                    start: 22,
+                    lines: ['a', 'b'],
+                  }
+                : pull)
 
   it('shows the overview with the timeline and the viewer abilities', async () => {
     const { w, calls } = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()))
@@ -418,6 +443,7 @@ describe('pull request page', () => {
     expect(page.props('canManage')).toBe(true)
     expect(calls.map((c) => c.url)).toEqual([
       '/v1/repos/acme/game/pulls/7',
+      '/v1/repos/acme/game/pulls/7/threads',
       '/v1/repos/acme/game/pulls/7/events?limit=100',
     ])
   })
@@ -688,7 +714,10 @@ describe('pull request page', () => {
   it('shows the checks tab without a request of its own', async () => {
     const { w, calls } = await mountAt('/acme/game/pulls/7/checks', RepoPullView, routes(detail()))
     expect(w.findComponent(PynPullRequestPage).props('tab')).toBe('checks')
-    expect(calls).toHaveLength(1)
+    expect(calls.map((c) => c.url)).toEqual([
+      '/v1/repos/acme/game/pulls/7',
+      '/v1/repos/acme/game/pulls/7/threads',
+    ])
   })
 
   it('loads the diff, remembers viewed files and expands hidden lines', async () => {
@@ -706,5 +735,246 @@ describe('pull request page', () => {
     )
     expect(page.props('files')![0]!.hunks[1]!.hiddenAfter).toBe(3)
     localStorage.clear()
+  })
+
+  const thread = (extra: object = {}) => ({
+    id: 5,
+    path: 'src/a.rs',
+    side: 'right',
+    line: 11,
+    original_line: 11,
+    commit: 'h'.repeat(40),
+    outdated: false,
+    resolved: false,
+    comments: [{ id: 50, author: who('bob'), body: 'Why?', created_at: '2026-11-01T12:00:00Z' }],
+    ...extra,
+  })
+
+  it('maps the review status and the review events', () => {
+    const p = toPull(
+      detail({
+        review: reviewStatus({ approvals: 1, blocked_by: 'pull_approvals_required' }),
+      }) as never,
+    )
+    expect(p.reviews).toMatchObject({ approvals: 1, blocked_by: 'pull_approvals_required' })
+    const e = toPullEvent({
+      id: '3',
+      kind: 'reviewed',
+      actor: who('al'),
+      at: '2026-11-01T12:00:00Z',
+      review_state: 'approve',
+    } as never)
+    expect(e).toMatchObject({ kind: 'reviewed', review_state: 'approve' })
+  })
+
+  it('offers reviewers with checkin, not the author', () => {
+    const members = [
+      { user: 'bob', role: 'writer' },
+      { user: 'al', role: 'writer' },
+      { user: 'cy', role: 'reader' },
+    ]
+    const roles = [
+      { role: 'reader', permissions: ['read'] },
+      { role: 'writer', permissions: ['read', 'checkin'] },
+    ]
+    expect(reviewerCandidates(members, roles, 'bob')).toEqual(['al'])
+  })
+
+  it('submits a review with the pending line comments and the head it saw', async () => {
+    let reviewed = false
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7/files',
+      RepoPullView,
+      routes(detail(), (u, init) => {
+        if (u.endsWith('/reviews') && init?.method === 'POST') {
+          reviewed = true
+          return { id: 1 }
+        }
+        if (u.endsWith('/pulls/7') && reviewed)
+          return detail({ review: reviewStatus({ approvals: 1 }) })
+        return undefined
+      }),
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    expect(page.props('discussion')).toMatchObject({ threads: [], canComment: true })
+    page.vm.$emit('pend', { path: 'src/a.rs', side: 'right', line: 11, body: 'Rename' })
+    await flushPromises()
+    expect(page.props('discussion')!.pending).toHaveLength(1)
+    page.vm.$emit('review', { state: 'approve', body: '' })
+    await flushPromises()
+    expect(calls.find((c) => c.url.endsWith('/reviews'))).toMatchObject({
+      method: 'POST',
+      body: {
+        state: 'approve',
+        body: null,
+        comments: [{ path: 'src/a.rs', side: 'right', line: 11, body: 'Rename' }],
+        commit: 'h'.repeat(40),
+      },
+    })
+    expect(page.props('discussion')!.pending).toEqual([])
+    expect(page.props('reviewing')).toBe(false)
+    expect(page.props('pull').reviews!.approvals).toBe(1)
+  })
+
+  it('starts, replies to and resolves line comment threads', async () => {
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7/files',
+      RepoPullView,
+      routes(detail(), (u, init) => {
+        if (init?.method !== 'POST') return undefined
+        if (u.endsWith('/threads')) return thread({ id: 6 })
+        if (u.endsWith('/replies'))
+          return { id: 51, author: who('al'), body: 'Done', created_at: '2026-11-01T13:00:00Z' }
+        if (u.endsWith('/resolve')) return thread({ id: 6, resolved: true, resolved_by: who('al') })
+        return undefined
+      }),
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    page.vm.$emit('compose', { path: 'src/a.rs', side: 'right', line: 11 })
+    await flushPromises()
+    expect(page.props('discussion')!.composing).toMatchObject({ line: 11 })
+    page.vm.$emit('comment', { path: 'src/a.rs', side: 'right', line: 11, body: 'Why?' })
+    await flushPromises()
+    expect(calls.at(-1)).toMatchObject({
+      url: '/v1/repos/acme/game/pulls/7/threads',
+      body: { path: 'src/a.rs', side: 'right', line: 11, body: 'Why?', commit: 'h'.repeat(40) },
+    })
+    expect(page.props('discussion')!.composing).toBeNull()
+    expect(page.props('discussion')!.threads.map((t) => t.id)).toEqual([6])
+    page.vm.$emit('reply', { thread: 6, body: 'Done' })
+    await flushPromises()
+    expect(page.props('discussion')!.threads[0]!.comments).toHaveLength(2)
+    page.vm.$emit('resolve', 6)
+    await flushPromises()
+    expect(calls.at(-1)!.url).toBe('/v1/repos/acme/game/pulls/7/threads/6/resolve')
+    expect(page.props('pull').threads).toEqual({ resolved: 1, total: 1 })
+  })
+
+  it('reloads the page when the head moved under a line comment', async () => {
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7/files',
+      RepoPullView,
+      routes(detail(), (u, init) =>
+        init?.method === 'POST' && u.endsWith('/threads')
+          ? new Response(JSON.stringify({ code: 'pull_head_moved', message: 'moved' }), {
+              status: 409,
+            })
+          : undefined,
+      ),
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    const before = calls.filter((c) => c.url.endsWith('/diff')).length
+    page.vm.$emit('comment', { path: 'src/a.rs', side: 'right', line: 11, body: 'x' })
+    await flushPromises()
+    expect(calls.filter((c) => c.url.endsWith('/diff')).length).toBe(before + 1)
+    expect(page.props('discussion')!.error).toContain('New commits arrived')
+  })
+
+  it('requests and withdraws reviewers, offering members with checkin', async () => {
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u) =>
+        u.endsWith('/members')
+          ? [
+              { user: 'cy', role: 'writer', source: 'direct' },
+              { user: 'bob', role: 'writer', source: 'direct' },
+            ]
+          : u.endsWith('/roles')
+            ? [{ role: 'writer', permissions: ['read', 'checkin'] }]
+            : u.includes('/reviewers')
+              ? []
+              : undefined,
+      ),
+      { permissions: ['read', 'checkin', 'manage_users'] },
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    expect(page.props('reviewerCandidates')).toEqual(['cy'])
+    expect(page.props('canRequestReviewers')).toBe(true)
+    page.vm.$emit('requestReviewer', 'cy')
+    await flushPromises()
+    expect(calls.find((c) => c.url.endsWith('/reviewers'))).toMatchObject({
+      method: 'POST',
+      body: { reviewers: ['cy'] },
+    })
+    page.vm.$emit('removeReviewer', 'cy')
+    await flushPromises()
+    expect(calls.find((c) => c.url.endsWith('/reviewers/cy'))?.method).toBe('DELETE')
+  })
+
+  it('hides the reviewer menu without a candidate list or open requests', async () => {
+    const { w } = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()))
+    expect(w.findComponent(PynPullRequestPage).props('canRequestReviewers')).toBe(false)
+  })
+
+  it('dismisses a review with its message', async () => {
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u, init) =>
+        init?.method === 'POST' && u.endsWith('/dismiss') ? { id: 3 } : undefined,
+      ),
+      { permissions: ['read', 'checkin', 'manage_roles'] },
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    expect(page.props('canDismissReviews')).toBe(true)
+    page.vm.$emit('update:dismissing', 3)
+    page.vm.$emit('dismiss', { review: 3, message: 'Outdated' })
+    await flushPromises()
+    expect(calls.find((c) => c.url.endsWith('/reviews/3/dismiss'))).toMatchObject({
+      body: { message: 'Outdated' },
+    })
+    expect(page.props('dismissing')).toBeNull()
+  })
+
+  it('lets only a non-author with checkin approve', async () => {
+    const own = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()), {
+      user: 'bob',
+    })
+    const page = own.w.findComponent(PynPullRequestPage)
+    expect(page.props('canReview')).toBe(true)
+    expect(page.props('canApprove')).toBe(false)
+    expect(page.props('approveNote')).toContain('Authors')
+    const other = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()))
+    expect(other.w.findComponent(PynPullRequestPage).props('canApprove')).toBe(true)
+  })
+})
+
+describe('review rule settings', () => {
+  it('loads the rule and saves a change', async () => {
+    const rule = {
+      required_approvals: 1,
+      dismiss_stale_approvals: false,
+      block_on_requested_changes: true,
+    }
+    const { w, calls } = await mountAt(
+      '/acme/game/settings/rules',
+      RepoRulesView as never,
+      (u, init) => (init?.method === 'PUT' ? { ...rule, required_approvals: 2 } : rule),
+      { permissions: ['read', 'manage_roles'] },
+    )
+    const settings = w.findComponent(PynReviewRuleSettings)
+    expect(settings.props('rule')).toEqual(rule)
+    expect(settings.props('readonly')).toBe(false)
+    settings.vm.$emit('save', { ...rule, required_approvals: 2 })
+    await flushPromises()
+    expect(calls.at(-1)).toMatchObject({
+      method: 'PUT',
+      url: '/v1/repos/acme/game/review-rule',
+      body: { ...rule, required_approvals: 2 },
+    })
+    expect(settings.props('rule').required_approvals).toBe(2)
+  })
+
+  it('shows the rule read-only without manage_roles', async () => {
+    const rule = {
+      required_approvals: 0,
+      dismiss_stale_approvals: false,
+      block_on_requested_changes: false,
+    }
+    const { w } = await mountAt('/acme/game/settings/rules', RepoRulesView as never, () => rule, {
+      permissions: ['read'],
+    })
+    expect(w.findComponent(PynReviewRuleSettings).props('readonly')).toBe(true)
   })
 })

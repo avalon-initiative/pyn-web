@@ -1704,6 +1704,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/repos/{owner}/{name}/base-role': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['get_base_role']
+    put: operations['set_base_role']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/repos/{owner}/{name}/branches': {
     parameters: {
       query?: never
@@ -1892,6 +1908,26 @@ export interface paths {
     put?: never
     /** The commits and trees a client lacks, oldest first, a page at a time. */
     post: operations['fetch']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/fetch/packed': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * The negotiation of `/fetch` answered with one pack: the branch heads, then every missing commit after its trees,
+     *     then the blobs at or under 1 MiB of `blobs_at` that `blobs_since` lacks.
+     */
+    post: operations['fetch_packed']
     delete?: never
     options?: never
     head?: never
@@ -2437,6 +2473,144 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/repos/{owner}/{name}/pulls/{number}/reviewers': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Ask people to review a pull request. */
+    post: operations['request_reviewers']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/pulls/{number}/reviewers/{reviewer}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Withdraw a review request. */
+    delete: operations['remove_reviewer']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/pulls/{number}/reviews': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** The reviews of a pull request. */
+    get: operations['list_reviews']
+    put?: never
+    /** Review a pull request: comment, approve or request changes, with line comments. */
+    post: operations['submit_review']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/pulls/{number}/reviews/{review}/dismiss': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Dismiss an approval or a request for changes so it no longer counts. */
+    post: operations['dismiss_review']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/pulls/{number}/threads': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** The line comment threads of a pull request. */
+    get: operations['list_threads']
+    put?: never
+    /** Comment on a line of an open pull request's diff, starting a thread. */
+    post: operations['create_thread']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/pulls/{number}/threads/{thread}/replies': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Reply to a line comment thread. */
+    post: operations['reply_thread']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/pulls/{number}/threads/{thread}/resolve': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Mark a line comment thread resolved. */
+    post: operations['resolve_thread']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/pulls/{number}/threads/{thread}/unresolve': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Reopen a resolved line comment thread. */
+    post: operations['unresolve_thread']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/repos/{owner}/{name}/push': {
     parameters: {
       query?: never
@@ -2448,6 +2622,26 @@ export interface paths {
     put?: never
     /** Append client-built commits to a branch, all or none. A branch the server lacks is created by the push. */
     post: operations['push']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/push/packed': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Like `/push`, with the blobs, chunks and large-file assemblies in the same body: they are stored as they arrive,
+     *     then the commits and trees are applied as one push.
+     */
+    post: operations['push_packed']
     delete?: never
     options?: never
     head?: never
@@ -2481,6 +2675,24 @@ export interface paths {
     get?: never
     put?: never
     post: operations['restore']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/review-rule': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** The repository's review rule. */
+    get: operations['get_review_rule']
+    /** Set the repository's review rule. */
+    put: operations['set_review_rule']
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -3596,6 +3808,10 @@ export interface components {
       /** @description One line, 1 to 256 characters. */
       title: string
     }
+    CreatePullThread: components['schemas']['PullLineComment'] & {
+      /** @description The head commit the commenter saw; a different head is `409 pull_head_moved`. */
+      commit?: string | null
+    }
     CreateRepoRequest: {
       /** @description Whether people who can read the repository may fork it while it is private. Defaults to `false`. */
       allow_private_forks?: boolean | null
@@ -3844,9 +4060,18 @@ export interface components {
     }
     /** @enum {string} */
     DiffLineKind: 'context' | 'add' | 'delete'
+    /**
+     * @description Which file of the diff a line counts in: `left` the merge base's, `right` the head's.
+     * @enum {string}
+     */
+    DiffSide: 'left' | 'right'
     DisableAccountRequest: {
       /** @description Shown to administrators; not to the account holder. */
       reason?: string | null
+    }
+    DismissPullReview: {
+      /** @description Why it no longer counts. */
+      message: string
     }
     /** @description A check of the mailer's connection and sign-in. */
     EmailCheck: {
@@ -3879,6 +4104,11 @@ export interface components {
       blockers?: components['schemas']['DeletionBlockers'] | null
       code: string
       message: string
+      /**
+       * Format: int64
+       * @description The number of the open pull request with the same branches; present only with `pull_request_exists`.
+       */
+      pull_request?: number | null
     }
     /**
      * @description The body of one webhook delivery. `type` and `data` go together: see the payload schemas named
@@ -4226,7 +4456,7 @@ export interface components {
     }
     Member: {
       identity?: components['schemas']['PublicIdentity'] | null
-      /** @description The effective role: the highest of the direct grant, team grants and organization ownership. */
+      /** @description The effective role: the highest of the direct grant, team grants, organization ownership and the base role. */
       role: components['schemas']['Role']
       source: components['schemas']['MemberSource']
       user: string
@@ -4240,7 +4470,7 @@ export interface components {
      * @description What decides a member's effective role.
      * @enum {string}
      */
-    MemberSource: 'direct' | 'team' | 'org_owner'
+    MemberSource: 'direct' | 'team' | 'org_owner' | 'base'
     /** @description A path the merge changes in the target, with the content it ends up with. */
     MergeChange: {
       /** @description The git blob id of the merged content. */
@@ -4450,6 +4680,7 @@ export interface components {
     OrgRole: 'owner' | 'member'
     /** @description An organization's repository defaults; a field that is absent or null is not set by the organization. */
     OrgSettingsInfo: {
+      base_role?: components['schemas']['Role'] | null
       /**
        * @description Whether the organization's repositories make exclusive files read-only until their lock is held, where a
        *     repository's own `.pyn/pyn.toml` does not say; unset means the built-in default (on).
@@ -4550,6 +4781,24 @@ export interface components {
       /** @description Largest first, then by address. */
       repositories: components['schemas']['RepoUsage'][]
       usage: components['schemas']['Usage']
+    }
+    /** @description The JSON of the first frame of a packed fetch. */
+    PackedFetchMeta: {
+      /** @description The commit `blobs_at` named; null without one. */
+      blobs_at?: string | null
+      /** @description Each wanted branch with the head the fetch is pinned to. */
+      refs: components['schemas']['FetchRef'][]
+    }
+    /** @description A packed fetch: the JSON fetch's negotiation, answered with one pack of every missing commit and tree, and blobs. */
+    PackedFetchRequest: {
+      /** @description A wanted branch, or a commit id, whose files at or under 1 MiB are sent as blobs; none when omitted. */
+      blobs_at?: string | null
+      /** @description A commit whose files the client already has, so their blobs are left out; ignored when the repository lacks it. */
+      blobs_since?: string | null
+      /** @description The branches to fetch; every branch if empty. */
+      branches?: string[]
+      /** @description Commits the client already has, normally its branch heads; ids the repository does not know are ignored. */
+      haves?: string[]
     }
     /** @description A passkey or security key the account has registered. */
     Passkey: {
@@ -4863,14 +5112,42 @@ export interface components {
       at: string
       /** @description The Markdown of a comment. */
       body?: string | null
-      /** @description The commit a `merged` event wrote. */
+      /** @description The commit a `merged` event wrote, or the head a `reviewed` one was given on. */
       commit?: string | null
       /** @description Unique and increasing within the repository; pass the last one as `after`. */
       id: string
       kind: components['schemas']['PullEventKind']
+      /**
+       * Format: int64
+       * @description The review a `reviewed` or `review_dismissed` event is about.
+       */
+      review?: number | null
+      review_state?: components['schemas']['PullReviewState'] | null
+      subject?: components['schemas']['PublicIdentity'] | null
     }
     /** @enum {string} */
-    PullEventKind: 'comment' | 'merged' | 'closed' | 'reopened'
+    PullEventKind:
+      | 'comment'
+      | 'merged'
+      | 'closed'
+      | 'reopened'
+      | 'reviewed'
+      | 'review_dismissed'
+      | 'review_requested'
+      | 'review_request_removed'
+    /** @description A comment on one line of the pull request's diff. */
+    PullLineComment: {
+      /** @description Markdown, up to 64 KiB. */
+      body: string
+      /**
+       * Format: int32
+       * @description 1-based, in the file on `side`.
+       */
+      line: number
+      /** @description A path the pull request changes (its new name when renamed). */
+      path: string
+      side: components['schemas']['DiffSide']
+    }
     /** @description One pull request with what the page for it shows. */
     PullRequest: components['schemas']['PullRequestSummary'] & {
       /** Format: int32 */
@@ -4904,6 +5181,8 @@ export interface components {
       outcome?: components['schemas']['MergeOutcome'] | null
       /** @description The author and everyone who commented, in order of first appearance. */
       participants: components['schemas']['PublicIdentity'][]
+      /** @description The reviews against the repository's review rule; `blocked_by` says why the rule refuses the merge. */
+      review: components['schemas']['PullReviewStatus']
     }
     PullRequestPage: {
       /**
@@ -4913,6 +5192,11 @@ export interface components {
       next_before: number | null
       /** @description Newest first. */
       pulls: components['schemas']['PullRequestSummary'][]
+      /**
+       * Format: int64
+       * @description How many pull requests match the filter across every page; `before` and `limit` do not change it.
+       */
+      total: number
     }
     /** @enum {string} */
     PullRequestState: 'open' | 'merged' | 'closed'
@@ -4941,6 +5225,125 @@ export interface components {
       opened_at: string
       state: components['schemas']['PullRequestState']
       title: string
+    }
+    PullReview: {
+      body: string
+      /** @description The head commit it was given on. */
+      commit: string
+      dismissed?: components['schemas']['PullReviewDismissal'] | null
+      /** Format: int64 */
+      id: number
+      reviewer: components['schemas']['PublicIdentity']
+      /** @description Given on an earlier head commit than the pull request's head now. */
+      stale: boolean
+      state: components['schemas']['PullReviewState']
+      /** Format: date-time */
+      submitted_at: string
+    }
+    /**
+     * @description Why the review rule refuses the merge; the same code a merge answers with.
+     * @enum {string}
+     */
+    PullReviewBlock: 'pull_approvals_required' | 'pull_changes_requested'
+    PullReviewDismissal: {
+      /** Format: date-time */
+      at: string
+      by: components['schemas']['PublicIdentity']
+      message: string
+    }
+    PullReviewRequest: {
+      /** Format: date-time */
+      requested_at: string
+      requested_by: components['schemas']['PublicIdentity']
+      reviewer: components['schemas']['PublicIdentity']
+    }
+    /** @description The repository's rule for merging pull requests. Provisional: the first rule of the rulesets of decision #153. */
+    PullReviewRule: {
+      /** @description A standing request for changes blocks the merge. */
+      block_on_requested_changes: boolean
+      /** @description Only approvals given on the current head commit count. */
+      dismiss_stale_approvals: boolean
+      /**
+       * Format: int32
+       * @description Approvals from people other than the author, 0 to 10.
+       */
+      required_approvals: number
+    }
+    /** @enum {string} */
+    PullReviewState: 'comment' | 'approve' | 'request_changes'
+    /** @description Where the reviews stand against the review rule, for the merge box. */
+    PullReviewStatus: {
+      /**
+       * Format: int32
+       * @description Approvals that count toward `rule.required_approvals`.
+       */
+      approvals: number
+      blocked_by: components['schemas']['PullReviewBlock'] | null
+      changes_requested_by: components['schemas']['PublicIdentity'][]
+      requested_reviewers: components['schemas']['PullReviewRequest'][]
+      reviewers: components['schemas']['PullReviewer'][]
+      rule: components['schemas']['PullReviewRule']
+      /**
+       * Format: int32
+       * @description Approvals given on an earlier head commit (counted unless the rule dismisses them).
+       */
+      stale_approvals: number
+      /** Format: int32 */
+      unresolved_threads: number
+    }
+    /**
+     * @description A reviewer's standing review: their latest approval or request for changes unless dismissed, otherwise their
+     *     latest comment review.
+     */
+    PullReviewer: {
+      commit: string
+      /** Format: int64 */
+      review: number
+      reviewer: components['schemas']['PublicIdentity']
+      stale: boolean
+      state: components['schemas']['PullReviewState']
+      /** Format: date-time */
+      submitted_at: string
+    }
+    /** @description A thread of comments on one line. */
+    PullThread: {
+      /** @description Oldest first; the first starts the thread. */
+      comments: components['schemas']['PullThreadComment'][]
+      /** @description The head commit the thread started on. */
+      commit: string
+      /** Format: int64 */
+      id: number
+      /**
+       * Format: int32
+       * @description Where the line is in the diff now; null when outdated.
+       */
+      line: number | null
+      /**
+       * Format: int32
+       * @description The line when the thread started.
+       */
+      original_line: number
+      /** @description The line changed, or the path left the diff, since the thread started. */
+      outdated: boolean
+      path: string
+      resolved: boolean
+      /** Format: date-time */
+      resolved_at?: string | null
+      resolved_by?: components['schemas']['PublicIdentity'] | null
+      side: components['schemas']['DiffSide']
+    }
+    PullThreadComment: {
+      author: components['schemas']['PublicIdentity']
+      body: string
+      /** Format: date-time */
+      created_at: string
+      /** Format: int64 */
+      id: number
+      /**
+       * Format: int64
+       * @description The review it was submitted with.
+       */
+      review?: number | null
     }
     /** @description One git object of a push: its id and its body (the bytes after git's `<kind> <length>` header), base64. */
     PushObject: {
@@ -5074,6 +5477,13 @@ export interface components {
       old_name: string
       /** @description The account's repositories; their old addresses now redirect (`X-Pyn-Moved-To`). */
       repositories: string[]
+    }
+    ReplyPullThread: {
+      body: string
+    }
+    /** @description The role every member of the owning organization holds on a repository; `null` is none. */
+    RepoBaseRole: {
+      role?: components['schemas']['Role'] | null
     }
     /** @description The changes of a head against a base, with line hunks. */
     RepoDiff: {
@@ -5336,6 +5746,10 @@ export interface components {
        */
       storage_cap: number | null
     }
+    RequestPullReviewers: {
+      /** @description Account names, 1 to 20; each needs the checkin permission in the repository. */
+      reviewers: string[]
+    }
     ResendVerificationRequest: {
       email: string
     }
@@ -5442,6 +5856,8 @@ export interface components {
     ServerCapabilities: {
       /** @description The server accepts pushed commits and serves fetches (`/push`, `/fetch`), so a client may keep commits locally. */
       local_commits: boolean
+      /** @description The server takes and serves packed transfers (`/push/packed`, `/fetch/packed`); false from an older server. */
+      packed_transfer?: boolean
       /**
        * @description The server can register and sign in with passkeys: it has a public address WebAuthn accepts (a host name over
        *     https, or localhost). Without it, only authenticator apps are offered.
@@ -5517,6 +5933,10 @@ export interface components {
       password_change_required?: boolean
       user: string
     }
+    /** @description Sets the repository's base role; `null` or left out removes it. */
+    SetBaseRoleRequest: {
+      role?: components['schemas']['Role'] | null
+    }
     SetCreationRuleRequest: {
       scope: components['schemas']['CreationScope']
     }
@@ -5540,6 +5960,7 @@ export interface components {
     }
     /** @description Replaces the organization's settings: a field left out or null is cleared. */
     SetOrgSettingsRequest: {
+      base_role?: components['schemas']['Role'] | null
       exclusive_read_only?: boolean | null
     }
     SetRepoPolicyRequest: {
@@ -5706,6 +6127,15 @@ export interface components {
        * @description The stranded revision of the path.
        */
       revision: number
+    }
+    SubmitPullReview: {
+      /** @description Markdown; needed for `request_changes`, and for `comment` without line comments. */
+      body?: string | null
+      /** @description Line comments, each starting a thread; at most 100. */
+      comments?: components['schemas']['PullLineComment'][]
+      /** @description The head commit the reviewer saw; a different head is `409 pull_head_moved`. */
+      commit?: string | null
+      state: components['schemas']['PullReviewState']
     }
     /** @description A tag: an immutable name pointing at a commit. It never moves; deleting it frees the name. */
     Tag: {
@@ -11155,6 +11585,15 @@ export interface operations {
           'application/json': components['schemas']['OrgSettingsInfo']
         }
       }
+      /** @description invalid_request: an unknown base role */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
       /** @description not_org_owner, or a token without the organization grant */
       403: {
         headers: {
@@ -12203,6 +12642,114 @@ export interface operations {
       }
     }
   }
+  get_base_role: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the role every member of the owning organization holds; `null` for none and for a repository a user owns */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RepoBaseRole']
+        }
+      }
+      /** @description forbidden: needs manage_users */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description repo_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  set_base_role: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetBaseRoleRequest']
+      }
+    }
+    responses: {
+      /** @description the base role after the change */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RepoBaseRole']
+        }
+      }
+      /** @description invalid_request (bad role) or not_org_repo (a user owns the repository) */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description forbidden: needs manage_users and every permission of the new role and of the one it replaces */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description repo_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description owner_frozen */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   list_branches: {
     parameters: {
       query?: {
@@ -12953,6 +13500,53 @@ export interface operations {
         }
       }
       /** @description branch_not_found for a branch the repository does not have */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  fetch_packed: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PackedFetchRequest']
+      }
+    }
+    responses: {
+      /** @description a pack (docs/concepts/commits.md#packed-transfer): a meta frame holding a PackedFetchMeta, tree and commit frames parents first, then blob frames */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/x-pyn-pack': string
+        }
+      }
+      /** @description invalid_request for a malformed id or too many haves */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description branch_not_found for a branch the repository does not have; commit_not_found when blobs_at names neither a wanted branch nor a commit */
       404: {
         headers: {
           [name: string]: unknown
@@ -14340,7 +14934,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description pull_request_exists: an open one has the same branches */
+      /** @description pull_request_exists: an open one has the same branches; `pull_request` is its number */
       409: {
         headers: {
           [name: string]: unknown
@@ -14734,7 +15328,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description pull_request_not_open, pull_request_draft, merge_conflict, merge_stale, not_fast_forward, or pull_locks_held when others hold locks on changed paths and the caller lacks force_unlock */
+      /** @description pull_request_not_open, pull_request_draft, pull_changes_requested or pull_approvals_required when the review rule is not met (`review.blocked_by` on the pull request says which), merge_conflict, merge_stale, not_fast_forward, or pull_locks_held when others hold locks on changed paths and the caller lacks force_unlock */
       409: {
         headers: {
           [name: string]: unknown
@@ -14796,8 +15390,536 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description pull_request_not_open for a merged one, pull_request_exists when an open one has the same branches */
+      /** @description pull_request_not_open for a merged one, pull_request_exists when an open one has the same branches (`pull_request` is its number) */
       409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  request_reviewers: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RequestPullReviewers']
+      }
+    }
+    responses: {
+      /** @description every open request, oldest first */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullReviewRequest'][]
+        }
+      }
+      /** @description invalid_request: no reviewers or too many, the author, or an account without the checkin permission here */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description only the author, or someone with the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_open */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  remove_reviewer: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+        /** @description the requested account */
+        reviewer: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the requests that remain; removing one that is not there changes nothing */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullReviewRequest'][]
+        }
+      }
+      /** @description only the author, or someone with the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  list_reviews: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description every review, oldest first, dismissed ones included */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullReview'][]
+        }
+      }
+      /** @description pull_request_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  submit_review: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SubmitPullReview']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullReview']
+        }
+      }
+      /** @description invalid_request: a missing body, the author approving or requesting changes, a line that is not in the diff */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description approve and request_changes need the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_open, or pull_head_moved when `commit` is not the head */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  dismiss_review: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+        /** @description the review's id */
+        review: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DismissPullReview']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullReview']
+        }
+      }
+      /** @description invalid_request: no message, a comment review, or one already dismissed */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description needs the manage_roles permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_found or review_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  list_threads: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the line comment threads, oldest first, placed on the diff as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullThread'][]
+        }
+      }
+      /** @description pull_request_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  create_thread: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreatePullThread']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullThread']
+        }
+      }
+      /** @description invalid_request: an empty body, or a path or line that is not in the diff */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description needs the read permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_open, or pull_head_moved when `commit` is not the head */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  reply_thread: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+        /** @description the thread's id */
+        thread: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplyPullThread']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullThreadComment']
+        }
+      }
+      /** @description invalid_request for an empty or oversized reply */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description needs the read permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_found or review_thread_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  resolve_thread: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+        /** @description the thread's id */
+        thread: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullThread']
+        }
+      }
+      /** @description only the thread's author, the pull request's author, or someone with the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_found or review_thread_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  unresolve_thread: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+        /** @description the thread's id */
+        thread: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullThread']
+        }
+      }
+      /** @description only the thread's author, the pull request's author, or someone with the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_found or review_thread_not_found */
+      404: {
         headers: {
           [name: string]: unknown
         }
@@ -14889,6 +16011,101 @@ export interface operations {
       }
     }
   }
+  push_packed: {
+    parameters: {
+      query?: {
+        /** @description the branch to push to; the default branch if omitted */
+        branch?: string
+      }
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    /** @description a pack (docs/concepts/commits.md#packed-transfer): blob, chunk, assemble, tree and commit frames */
+    requestBody: {
+      content: {
+        'application/x-pyn-pack': number[]
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PushResponse']
+        }
+      }
+      /** @description invalid_request for a body that is not a pack, a cut-short or malformed one, an unknown frame kind or a meta frame; push_invalid for a frame that does not hash to its id, an assembly that does not give its id, and as for /push; object_missing for a blob neither sent nor stored or a chunk an assembly lacks; invalid_rules */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description forbidden, as for /push */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description commit_not_found for an unknown parent */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description as for /push: branch_exists, not_fast_forward, merge_conflict, lock_required, lock_held, stale_base, storage_limit_reached */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description object_too_large for a frame over 16 MiB or commits and trees over 64 MiB in all; push_too_large as for /push */
+      413: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description push_unsupported, as for /push */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description uploads_busy: too many uploads by this user or on the server; Retry-After says how many seconds to wait */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   release: {
     parameters: {
       query?: never
@@ -14970,6 +16187,77 @@ export interface operations {
       }
       /** @description lock_required, lock_held, stale_base or confirmation_required */
       409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  get_review_rule: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the rule pull requests must meet to merge; all zero and false when none is set */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullReviewRule']
+        }
+      }
+    }
+  }
+  set_review_rule: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PullReviewRule']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullReviewRule']
+        }
+      }
+      /** @description invalid_request for more than 10 required approvals */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description needs the manage_roles permission */
+      403: {
         headers: {
           [name: string]: unknown
         }

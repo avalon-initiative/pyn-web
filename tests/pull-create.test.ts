@@ -43,6 +43,20 @@ const detail = (number: number) => ({
   participants: [],
   base_commit: 'b'.repeat(40),
   head_commit: 'h'.repeat(40),
+  review: {
+    rule: {
+      required_approvals: 0,
+      dismiss_stale_approvals: false,
+      block_on_requested_changes: false,
+    },
+    approvals: 0,
+    stale_approvals: 0,
+    changes_requested_by: [],
+    reviewers: [],
+    requested_reviewers: [],
+    unresolved_threads: 0,
+    blocked_by: null,
+  },
 })
 const diffFile = (path: string, additions: number, deletions: number) => ({
   path,

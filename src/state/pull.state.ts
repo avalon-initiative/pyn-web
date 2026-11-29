@@ -6,6 +6,7 @@ import {
   type PullEvent,
   type PullRequest,
   type PullRequestSummary,
+  type PullThread,
 } from '@avalon-initiative/pyn-common-ui'
 import type {
   ServerPull,
@@ -13,13 +14,14 @@ import type {
   ServerPullCommit,
   ServerPullEvent,
   ServerPullSummary,
+  ServerPullThread,
 } from '../types/pull.types'
 import { canWrite } from './freeze.state'
 
 export type PullStatus = 'open' | 'closed'
 export const PULL_PAGE_SIZE = 25
 
-// The server has no review state and counts changes only on the single pull request.
+// A list row carries no review state, and changes are counted only on the single pull request.
 export const toPullSummary = (p: ServerPullSummary, href?: string): PullRequestSummary => ({
   number: p.number,
   title: p.title,
@@ -50,6 +52,7 @@ export const toPull = (p: ServerPull): PullRequest => ({
   conflicts: p.conflicts,
   locks: p.locks,
   participants: p.participants,
+  reviews: p.review,
 })
 
 export const toPullCommit = (c: ServerPullCommit): PullCommit => ({
@@ -65,7 +68,11 @@ export const toPullEvent = (e: ServerPullEvent): PullEvent => ({
   actor: e.actor,
   at: e.at,
   body: e.body ?? undefined,
+  review_state: e.review_state,
+  subject: e.subject,
 })
+
+export const toThread = (t: ServerPullThread): PullThread => t
 
 /** The list tab a search selects: `is:closed` and `is:merged` pick Closed, anything else Open. */
 export function pullStatus(query: string): PullStatus {
@@ -104,12 +111,38 @@ export function pullAbilities(
   frozen: boolean,
 ) {
   const checkin = permissions.includes('checkin')
+  const isAuthor = !!me && me === author
+  const canComment = canWrite(!!me && permissions.includes('read'), frozen)
   return {
     canMerge: canWrite(checkin, frozen),
-    canManage: canWrite(checkin || (!!me && me === author), frozen),
+    canManage: canWrite(checkin || isAuthor, frozen),
     canOverrideLocks: canWrite(checkin && permissions.includes('force_unlock'), frozen),
-    canComment: canWrite(!!me && permissions.includes('read'), frozen),
+    canComment,
+    canApprove: canComment && checkin && !isAuthor,
+    approveNote: isAuthor
+      ? 'Authors cannot approve or request changes on their own pull request.'
+      : checkin
+        ? undefined
+        : 'Approving or requesting changes needs the checkin permission.',
+    canDismiss: canWrite(permissions.includes('manage_roles'), frozen),
+    canRequestReviewers: canWrite(checkin || isAuthor, frozen),
+    canResolveAny: canWrite(checkin || isAuthor, frozen),
   }
+}
+
+/** Who may be asked to review: members whose role grants checkin, other than the author. */
+export function reviewerCandidates(
+  members: { user: string; role: string }[],
+  roles: { role: string; permissions: string[] }[],
+  author: string,
+): string[] {
+  const reviewing = new Set(
+    roles.filter((r) => r.permissions.includes('checkin')).map((r) => r.role),
+  )
+  return members
+    .filter((m) => m.user !== author && reviewing.has(m.role))
+    .map((m) => m.user)
+    .sort()
 }
 
 /** The size of a comparison, for the summary above the create form. */

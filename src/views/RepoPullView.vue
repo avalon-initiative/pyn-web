@@ -6,14 +6,20 @@ import {
   PynViewError,
   PynViewNotice,
   repoPath,
+  threadCounts,
 } from '@avalon-initiative/pyn-common-ui'
 import type {
+  DiffDiscussion,
   DiffExpand,
   DiffLayout,
+  DiffLineRef,
   PullCommit,
   PullEvent,
+  PullLineComment,
   PullMergeMethod,
+  PullReviewSubmit,
   PullTab,
+  PullThread,
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -21,15 +27,25 @@ import { ApiError } from '../api/client'
 import {
   closePull,
   commentPull,
+  createThread,
+  dismissReview,
   fileLines,
   getPull,
+  listThreads,
   mergePull,
   pullCommits,
   pullDiff,
   pullEvents,
+  removeReviewer,
   reopenPull,
+  replyThread,
+  requestReviewers,
+  resolveThread,
+  submitReview,
+  unresolveThread,
   updatePull,
 } from '../api/pulls'
+import { listMembers, listRoles } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import {
@@ -42,7 +58,14 @@ import {
   writeLayout,
   writeViewed,
 } from '../state/pull-diff.state'
-import { pullAbilities, toPull, toPullCommit, toPullEvent } from '../state/pull.state'
+import {
+  pullAbilities,
+  reviewerCandidates,
+  toPull,
+  toPullCommit,
+  toPullEvent,
+  toThread,
+} from '../state/pull.state'
 import type { ServerPull, ServerRepoDiff } from '../types/pull.types'
 
 const TABS: Record<string, PullTab> = {
@@ -61,7 +84,19 @@ const basePath = computed(() => repoPath(target.value, `pulls/${number.value}`))
 const viewedKey = computed(() => `${target.value.owner}/${target.value.name}#${number.value}`)
 
 const server = ref<ServerPull | null>(null)
-const pull = computed(() => (server.value ? toPull(server.value) : null))
+const threads = ref<PullThread[] | null>(null)
+// The thread counts follow the loaded threads, which change without reloading the pull request.
+const pull = computed(() => {
+  if (!server.value) return null
+  const p = toPull(server.value)
+  if (!threads.value) return p
+  const counts = threadCounts(threads.value)
+  return {
+    ...p,
+    threads: counts,
+    reviews: p.reviews && { ...p.reviews, unresolved_threads: counts.total - counts.resolved },
+  }
+})
 const events = ref<PullEvent[] | null>(null)
 const commits = ref<PullCommit[] | null>(null)
 const diff = ref<ServerRepoDiff | null>(null)
@@ -79,10 +114,62 @@ const ready = useAction()
 const titleAction = useAction()
 const bodyAction = useAction()
 const comment = useAction()
+const review = useAction()
+const dismiss = useAction()
+const reviewers = useAction()
+const threadAction = useAction()
+const threadsLoad = useAction()
 const draft = ref('')
-const actions = [page, filesAction, expand, merge, manage, ready, titleAction, bodyAction, comment]
+const pending = ref<PullLineComment[]>([])
+const composing = ref<DiffLineRef | null>(null)
+const replying = ref<number | null>(null)
+const reviewing = ref(false)
+const dismissing = ref<number | null>(null)
+const candidates = ref<string[] | undefined>(undefined)
+const actions = [
+  page,
+  filesAction,
+  expand,
+  merge,
+  manage,
+  ready,
+  titleAction,
+  bodyAction,
+  comment,
+  review,
+  dismiss,
+  reviewers,
+  threadAction,
+  threadsLoad,
+]
 const abilities = computed(() =>
   pullAbilities(permissions.value, me.value, server.value?.author.user, frozen.value),
+)
+const isOpen = computed(() => server.value?.state === 'open')
+// Without a candidate list the menu can still withdraw open requests.
+const canRequestReviewers = computed(
+  () =>
+    abilities.value.canRequestReviewers &&
+    isOpen.value &&
+    (candidates.value !== undefined || !!server.value?.review.requested_reviewers.length),
+)
+const discussion = computed<DiffDiscussion | undefined>(() =>
+  threads.value
+    ? {
+        threads: threads.value,
+        pending: pending.value,
+        canComment: abilities.value.canComment && isOpen.value && !!diff.value,
+        canReply: abilities.value.canComment,
+        canResolve: abilities.value.canResolveAny,
+        me: me.value || undefined,
+        composing: composing.value,
+        replying: replying.value,
+        busy: threadAction.busy.value,
+        error: threadAction.error.value || undefined,
+        owner: target.value.owner,
+        name: target.value.name,
+      }
+    : undefined,
 )
 
 let seq = 0
@@ -121,9 +208,32 @@ async function loadEvents(stale: () => boolean) {
   if (!stale()) events.value = out
 }
 
+async function loadThreads(stale: () => boolean) {
+  const list = (await listThreads(target.value, number.value)).map(toThread)
+  if (!stale()) threads.value = list
+}
+
+// Only those who may list members can be offered reviewers by name.
+async function loadCandidates(stale: () => boolean) {
+  const p = server.value
+  if (!p || !permissions.value.includes('manage_users') || !abilities.value.canRequestReviewers)
+    return
+  try {
+    const [members, roles] = await Promise.all([listMembers(target.value), listRoles(target.value)])
+    if (!stale()) candidates.value = reviewerCandidates(members, roles, p.author.user)
+  } catch {
+    // The menu still withdraws open requests without the list.
+  }
+}
+
 async function loadTab() {
   const t = target.value
   const n = number.value
+  if (!threads.value && !threadsLoad.busy.value) void forPull(threadsLoad, loadThreads)
+  if (tab.value === 'overview' && candidates.value === undefined) {
+    const mine = seq
+    void loadCandidates(() => mine !== seq)
+  }
   if (tab.value === 'overview' && !events.value) await forPull(page, loadEvents)
   if (tab.value === 'commits' && !commits.value)
     await forPull(page, async (stale) => {
@@ -147,6 +257,13 @@ watch(
     events.value = null
     commits.value = null
     diff.value = null
+    threads.value = null
+    candidates.value = undefined
+    pending.value = []
+    composing.value = null
+    replying.value = null
+    reviewing.value = false
+    dismissing.value = null
     viewed.value = []
     filter.value = ''
     method.value = 'allow'
@@ -168,7 +285,116 @@ async function refresh(p: ServerPull) {
   events.value = null
   commits.value = null
   diff.value = null
+  threads.value = null
   await loadTab()
+}
+
+// After a review action the pull request's review status and the timeline have moved.
+async function reloadReviews(stale: () => boolean) {
+  const p = await getPull(target.value, number.value)
+  if (stale()) return
+  server.value = p
+  events.value = null
+  await loadTab()
+}
+
+// A head that moved under the reviewer reloads what they were looking at.
+async function onHeadMoved(e: unknown, stale: () => boolean) {
+  if (stale() || !(e instanceof ApiError) || e.code !== 'pull_head_moved') return
+  const p = await getPull(target.value, number.value)
+  if (stale()) return
+  composing.value = null
+  await refresh(p)
+}
+
+const seenHead = () => diff.value?.head_commit ?? server.value?.head_commit ?? null
+
+const onReview = (r: PullReviewSubmit) =>
+  forPull(review, async (stale) => {
+    try {
+      await submitReview(target.value, number.value, {
+        state: r.state,
+        body: r.body || null,
+        comments: pending.value.map(({ path, side, line, body }) => ({ path, side, line, body })),
+        commit: seenHead(),
+      })
+    } catch (e) {
+      await onHeadMoved(e, stale)
+      throw e
+    }
+    if (stale()) return
+    pending.value = []
+    reviewing.value = false
+    threads.value = null
+    await reloadReviews(stale)
+  })
+
+const onDismiss = (d: { review: number; message: string }) =>
+  forPull(dismiss, async (stale) => {
+    await dismissReview(target.value, number.value, d.review, d.message)
+    if (stale()) return
+    dismissing.value = null
+    await reloadReviews(stale)
+  })
+
+const onReviewer = (change: 'request' | 'remove', user: string) =>
+  forPull(reviewers, async (stale) => {
+    const t = target.value
+    const n = number.value
+    if (change === 'request') await requestReviewers(t, n, [user])
+    else await removeReviewer(t, n, user)
+    await reloadReviews(stale)
+  })
+
+function setThread(next: PullThread) {
+  threads.value = (threads.value ?? []).map((t) => (t.id === next.id ? next : t))
+}
+
+const onLineComment = (c: PullLineComment) =>
+  forPull(threadAction, async (stale) => {
+    try {
+      const made = await createThread(target.value, number.value, { ...c, commit: seenHead() })
+      if (stale()) return
+      threads.value = [...(threads.value ?? []), toThread(made)]
+      composing.value = null
+    } catch (e) {
+      await onHeadMoved(e, stale)
+      throw e
+    }
+  })
+
+function onPend(c: PullLineComment) {
+  pending.value = [...pending.value, c]
+  composing.value = null
+}
+
+const onDiscard = (c: PullLineComment) => (pending.value = pending.value.filter((p) => p !== c))
+
+const onReply = (r: { thread: number; body: string }) =>
+  forPull(threadAction, async (stale) => {
+    const reply = await replyThread(target.value, number.value, r.thread, r.body)
+    if (stale()) return
+    const t = threads.value?.find((x) => x.id === r.thread)
+    if (t) setThread({ ...t, comments: [...t.comments, reply] })
+    replying.value = null
+  })
+
+const onResolve = (thread: number, resolved: boolean) =>
+  forPull(threadAction, async (stale) => {
+    const t = target.value
+    const n = number.value
+    const next = resolved ? await resolveThread(t, n, thread) : await unresolveThread(t, n, thread)
+    if (!stale()) setThread(toThread(next))
+  })
+
+function onCompose(line: DiffLineRef | null) {
+  threadAction.error.value = ''
+  composing.value = line
+}
+
+function onReplyTo(thread: number | null) {
+  threadAction.error.value = ''
+  replying.value = thread
 }
 
 const onMerge = (m: PullMergeMethod) =>
@@ -265,6 +491,9 @@ const pageError = computed(() => page.error.value || undefined)
     <PynViewError v-if="tab === 'files' && expand.error.value">{{
       expand.error.value
     }}</PynViewError>
+    <PynViewError v-if="tab === 'files' && threadsLoad.error.value">{{
+      threadsLoad.error.value
+    }}</PynViewError>
     <PynViewNotice v-if="tab === 'files' && diff?.truncated" tone="warning">
       More files changed than this page lists.
     </PynViewNotice>
@@ -272,6 +501,8 @@ const pageError = computed(() => page.error.value || undefined)
       v-model:method="method"
       v-model:layout="layout"
       v-model:filter="filter"
+      v-model:reviewing="reviewing"
+      v-model:dismissing="dismissing"
       :pull="pull"
       :tab="tab"
       :base-path="basePath"
@@ -295,6 +526,19 @@ const pageError = computed(() => page.error.value || undefined)
       :can-manage="abilities.canManage"
       :merging="merge.busy.value || ready.busy.value"
       :merge-error="merge.error.value || ready.error.value || undefined"
+      :discussion="discussion"
+      :can-review="abilities.canComment"
+      :can-approve="abilities.canApprove"
+      :approve-note="abilities.approveNote"
+      :review-busy="review.busy.value"
+      :review-error="review.error.value || undefined"
+      :can-dismiss-reviews="abilities.canDismiss"
+      :dismiss-busy="dismiss.busy.value"
+      :dismiss-error="dismiss.error.value || undefined"
+      :can-request-reviewers="canRequestReviewers"
+      :reviewer-candidates="candidates"
+      :reviewers-busy="reviewers.busy.value"
+      :reviewers-error="reviewers.error.value || undefined"
       @merge="onMerge"
       @ready="markReady"
       @edit-title="titleAction.error.value = ''"
@@ -304,6 +548,18 @@ const pageError = computed(() => page.error.value || undefined)
       @reopen="onState(reopenPull)"
       @expand="onExpand"
       @update:viewed="setViewed"
+      @review="onReview"
+      @dismiss="onDismiss"
+      @request-reviewer="onReviewer('request', $event)"
+      @remove-reviewer="onReviewer('remove', $event)"
+      @compose="onCompose"
+      @reply-to="onReplyTo"
+      @comment="onLineComment"
+      @pend="onPend"
+      @discard="onDiscard"
+      @reply="onReply"
+      @resolve="onResolve($event, true)"
+      @unresolve="onResolve($event, false)"
     >
       <template #notices>
         <PynViewNotice v-if="pull.draft && pull.state === 'open'" tone="info" title="Draft">

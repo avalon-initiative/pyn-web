@@ -42,6 +42,7 @@ import RepoPullNewView from './views/RepoPullNewView.vue'
 import RepoPullView from './views/RepoPullView.vue'
 import RepoPullsView from './views/RepoPullsView.vue'
 import RepoSettingsLayout from './views/RepoSettingsLayout.vue'
+import RepoRulesView from './views/RepoRulesView.vue'
 import RepoStorageView from './views/RepoStorageView.vue'
 import VerifyEmailView from './views/VerifyEmailView.vue'
 import NewOrgView from './views/NewOrgView.vue'
@@ -205,6 +206,7 @@ export const routes: RouteRecordRaw[] = [
             component: RepoPolicyView,
             meta: { wide: true },
           },
+          { path: 'rules', name: 'settings-rules', component: RepoRulesView },
           { path: 'storage', name: 'settings-storage', component: RepoStorageView },
           { path: 'audit', name: 'settings-audit', component: RepoAuditView },
         ],
