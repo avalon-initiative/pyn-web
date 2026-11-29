@@ -293,6 +293,21 @@ export const addUser = (r: Repo, u: NewUser) =>
     api.POST('/v1/repos/{owner}/{name}/users', { ...at(r), body: { ...u, role: u.role as Role } }),
   )
 
+/** The role every member of the owning organization holds; null for none. */
+export const getBaseRole = async (r: Repo) =>
+  (await call<Schemas['RepoBaseRole']>(api.GET('/v1/repos/{owner}/{name}/base-role', at(r))))
+    .role ?? null
+
+export const setBaseRole = async (r: Repo, role: string | null) =>
+  (
+    await call<Schemas['RepoBaseRole']>(
+      api.PUT('/v1/repos/{owner}/{name}/base-role', {
+        ...at(r),
+        body: { role: role as Role | null },
+      }),
+    )
+  ).role ?? null
+
 export const listRoles = (r: Repo) =>
   call<RoleGrant[]>(api.GET('/v1/repos/{owner}/{name}/roles', at(r)))
 

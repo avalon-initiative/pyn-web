@@ -391,12 +391,65 @@ describe('team views', () => {
       expect(w.text()).toContain('Comes from owning the organization')
     })
 
+    it('reads and sets the base role and lists the base role rows', async () => {
+      let base: string | null = 'reader'
+      const bodies: string[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string, init?: RequestInit) => {
+          const key = `${init?.method ?? 'GET'} ${url}`
+          if (key === 'PUT /v1/repos/studio/game/base-role') {
+            bodies.push(String(init?.body))
+            base = JSON.parse(String(init?.body)).role
+          }
+          if (url === '/v1/repos/studio/game/base-role') return json({ role: base })
+          if (key === 'GET /v1/repos/studio/game/members')
+            return json([
+              { user: 'bob', role: 'reader', source: 'direct' },
+              ...(base ? [{ user: 'carol', role: base, source: 'base' }] : []),
+            ])
+          return routes(key) ?? json([])
+        }),
+      )
+      const w = mountView(true)
+      await flushPromises()
+      const page = w.findComponent(PynRepoCollaborators)
+      expect(page.props('baseRole')).toBe('reader')
+      expect(page.props('canSetBaseRole')).toBe(true)
+      expect(page.props('orgPeople')).toBe(1)
+      await w.find('[role=tab][aria-selected=false]').trigger('click')
+      expect(w.text()).toContain("Comes from the repository's base role")
+      const select = w.find('select[data-base-role]')
+      expect(select.attributes('aria-labelledby')).toBeDefined()
+      await select.setValue('writer')
+      await flushPromises()
+      await select.setValue('')
+      await flushPromises()
+      expect(bodies).toEqual(['{"role":"writer"}', '{"role":null}'])
+      expect(page.props('baseRole')).toBeNull()
+      expect(page.props('orgPeople')).toBe(0)
+    })
+
+    it('shows a refused base role change', async () => {
+      stub((k) =>
+        k === 'PUT /v1/repos/studio/game/base-role'
+          ? json({ code: 'forbidden', message: 'missing permission' }, 403)
+          : routes(k),
+      )
+      const w = mountView(true)
+      await flushPromises()
+      w.findComponent(PynRepoCollaborators).vm.$emit('setBaseRole', 'admin')
+      await flushPromises()
+      expect(w.findComponent(PynRepoCollaborators).props('error')).toBe('missing permission')
+    })
+
     it('has no team section for a user-owned repository', async () => {
       const calls = stub(routes)
       const w = mountView(false)
       await flushPromises()
       expect(w.findComponent(PynRepoCollaborators).props('teams')).toEqual([])
-      expect(calls.some((c) => c.includes('/teams'))).toBe(false)
+      expect(w.findComponent(PynRepoCollaborators).props('canSetBaseRole')).toBe(false)
+      expect(calls.some((c) => c.includes('/teams') || c.includes('/base-role'))).toBe(false)
     })
 
     it('shows the server refusal next to the grant form', async () => {
