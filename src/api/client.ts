@@ -102,6 +102,7 @@ const FRIENDLY: Record<string, string> = {
   tag_exists:
     'A tag with that name already exists, or the name is a folder of another tag. Tags never move.',
   not_fast_forward: 'The head branch cannot be fast-forwarded onto the base. Pick another method.',
+  announcement_not_found: 'That announcement was already removed.',
 }
 
 /** The server words it `"admin" is reserved and ...`; falls back to a generic subject. */

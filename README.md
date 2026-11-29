@@ -62,13 +62,14 @@ See [docs/trust-boundary.md](docs/trust-boundary.md) for what the client sends a
 
 | Route                                                                | Page                                                                                                |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `/`                                                                  | repositories you belong to, with your role                                                          |
+| `/`                                                                  | dashboard: locks, recent repository activity and the instance's announcements                       |
 | `/verify-email`                                                      | email verification landing page                                                                     |
 | `/_/orgs`                                                            | organizations you belong to                                                                         |
 | `/_/new`, `/_/new-org`                                               | create a repository or an organization                                                              |
 | `/_/locks`                                                           | locks you hold, across repositories                                                                 |
 | `/_/settings/{keys,tokens,identities}`                               | account settings (`/_/settings` opens Profile)                                                      |
 | `/_/admin/accounts`                                                  | server administration of accounts                                                                   |
+| `/_/admin/announcements`                                             | publish and remove announcements every signed-in user sees (administrators)                         |
 | `/_/admin/webhooks`                                                  | webhook subscriptions: create, edit, secrets and deliveries in a drawer (administrators)            |
 | `/:owner`                                                            | an owner's repositories; `/:owner/-/{members,teams,teams/:team,audit,settings}` for an organization |
 | `/:owner/:name`                                                      | files and lock state; `tree/<path>` for a folder, `blob/<path>` for a file                          |

@@ -24,6 +24,24 @@ import { orgs } from './fixtures/org-data'
 import { sampleRepos } from './fixtures/shell-data'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+const NOTE = {
+  id: 7,
+  title: 'Maintenance on Sunday',
+  link: null,
+  created_by: 'root',
+  created_at: '2026-11-28T09:00:00Z',
+}
+const act = (id: number) => ({
+  id,
+  at: '2026-11-28T09:00:00Z',
+  owner: 'alice',
+  name: 'castle-quest',
+  kind: 'push',
+  action: 'checkin',
+  actor: 'alice',
+  path: 'art/hero.psd',
+  detail: '',
+})
 const LOCK = {
   owner: 'alice',
   name: 'castle-quest',
@@ -38,6 +56,8 @@ function stub(over: Answers = {}) {
     'GET /v1/repos': () => json(sampleRepos),
     'GET /v1/me/orgs': () => json(orgs),
     'GET /v1/me/locks': () => json([LOCK]),
+    'GET /v1/announcements?limit=4': () => json({ announcements: [NOTE], next_before: null }),
+    'GET /v1/me/activity?limit=10': () => json({ entries: [act(9)], next_before: null }),
     ...over,
   }
   vi.stubGlobal(
@@ -85,14 +105,66 @@ describe('dashboard panels', () => {
     expect(calls.filter((c) => c === 'GET /v1/me/locks')).toHaveLength(1)
   })
 
-  it('shows empty activity and notices without asking the server', async () => {
+  it('fills the notices panel from the latest announcements', async () => {
     stub()
     const w = await mountDashboard()
-    expect(w.findComponent(PynDashboardActivity).props('entries')).toEqual([])
-    expect(w.findComponent(PynDashboardNotices).props('notices')).toEqual([])
-    expect(
-      calls.filter((c) => !['GET /v1/repos', 'GET /v1/me/orgs', 'GET /v1/me/locks'].includes(c)),
-    ).toEqual([])
+    expect(w.findComponent(PynDashboardNotices).props('announcements')).toEqual([NOTE])
+  })
+
+  it('keeps the notices panel empty when announcements fail', async () => {
+    stub({ 'GET /v1/announcements?limit=4': () => json({ code: 'oops', message: 'down' }, 500) })
+    const w = await mountDashboard()
+    expect(w.findComponent(PynDashboardNotices).props('announcements')).toEqual([])
+    expect(w.findComponent(PynDashboardActivity).props('error')).toBeFalsy()
+  })
+
+  it('fills the activity panel and pages older entries onto it', async () => {
+    stub({
+      'GET /v1/me/activity?limit=10': () => json({ entries: [act(9), act(8)], next_before: 8 }),
+      'GET /v1/me/activity?limit=10&before=8': () => json({ entries: [act(5)], next_before: null }),
+    })
+    const w = await mountDashboard()
+    const panel = w.findComponent(PynDashboardActivity)
+    expect(panel.props('entries').map((e: { id: number }) => e.id)).toEqual([9, 8])
+    expect(panel.props('hasMore')).toBe(true)
+    panel.vm.$emit('more')
+    await flushPromises()
+    expect(panel.props('entries').map((e: { id: number }) => e.id)).toEqual([9, 8, 5])
+    expect(panel.props('hasMore')).toBe(false)
+    expect(panel.props('busy')).toBe(false)
+  })
+
+  it('fails the activity panel on its own and retries it', async () => {
+    let down = true
+    stub({
+      'GET /v1/me/activity?limit=10': () =>
+        down
+          ? json({ code: 'oops', message: 'down' }, 500)
+          : json({ entries: [act(9)], next_before: null }),
+    })
+    const w = await mountDashboard()
+    const panel = w.findComponent(PynDashboardActivity)
+    expect(panel.props('error')).toBe('down')
+    expect(w.findComponent(PynDashboardLocks).props('error')).toBeFalsy()
+    down = false
+    panel.vm.$emit('retry')
+    await flushPromises()
+    expect(panel.props('error')).toBeFalsy()
+    expect(panel.props('entries')).toEqual([act(9)])
+  })
+
+  it('shows a failed further page and keeps the entries it has', async () => {
+    stub({
+      'GET /v1/me/activity?limit=10': () => json({ entries: [act(9)], next_before: 9 }),
+      'GET /v1/me/activity?limit=10&before=9': () => json({ code: 'oops', message: 'down' }, 500),
+    })
+    const w = await mountDashboard()
+    const panel = w.findComponent(PynDashboardActivity)
+    panel.vm.$emit('more')
+    await flushPromises()
+    expect(panel.props('error')).toBe('down')
+    expect(panel.props('entries')).toEqual([act(9)])
+    expect(panel.props('hasMore')).toBe(true)
   })
 
   it('shows the first-run state for an account with no repositories and no organizations', async () => {

@@ -60,6 +60,7 @@ export const toPullCommit = (c: ServerPullCommit): PullCommit => ({
   message: c.message,
   author: c.author,
   committed_at: c.committed_at,
+  verification: (c as ServerPullCommit & Pick<PullCommit, 'verification'>).verification,
 })
 
 export const toPullEvent = (e: ServerPullEvent): PullEvent => ({

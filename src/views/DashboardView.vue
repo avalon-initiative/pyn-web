@@ -8,12 +8,20 @@ import {
   sortOrgs,
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted } from 'vue'
+import { listMyActivity } from '../api/activity'
+import { listAnnouncements } from '../api/announcements'
 import { listMyOrgs } from '../api/orgs'
 import { listMyLocks, listRepos } from '../api/repos'
 import { sessionKey } from '../state/context.state'
-import { useCard } from '../state/dashboard.state'
+import { ACTIVITY_PAGE, NOTICES_SHOWN, useCard, usePagedCard } from '../state/dashboard.state'
 import { sortRepos } from '../state/repo.state'
-import type { MyLock, OrgInfo, RepoInfo } from '@avalon-initiative/pyn-common-ui'
+import type {
+  Announcement,
+  MyLock,
+  OrgInfo,
+  RecentActivity,
+  RepoInfo,
+} from '@avalon-initiative/pyn-common-ui'
 
 const session = inject(sessionKey)
 const expired = () => session?.expire()
@@ -21,6 +29,15 @@ const expired = () => session?.expire()
 const repos = useCard<RepoInfo[]>(async () => sortRepos(await listRepos()), [], expired)
 const orgs = useCard<OrgInfo[]>(async () => sortOrgs(await listMyOrgs()), [], expired)
 const locks = useCard<MyLock[]>(listMyLocks, [], expired)
+const announcements = useCard<Announcement[]>(
+  async () => (await listAnnouncements(NOTICES_SHOWN)).announcements,
+  [],
+  expired,
+)
+const activity = usePagedCard<RecentActivity>(async (before) => {
+  const page = await listMyActivity(ACTIVITY_PAGE, before)
+  return { items: page.entries, next: page.next_before }
+}, expired)
 const now = new Date()
 const loaded = computed(() => !repos.loading.value && !orgs.loading.value)
 const firstRun = computed(
@@ -32,7 +49,16 @@ const firstRun = computed(
     !orgs.data.value.length,
 )
 
-onMounted(() => void Promise.all([repos.load(), orgs.load(), locks.load()]))
+onMounted(
+  () =>
+    void Promise.all([
+      repos.load(),
+      orgs.load(),
+      locks.load(),
+      announcements.load(),
+      activity.load(),
+    ]),
+)
 </script>
 
 <template>
@@ -56,10 +82,19 @@ onMounted(() => void Promise.all([repos.load(), orgs.load(), locks.load()]))
         view-all-href="/_/locks"
         @retry="locks.load"
       />
-      <PynDashboardActivity :entries="[]" :now="now" />
+      <PynDashboardActivity
+        :entries="activity.data.value"
+        :now="now"
+        :loading="activity.loading.value"
+        :error="activity.error.value"
+        :has-more="activity.hasMore.value"
+        :busy="activity.busy.value"
+        @retry="activity.load"
+        @more="activity.more"
+      />
     </template>
     <template #side>
-      <PynDashboardNotices :notices="[]" :now="now" />
+      <PynDashboardNotices :announcements="announcements.data.value" :now="now" />
     </template>
   </PynDashboard>
 </template>

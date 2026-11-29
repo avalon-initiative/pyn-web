@@ -4,6 +4,7 @@ import { trackPrevious } from './state/navigation.state'
 import { scrollToHash } from './state/hash.state'
 import { passwordChangeGuard } from './state/password-change.state'
 import AdminAccessView from './views/AdminAccessView.vue'
+import AdminAnnouncementsView from './views/AdminAnnouncementsView.vue'
 import AdminAccessSessionsView from './views/AdminAccessSessionsView.vue'
 import AdminAuditView from './views/AdminAuditView.vue'
 import AdminInvitationsView from './views/AdminInvitationsView.vue'
@@ -99,6 +100,11 @@ export const routes: RouteRecordRaw[] = [
         path: 'access-sessions',
         name: 'admin-access-sessions',
         component: AdminAccessSessionsView,
+      },
+      {
+        path: 'announcements',
+        name: 'admin-announcements',
+        component: AdminAnnouncementsView,
       },
       { path: 'audit', name: 'admin-audit', component: AdminAuditView },
       { path: 'webhooks', name: 'admin-webhooks', component: AdminWebhooksView },

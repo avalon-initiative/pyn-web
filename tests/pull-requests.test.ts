@@ -24,6 +24,7 @@ import {
   pullStatus,
   reviewerCandidates,
   toPull,
+  toPullCommit,
   toPullEvent,
   toPullSummary,
   withPullStatus,
@@ -134,6 +135,18 @@ describe('pull request mapping', () => {
     expect(p.conflicts).toEqual([{ path: 'a', kind: 'content' }])
     expect(p.approvals).toBeUndefined()
     expect(p.threads).toBeUndefined()
+  })
+
+  it('carries a commit signature verification when the server sends one', () => {
+    const c = {
+      id: 'c1',
+      message: 'Fix',
+      author: { name: 'alice' },
+      committed_at: '2026-11-02T10:00:00Z',
+    }
+    const verification = { state: 'verified', signer: 'alice' }
+    expect(toPullCommit({ ...c, verification } as never).verification).toEqual(verification)
+    expect(toPullCommit(c as never).verification).toBeUndefined()
   })
 
   it('maps diff files to the library shape', () => {

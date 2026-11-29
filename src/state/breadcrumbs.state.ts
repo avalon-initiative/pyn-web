@@ -29,6 +29,7 @@ const ADMIN: Record<string, string> = {
   'admin-access': 'Server access',
   'admin-two-factor': 'Two-factor',
   'admin-access-sessions': 'Access sessions',
+  'admin-announcements': 'Announcements',
   'admin-audit': 'Audit log',
   'admin-webhooks': 'Webhooks',
 }
