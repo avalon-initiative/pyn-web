@@ -12,7 +12,7 @@ import type { NewPullRequest } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, describeError } from '../api/client'
-import { compareDiff, createPull, listPulls } from '../api/pulls'
+import { compareDiff, createPull } from '../api/pulls'
 import { useAction } from '../state/action.state'
 import { repoKey } from '../state/context.state'
 import { diffCounts } from '../state/pull.state'
@@ -59,23 +59,6 @@ const comparing = computed(
   () => !!head.value && head.value !== baseName.value && !counts.value && !compareError.value,
 )
 
-// The server names no pull request in `pull_request_exists`, so the open one is looked up.
-async function findExisting(p: NewPullRequest) {
-  const t = target.value
-  try {
-    const { pulls } = await listPulls(t, {
-      state: 'open',
-      head: p.head,
-      base: p.base || defaultBranch.value || undefined,
-      limit: 1,
-    })
-    const n = pulls[0]?.number
-    if (n != null) existing.value = { number: n, href: repoPath(t, `pulls/${n}`) }
-  } catch {
-    // The notice still explains the refusal without the link.
-  }
-}
-
 async function submit(p: NewPullRequest) {
   exists.value = false
   existing.value = null
@@ -99,7 +82,8 @@ async function submit(p: NewPullRequest) {
   })
   if (refused instanceof ApiError && refused.code === 'pull_request_exists') {
     exists.value = true
-    await findExisting(p)
+    const n = refused.pullRequest
+    if (n != null) existing.value = { number: n, href: repoPath(t, `pulls/${n}`) }
   }
 }
 </script>

@@ -177,12 +177,11 @@ async function loadLocks() {
   }
 }
 
-// One page of open pull requests; the tab shows at most a page's worth.
 async function loadPullCount() {
   const t = target.value
   try {
-    const { pulls } = await listPulls(t, { state: 'open', limit: 100 })
-    if (t === target.value) openPulls.value = pulls.length
+    const { total } = await listPulls(t, { state: 'open', limit: 1 })
+    if (t === target.value) openPulls.value = total
   } catch {
     // The count is a convenience: no badge without it.
   }
