@@ -164,7 +164,7 @@ jobs:
         run: |
           dist_tag=latest
           [[ "$(bash scripts/release-latest.sh "$GITHUB_REF_NAME")" == "--latest" ]] || dist_tag=backport
-          npm publish npm-package/*.tgz --tag "$dist_tag"
+          npm publish ./npm-package/*.tgz --tag "$dist_tag"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
