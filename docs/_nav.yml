@@ -1,0 +1,8 @@
+# Sidebar for the documentation site: sections in order, each page a path under docs/ (or path + title).
+- section: Self-hosting
+  pages:
+    - image.md
+    - trust-boundary.md
+- section: Reference
+  pages:
+    - extending.md

@@ -7,7 +7,7 @@ LOG_DIR := $(RUN_DIR)/logs
 PID_FILE := $(PID_DIR)/pyn-web.pid
 LOG_FILE := $(LOG_DIR)/pyn-web.log
 
-.PHONY: install help build build-lib smoke-package pack run start stop restart status test fmt fmt-check lint boundary-check check clean release-checks release release-skip-tests release-publish release-test
+.PHONY: install help build build-lib smoke-package pack run start stop restart status test fmt fmt-check lint boundary-check docs-check check clean release-checks release release-skip-tests release-publish release-test
 
 install:
 	npm install
@@ -94,6 +94,9 @@ lint:
 
 boundary-check:
 	python3 scripts/check_public_boundary.py
+
+docs-check:
+	python3 scripts/check_docs.py
 
 check: fmt-check lint test
 

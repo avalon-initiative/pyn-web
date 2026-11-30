@@ -1,3 +1,9 @@
+---
+title: The web app image
+description: Run the pyn web app container: settings, paths, running behind a proxy and health checks.
+audience: operator
+---
+
 # The image
 
 `ghcr.io/avalon-initiative/pyn-web` is a small nginx (the unprivileged build) serving the built app. It speaks plain HTTP on
