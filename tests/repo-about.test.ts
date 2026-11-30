@@ -2,11 +2,11 @@ import {
   PynButton,
   PynOrgHome,
   PynRepoForm,
+  PynRepoLinksInput,
   PynRepoList,
   PynRepoVisibility,
   PynSettingsToggle,
   PynTextArea,
-  PynTextField,
   PynTopicsInput,
 } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -45,21 +45,31 @@ const described = (over: Partial<RepoDetails>): RepoDetails => ({ ...sampleRepos
 beforeEach(() => vi.resetAllMocks())
 
 describe('about fields', () => {
-  it('clears blank description and website with null', () => {
-    expect(aboutRequest({ description: '  ', website: '', topics: [] })).toEqual({
+  it('clears a blank description with null and drops blank links', () => {
+    const links = [
+      { name: ' Docs ', url: ' https://x.dev/docs ' },
+      { name: '', url: ' ' },
+    ]
+    expect(aboutRequest({ description: '  ', links, topics: [] })).toEqual({
       description: null,
-      website: null,
+      links: [{ name: 'Docs', url: 'https://x.dev/docs' }],
       topics: [],
     })
-    expect(
-      aboutFields(described({ description: 'd', website: 'https://x.dev', topics: ['a', 'b'] })),
-    ).toEqual({ description: 'd', website: 'https://x.dev', topics: ['a', 'b'] })
+    const docs = [{ name: 'Docs', url: 'https://x.dev' }]
+    expect(aboutFields(described({ description: 'd', links: docs, topics: ['a', 'b'] }))).toEqual({
+      description: 'd',
+      links: docs,
+      topics: ['a', 'b'],
+    })
   })
 
   it('tells edited fields from the saved ones', () => {
     const r = described({ description: 'd', topics: ['a'] })
     expect(aboutChanged(aboutFields(r), r)).toBe(false)
     expect(aboutChanged({ ...aboutFields(r), topics: ['a', 'b'] }, r)).toBe(true)
+    expect(aboutChanged({ ...aboutFields(r), links: [{ name: '', url: '' }] }, r)).toBe(false)
+    const link = { name: 'Docs', url: 'https://x.dev' }
+    expect(aboutChanged({ ...aboutFields(r), links: [link] }, r)).toBe(true)
   })
 
   it('ranks languages by total bytes and topics by use', () => {
@@ -192,15 +202,14 @@ function mountGeneral(repo: RepoDetails) {
   return { w, reload }
 }
 
-const field = (w: ReturnType<typeof mount>, label: string) =>
-  w.findAllComponents(PynTextField).find((f) => f.props('label') === label)!
 const button = (w: ReturnType<typeof mount>, label: string) =>
   w.findAllComponents(PynButton).find((b) => b.props('label') === label)!
 const saveButton = (w: ReturnType<typeof mount>) => button(w, 'Save changes')
 
 describe('repository settings About', () => {
-  it('prefills and saves description, website and topics', async () => {
-    const repo = described({ description: 'old', topics: ['game'] })
+  it('prefills and saves description, links and topics', async () => {
+    const docs = { name: 'Docs', url: 'https://castle.dev/docs' }
+    const repo = described({ description: 'old', links: [docs], topics: ['game'] })
     vi.mocked(reposApi.updateRepo).mockResolvedValue(repo)
     const { w, reload } = mountGeneral(repo)
     await flushPromises()
@@ -210,16 +219,36 @@ describe('repository settings About', () => {
     const topics = w.findComponent(PynTopicsInput)
     expect(topics.props('modelValue')).toEqual(['game'])
     area.vm.$emit('update:modelValue', 'A castle game')
-    field(w, 'Website').vm.$emit('update:modelValue', ' ')
+    const links = w.findComponent(PynRepoLinksInput)
+    expect(links.props('modelValue')).toEqual([docs])
+    links.vm.$emit('update:modelValue', [docs, { name: 'Site', url: 'https://castle.dev' }])
     topics.vm.$emit('update:modelValue', ['game', 'rpg'])
     await flushPromises()
     await saveButton(w).trigger('click')
     await flushPromises()
     expect(reposApi.updateRepo).toHaveBeenCalledWith(
       { owner: 'alice', name: repo.name },
-      { description: 'A castle game', website: null, topics: ['game', 'rpg'] },
+      {
+        description: 'A castle game',
+        links: [docs, { name: 'Site', url: 'https://castle.dev' }],
+        topics: ['game', 'rpg'],
+      },
     )
     expect(reload).toHaveBeenCalled()
+  })
+
+  it('does not save a link the links field refuses', async () => {
+    const repo = described({})
+    vi.mocked(reposApi.updateRepo).mockResolvedValue(repo)
+    const { w } = mountGeneral(repo)
+    await flushPromises()
+    w.findComponent(PynRepoLinksInput).vm.$emit('update:modelValue', [
+      { name: 'Docs', url: 'ftp://castle.dev' },
+    ])
+    await flushPromises()
+    await saveButton(w).trigger('click')
+    await flushPromises()
+    expect(reposApi.updateRepo).not.toHaveBeenCalled()
   })
 
   it('adds a typed topic on save and refuses one that cannot be added', async () => {
@@ -309,7 +338,7 @@ describe('repository settings About', () => {
 })
 
 describe('new repository description', () => {
-  it('shows the website and topics fields and sends them', async () => {
+  it('shows the links and topics fields and sends them', async () => {
     vi.mocked(orgsApi.listMyOrgs).mockResolvedValue([])
     vi.mocked(reposApi.createRepo).mockResolvedValue(sampleRepos[0])
     const w = mount(NewRepoView, {
@@ -317,19 +346,22 @@ describe('new repository description', () => {
     })
     await flushPromises()
     const form = w.findComponent(PynRepoForm)
-    expect(form.props('websiteField')).toBe(true)
+    expect(form.props('linksField')).toBe(true)
     expect(form.props('topicsField')).toBe(true)
     form.vm.$emit('submit', {
       name: 'castle',
       visibility: 'public',
       lease_hours: 8,
-      website: 'https://castle.dev',
+      links: [{ name: 'Site', url: 'https://castle.dev' }],
       topics: ['game'],
     })
     await flushPromises()
     expect(reposApi.createRepo).toHaveBeenCalledWith(
       'alice',
-      expect.objectContaining({ website: 'https://castle.dev', topics: ['game'] }),
+      expect.objectContaining({
+        links: [{ name: 'Site', url: 'https://castle.dev' }],
+        topics: ['game'],
+      }),
       true,
     )
   })

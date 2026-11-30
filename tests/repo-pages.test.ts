@@ -604,8 +604,8 @@ describe('PynAudit', () => {
         hasMore: true,
       },
     })
-    expect(w.text()).toContain('repo_created')
-    expect(w.findAll('option').map((o) => o.text())).toEqual(
+    expect(w.text()).toContain('Repo created')
+    expect(w.findAll('option').map((o) => o.attributes('value'))).toEqual(
       expect.arrayContaining(['repo_created', 'repo_updated', 'repo_deleted']),
     )
     await w.find('select').setValue('repo_updated')
@@ -675,10 +675,10 @@ describe('PynRoles', () => {
 
   it('emits the edited permissions', async () => {
     const w = mount(PynRoles, { props: { grants, canEdit: true } })
-    await w.find('input[value=view_audit]').setValue(true)
+    await w.find('input[aria-label="View audit log for Reader"]').setValue(true)
     await w.find('form').trigger('submit')
     expect(w.emitted('save')?.[0]).toEqual([
-      { role: 'reader', permissions: ['read', 'view_audit'] },
+      [{ role: 'reader', permissions: ['read', 'view_audit'] }],
     ])
   })
 
