@@ -163,7 +163,7 @@ describe('signed-out extension pages', () => {
     expect(() =>
       createPynApp({ signedOutNav: [{ id: 'x', label: 'X', href: 'https://example.com' }] }),
     ).toThrow(/internal/)
-    for (const id of ['sign-up', 'explore', 'home'])
+    for (const id of ['sign-up', 'explore', 'home', 'platform'])
       expect(() => createPynApp({ signedOutNav: [{ id, label: 'X', href: '/x' }] }), id).toThrow(
         /already used/,
       )

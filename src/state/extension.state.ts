@@ -7,6 +7,7 @@ import type {
   PublicPage,
   PynExtension,
 } from '../types/extension.types'
+import { SITE_NAV } from './site.state'
 
 /** Neither "_" nor "-" can be a user, organization or repository name, so nothing here can shadow `/:owner/:name`. */
 export const EXTENSION_PREFIX = '/_/x'
@@ -120,7 +121,14 @@ export function validateExtension(
 }
 
 const INVITE_ID = 'request-invite'
-const SIGNED_OUT_IDS = ['home', 'explore', 'sign-in', 'sign-up', INVITE_ID]
+const SIGNED_OUT_IDS = [
+  'home',
+  'explore',
+  'sign-in',
+  'sign-up',
+  INVITE_ID,
+  ...SITE_NAV.map((l) => l.id),
+]
 
 function checkEntries(items: { id: string; href?: string }[], taken: Set<string>): void {
   const ids = new Set(taken)
@@ -143,7 +151,7 @@ export function selectAccountItem(items: AccountMenuItem[], id: string): void {
   items.find((i) => i.id === id)?.onSelect?.()
 }
 
-/** The signed-out top bar's sign-up: Sign up on an open server, the build's invite link on an invite-only one. */
+/** The signed-out top bar: site links, the build's links, then Sign up (open server) or the invite link (invite-only). */
 export function signedOutBar(
   registration: string | undefined,
   signUpHref: string,
@@ -153,6 +161,6 @@ export function signedOutBar(
     registration === 'invite' && ext.inviteAction ? [{ id: INVITE_ID, ...ext.inviteAction }] : []
   return {
     signUpHref: registration === 'open' ? signUpHref : undefined,
-    links: [...ext.signedOutNav, ...invite],
+    links: [...SITE_NAV, ...ext.signedOutNav, ...invite],
   }
 }

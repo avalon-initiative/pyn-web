@@ -46,18 +46,18 @@ as the standard app does; skip it when the build is not served by the image.
 
 ## Entry shapes
 
-| Field              | Type                                      | Notes                                                                                                                                                                                 |
-| ------------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `routes`           | `RouteRecordRaw[]`                        | Top-level records. `path` must be `EXTENSION_PREFIX` or below it; no `alias`.                                                                                                         |
-| `navItems`         | `NavItem[]`                               | `{ id, label, href, icon? }`, listed after the built-in entries. The entry is marked current on `href` and below it.                                                                  |
-| `accountMenuItems` | `AccountMenuItem[]`                       | `MenuItem` plus `onSelect`. With `href` the item is a link; without it a button that runs `onSelect`. Listed after the built-in entries.                                              |
-| `support`          | `boolean`                                 | `false` hides the footer's support button. Shown by default.                                                                                                                          |
-| `home`             | `Component \| PublicPage`                 | Shown at `/` to signed-out visitors, in the signed-out shell. Signed in, `/` stays the dashboard.                                                                                     |
-| `publicPages`      | `Record<string, Component \| PublicPage>` | Pages at `/<name>`, open signed out (on any server) and signed in. Each name must be in `PUBLIC_PAGE_NAMES`.                                                                          |
-| `signedOutNav`     | `NavItem[]`                               | Links in the top bar for signed-out visitors, beside Sign in and Sign up. Internal hrefs; ids must not be `home`, `explore`, `sign-in`, `sign-up`, `request-invite` or a built-in id. |
-| `footer`           | `Component`                               | Replaces the stock footer (versions and the support button) on every page in the shell, signed in and out.                                                                            |
-| `banner`           | `Component`                               | Rendered under the top bar, in flow, on every page in the shell, signed in and out.                                                                                                   |
-| `inviteAction`     | `InviteAction`                            | `{ label, href }`: a signed-out top-bar link shown only when the server takes sign-ups by invitation. Internal href.                                                                  |
+| Field              | Type                                      | Notes                                                                                                                                                                                                                                  |
+| ------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes`           | `RouteRecordRaw[]`                        | Top-level records. `path` must be `EXTENSION_PREFIX` or below it; no `alias`.                                                                                                                                                          |
+| `navItems`         | `NavItem[]`                               | `{ id, label, href, icon? }`, listed after the built-in entries. The entry is marked current on `href` and below it.                                                                                                                   |
+| `accountMenuItems` | `AccountMenuItem[]`                       | `MenuItem` plus `onSelect`. With `href` the item is a link; without it a button that runs `onSelect`. Listed after the built-in entries.                                                                                               |
+| `support`          | `boolean`                                 | `false` hides the footer's support button. Shown by default.                                                                                                                                                                           |
+| `home`             | `Component \| PublicPage`                 | Shown at `/` to signed-out visitors, in the signed-out shell. Signed in, `/` stays the dashboard.                                                                                                                                      |
+| `publicPages`      | `Record<string, Component \| PublicPage>` | Pages at `/<name>`, open signed out (on any server) and signed in. Each name must be in `PUBLIC_PAGE_NAMES`.                                                                                                                           |
+| `signedOutNav`     | `NavItem[]`                               | Links in the top bar for signed-out visitors, after the built-in Platform link and beside Sign in and Sign up. Internal hrefs; ids must not be `home`, `explore`, `platform`, `sign-in`, `sign-up`, `request-invite` or a built-in id. |
+| `footer`           | `Component`                               | Replaces the stock footer (versions and the support button) on every page in the shell, signed in and out.                                                                                                                             |
+| `banner`           | `Component`                               | Rendered under the top bar, in flow, on every page in the shell, signed in and out.                                                                                                                                                    |
+| `inviteAction`     | `InviteAction`                            | `{ label, href }`: a signed-out top-bar link shown only when the server takes sign-ups by invitation. Internal href.                                                                                                                   |
 
 `PublicPage` is `{ component, flush? }`; a bare component is the same as `{ component }`. `flush: true` drops the page
 column and padding (`PynShell`'s `flush`) so the page can lay out full-width sections, signed in and out.
@@ -77,7 +77,8 @@ signed-out visit to a page that needs an account goes to `/login?return_to=<path
 lands on `/`. A signed-in visit to `/login` goes to `return_to` or `/`. `signInHref(path)` builds the address.
 
 Without `home`, a signed-out visit to `/` goes to `/login`. Public repository, profile and explore pages stay open
-signed out unless the server is private.
+signed out unless the server is private. `/platform`, the page about pyn itself, is open to everyone on any server and
+makes no API call.
 
 `PUBLIC_PAGE_NAMES` is the core's reserved account names (no user or organization can take them) less those the app
 or server serves itself (`login`, `signup`, `register`, `logout`, `v1`, `api`, `assets`, `healthz`, ...). A name the
@@ -90,7 +91,8 @@ and the rest. One footer keeps a hosted site's links (terms, privacy, contact) o
 only carried the versions and the support button, which a build that replaces it takes over or drops. They do not show
 on the full-screen sign-in, setup and pending-deletion screens. Use `PynSiteFooter` and `PynBanner` from
 `pyn-common-ui`; a banner that should show only signed out reads the session (`inject(sessionKey)`) and the banner owns
-its own dismissal.
+its own dismissal. Without a build's `footer`, the built-in public pages (`/platform`) show a `PynSiteFooter` with the
+project's links and the versions in place of the stock footer.
 
 ## Support button
 
