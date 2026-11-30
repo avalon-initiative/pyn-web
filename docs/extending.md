@@ -1,3 +1,9 @@
+---
+title: Extending the app at build time
+description: Add routes, menu entries, signed-out pages, a footer and a banner to the standard web app from a separately built application.
+audience: operator
+---
+
 # Extending the app at build time
 
 A separately built application can add routes, nav entries (shown in the account menu), account-menu entries, a
@@ -115,7 +121,7 @@ re-checks every request ([trust-boundary.md](trust-boundary.md)).
 ## Consuming it
 
 `@avalon-initiative/pyn-web` is published to GitHub Packages on every release tag (installing it is in the
-[README](../README.md#use-it-as-a-package)). The package is a library build of `src/index.ts`: one ES module
+[README](https://github.com/avalon-initiative/pyn-web/blob/main/README.md#use-it-as-a-package)). The package is a library build of `src/index.ts`: one ES module
 (`lib/index.js`) with type declarations, plus `min-server.json`. `vue`, `vue-router` and `@avalon-initiative/pyn-common-ui`
 are peer dependencies and stay imports in the bundle, so the consumer installs them and its build resolves one copy of
 each (`resolve.dedupe: ['vue', 'vue-router']` in Vite). The consumer imports the library CSS itself, as `src/main.ts`
