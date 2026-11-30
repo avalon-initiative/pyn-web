@@ -94,7 +94,13 @@ onMounted(
       />
     </template>
     <template #side>
-      <PynDashboardNotices :announcements="announcements.data.value" :now="now" />
+      <PynDashboardNotices
+        :announcements="announcements.data.value"
+        :now="now"
+        :loading="announcements.loading.value"
+        :error="announcements.error.value"
+        @retry="announcements.load"
+      />
     </template>
   </PynDashboard>
 </template>

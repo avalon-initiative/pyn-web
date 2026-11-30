@@ -70,14 +70,17 @@ function stub(over: Answers = {}) {
   )
 }
 
-const mountDashboard = async () => {
-  const w = mount(DashboardView, {
+const mountNow = () =>
+  mount(DashboardView, {
     global: {
       provide: {
         [sessionKey as symbol]: { user: ref('dave'), admin: ref(false), expire: vi.fn() },
       },
     },
   })
+
+const mountDashboard = async () => {
+  const w = mountNow()
   await flushPromises()
   return w
 }
@@ -111,11 +114,40 @@ describe('dashboard panels', () => {
     expect(w.findComponent(PynDashboardNotices).props('announcements')).toEqual([NOTE])
   })
 
-  it('keeps the notices panel empty when announcements fail', async () => {
-    stub({ 'GET /v1/announcements?limit=4': () => json({ code: 'oops', message: 'down' }, 500) })
+  it('shows the notices panel loading until announcements arrive', async () => {
+    stub()
+    const w = mountNow()
+    expect(w.findComponent(PynDashboardNotices).props('loading')).toBe(true)
+    await flushPromises()
+    expect(w.findComponent(PynDashboardNotices).props('loading')).toBe(false)
+  })
+
+  it('fails the notices panel on its own and retries it', async () => {
+    let down = true
+    stub({
+      'GET /v1/announcements?limit=4': () =>
+        down
+          ? json({ code: 'oops', message: 'down' }, 500)
+          : json({ announcements: [NOTE], next_before: null }),
+    })
     const w = await mountDashboard()
-    expect(w.findComponent(PynDashboardNotices).props('announcements')).toEqual([])
+    const panel = w.findComponent(PynDashboardNotices)
+    expect(panel.props('announcements')).toEqual([])
+    expect(panel.props('error')).toBe('down')
     expect(w.findComponent(PynDashboardActivity).props('error')).toBeFalsy()
+    down = false
+    panel.vm.$emit('retry')
+    await flushPromises()
+    expect(panel.props('error')).toBeFalsy()
+    expect(panel.props('announcements')).toEqual([NOTE])
+    expect(calls.filter((c) => c === 'GET /v1/announcements?limit=4')).toHaveLength(2)
+  })
+
+  it('passes activity without an actor through to the panel', async () => {
+    const nameless = { ...act(9), actor: undefined }
+    stub({ 'GET /v1/me/activity?limit=10': () => json({ entries: [nameless], next_before: null }) })
+    const w = await mountDashboard()
+    expect(w.findComponent(PynDashboardActivity).props('entries')).toEqual([nameless])
   })
 
   it('fills the activity panel and pages older entries onto it', async () => {
