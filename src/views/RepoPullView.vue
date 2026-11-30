@@ -48,6 +48,7 @@ import {
 import { listMembers, listRoles } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
+import { commentOrder, ensurePreferences } from '../state/preferences.state'
 import {
   applyExpand,
   expandRange,
@@ -288,6 +289,13 @@ watch(tab, () => {
   if (server.value) void loadTab()
 })
 watch(layout, writeLayout)
+watch(
+  me,
+  (name) => {
+    if (name) void ensurePreferences(name)
+  },
+  { immediate: true },
+)
 
 // Everything the page shows may have moved after a state change.
 async function refresh(p: ServerPull) {
@@ -531,6 +539,7 @@ const pageError = computed(() => page.error.value || undefined)
       :me="me || undefined"
       :commits="commits ?? []"
       :events="events ?? []"
+      :order="commentOrder"
       :files="files ?? []"
       :viewed="viewed"
       :files-loading="tab === 'files' && !diff && !filesAction.error.value"

@@ -14,7 +14,8 @@ Roles, permissions, tokens and two-factor authentication are defined by the serv
 **Settings** in the account menu (or `g` `s` outside a repository) opens your account settings. The pages down the
 side:
 
-- **Profile**: your display name, bio, links and avatar, and which profile details others can see.
+- **Profile**: your display name, bio, links and avatar, and which profile details others can see; and the comment
+  order, oldest or newest first, used in pull request conversations and line comment threads.
 - **Email addresses**: add addresses, resend a verification, pick the primary one, and choose the commit email.
 - **Username**: rename your account.
 - **Password**: change it.

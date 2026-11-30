@@ -31,7 +31,8 @@ If an open pull request already proposes the same branches, the form says so and
 
 The header shows the state, the author, `base ← head` and the size of the change. Four tabs:
 
-- **Overview**: the merge box, reviews, the description and the conversation, with a comment box at the end.
+- **Overview**: the merge box, reviews, the description and the conversation, with a comment box at the end. The
+  conversation follows the comment order in profile settings; the description stays on top either way.
 - **Commits**: the commits the pull request brings in.
 - **Checks**: shown but not supported yet.
 - **Files changed**: the diff, unified or split. Mark a file viewed to fold it away.

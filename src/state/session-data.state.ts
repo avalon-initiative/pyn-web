@@ -5,6 +5,7 @@ import { listMyInvitations, listMyOrgs } from '../api/orgs'
 import { listRepos } from '../api/repos'
 import { clearOwnAccessSessions, refreshOwnAccessSessions } from './access-session.state'
 import { myInvitations } from './invitations.state'
+import { resetPreferences } from './preferences.state'
 import { sortRepos } from './repo.state'
 import type { RepoDetails } from '../types/repo.types'
 
@@ -47,6 +48,7 @@ export function clearSessionData() {
   sessionOrgs.value = []
   myInvitations.value = []
   clearOwnAccessSessions()
+  resetPreferences()
 }
 
 /** Loads everything once, then refreshes on window focus and on timers; returns the stop function. */

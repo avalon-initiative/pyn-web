@@ -1,4 +1,5 @@
 import {
+  PynCommentOrder,
   PynCommitEmail,
   PynEmailAddresses,
   PynProfileForm,
@@ -11,6 +12,7 @@ import { createMemoryHistory } from 'vue-router'
 import * as admin from '../src/api/admin'
 import * as auth from '../src/api/auth'
 import * as emails from '../src/api/emails'
+import * as preferences from '../src/api/preferences'
 import * as profile from '../src/api/profile'
 import * as repos from '../src/api/repos'
 import * as username from '../src/api/username'
@@ -18,6 +20,7 @@ import { ApiError } from '../src/api/client'
 import { makeRouter } from '../src/router'
 import { sessionKey } from '../src/state/context.state'
 import { commitEmailError } from '../src/state/commit-email.state'
+import { commentOrder, resetPreferences } from '../src/state/preferences.state'
 import EmailAddressesView from '../src/views/EmailAddressesView.vue'
 import ProfileSettingsView from '../src/views/ProfileSettingsView.vue'
 import UsernameView from '../src/views/UsernameView.vue'
@@ -25,6 +28,7 @@ import UsernameView from '../src/views/UsernameView.vue'
 vi.mock('../src/api/admin')
 vi.mock('../src/api/auth')
 vi.mock('../src/api/emails')
+vi.mock('../src/api/preferences')
 vi.mock('../src/api/profile')
 vi.mock('../src/api/repos')
 vi.mock('../src/api/username')
@@ -35,6 +39,8 @@ const mountView = (c: object) => mount(c, { global: { provide } })
 
 beforeEach(() => {
   vi.resetAllMocks()
+  resetPreferences()
+  vi.mocked(preferences.fetchPreferences).mockResolvedValue({ comment_order: 'oldest_first' })
   user.value = 'root'
   vi.mocked(admin.fetchMe).mockResolvedValue({
     id: 'a',
@@ -55,6 +61,43 @@ describe('account settings routes', () => {
 })
 
 describe('ProfileSettingsView', () => {
+  it('loads the comment order once and saves only that field on change', async () => {
+    vi.mocked(preferences.updatePreferences).mockResolvedValue({ comment_order: 'newest_first' })
+    const w = mountView(ProfileSettingsView)
+    await flushPromises()
+    mountView(ProfileSettingsView)
+    await flushPromises()
+    expect(preferences.fetchPreferences).toHaveBeenCalledTimes(1)
+    const control = w.findComponent(PynCommentOrder)
+    expect(control.props('order')).toBe('oldest_first')
+    control.vm.$emit('change', 'newest_first')
+    await flushPromises()
+    expect(preferences.updatePreferences).toHaveBeenCalledWith({ comment_order: 'newest_first' })
+    expect(control.props('order')).toBe('newest_first')
+    expect(commentOrder.value).toBe('newest_first')
+  })
+
+  it('shows the save error and keeps the stored order', async () => {
+    vi.mocked(preferences.updatePreferences).mockRejectedValue(
+      new ApiError(400, 'bad_request', 'invalid comment order'),
+    )
+    const w = mountView(ProfileSettingsView)
+    await flushPromises()
+    const control = w.findComponent(PynCommentOrder)
+    control.vm.$emit('change', 'newest_first')
+    await flushPromises()
+    expect(control.props('error')).toBeTruthy()
+    expect(control.props('order')).toBe('oldest_first')
+  })
+
+  it('hides the comment order when the server has no preferences', async () => {
+    vi.mocked(preferences.fetchPreferences).mockRejectedValue(new ApiError(404, 'not_found', 'no'))
+    const w = mountView(ProfileSettingsView)
+    await flushPromises()
+    expect(w.findComponent(PynCommentOrder).exists()).toBe(false)
+    expect(commentOrder.value).toBe('oldest_first')
+  })
+
   it('loads the profile and saves it', async () => {
     const saved = { display_name: 'New', avatar_url: '/a?v=1' }
     vi.mocked(profile.saveProfile).mockResolvedValue(saved)
