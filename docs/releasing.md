@@ -1,3 +1,9 @@
+---
+title: Releasing
+description: How a pyn-web release is tagged, built and published.
+audience: maintainer
+---
+
 # Releasing
 
 A release is a `v<X.Y.Z>[-title]` tag on a commit on `main`. The title is a free-text slug (`v1.0.0-first-stable`); it
@@ -66,7 +72,7 @@ The workflow refuses a tag whose commit is not on `main`, or whose `X.Y.Z` diffe
 
 ## When the checks are skipped
 
-The checks would repeat what CI already ran on the release pull request. [`scripts/ci-green-for-tree.sh`](../scripts/ci-green-for-tree.sh)
+The checks would repeat what CI already ran on the release pull request. [`scripts/ci-green-for-tree.sh`](https://github.com/avalon-initiative/pyn-web/blob/main/scripts/ci-green-for-tree.sh)
 `[<commit>]` exits 0 only when the commit came from a pull request whose head has the same git tree and whose latest `CI`
 run concluded `success`. It prints one line saying which pull request and run satisfied it, or why not; any error is non-zero.
 
