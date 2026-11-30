@@ -7,6 +7,8 @@ and teams, and account settings (SSH keys, fine-grained API tokens, linked ident
 
 The server is the only authority: this app is a client of its API and enforces nothing itself.
 
+Documentation for the web app, with a version per release: [docs.pynlab.cloud/web](https://docs.pynlab.cloud/web/). The pages live in [`docs/`](docs/).
+
 ## Run it
 
 Start a pyn server first (`make dev` in the `pyn` repo brings one up with a seeded demo), then:
@@ -60,20 +62,21 @@ See [docs/trust-boundary.md](docs/trust-boundary.md) for what the client sends a
 
 ## Routes
 
-| Route                                                                | Page                                                                                                |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `/`                                                                  | dashboard: locks, recent repository activity and the instance's announcements                       |
-| `/verify-email`                                                      | email verification landing page                                                                     |
-| `/_/orgs`                                                            | organizations you belong to                                                                         |
-| `/_/new`, `/_/new-org`                                               | create a repository or an organization                                                              |
-| `/_/locks`                                                           | locks you hold, across repositories                                                                 |
-| `/_/settings/{keys,tokens,identities}`                               | account settings (`/_/settings` opens Profile)                                                      |
-| `/_/admin/accounts`                                                  | server administration of accounts                                                                   |
-| `/_/admin/announcements`                                             | publish and remove announcements every signed-in user sees (administrators)                         |
-| `/_/admin/webhooks`                                                  | webhook subscriptions: create, edit, secrets and deliveries in a drawer (administrators)            |
-| `/:owner`                                                            | an owner's repositories; `/:owner/-/{members,teams,teams/:team,audit,settings}` for an organization |
-| `/:owner/:name`                                                      | files and lock state; `tree/<path>` for a folder, `blob/<path>` for a file                          |
-| `/:owner/:name/{locks,history,audit,members,roles,invites,settings}` | repository pages; tabs follow the caller's permissions from `GET /v1/repos/{owner}/{name}/me`       |
+| Route                                                                | Page                                                                                                     |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `/`                                                                  | dashboard: locks, recent repository activity and the instance's announcements                            |
+| `/verify-email`                                                      | email verification landing page                                                                          |
+| `/_/orgs`                                                            | organizations you belong to                                                                              |
+| `/_/new`, `/_/new-org`                                               | create a repository or an organization                                                                   |
+| `/_/locks`                                                           | locks you hold, across repositories                                                                      |
+| `/_/announcements/:id`                                               | one announcement with its whole body; missing or expired ones are not found                              |
+| `/_/settings/{keys,tokens,identities}`                               | account settings (`/_/settings` opens Profile)                                                           |
+| `/_/admin/accounts`                                                  | server administration of accounts                                                                        |
+| `/_/admin/announcements`                                             | publish, edit and remove announcements every signed-in user sees, expired ones included (administrators) |
+| `/_/admin/webhooks`                                                  | webhook subscriptions: create, edit, secrets and deliveries in a drawer (administrators)                 |
+| `/:owner`                                                            | an owner's repositories; `/:owner/-/{members,teams,teams/:team,audit,settings}` for an organization      |
+| `/:owner/:name`                                                      | files and lock state; `tree/<path>` for a folder, `blob/<path>` for a file                               |
+| `/:owner/:name/{locks,history,audit,members,roles,invites,settings}` | repository pages; tabs follow the caller's permissions from `GET /v1/repos/{owner}/{name}/me`            |
 
 An account with no role in a repository, or any outsider to a private one, sees "Repository not found".
 

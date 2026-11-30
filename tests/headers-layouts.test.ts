@@ -190,6 +190,7 @@ describe('overview Branches panel', () => {
       watching: 0,
       forks: 0,
       languages: [],
+      canEdit: false,
     })
     expect(landing.props('downloadZip')).toBe(true)
     expect(landing.props('sshUrl')).toBeUndefined()

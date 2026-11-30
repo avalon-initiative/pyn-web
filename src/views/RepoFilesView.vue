@@ -2,8 +2,12 @@
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '../api/client'
-import { archiveHref, fetchContent, fetchSummary, fetchTree } from '../api/repos'
+import { archiveHref, fetchContent, fetchSummary, fetchTree, updateRepo } from '../api/repos'
 import { useAction } from '../state/action.state'
+import { canWrite } from '../state/freeze.state'
+import { aboutRequest } from '../state/repo-about.state'
+import { isRepoOwner } from '../state/repo-access.state'
+import { refreshRepos } from '../state/session-data.state'
 import { paletteKey, repoKey, sessionKey } from '../state/context.state'
 import { useRefName } from '../state/branch.state'
 import { useHashScroll } from '../state/hash.state'
@@ -14,6 +18,7 @@ import {
   readmeEntry,
   VIEW_LIMIT,
   type ReadmeDoc,
+  type RepoAboutValue,
   type RepoSummary,
   type TreeEntry,
   type TreeListing,
@@ -39,6 +44,9 @@ const {
   compare,
   starCount,
   watcherCount,
+  org,
+  frozen,
+  reload,
 } = inject(repoKey)!
 const user = inject(sessionKey)!.user
 const palette = inject(paletteKey, null)
@@ -73,6 +81,15 @@ const shown = computed(() =>
 const readme = ref<ReadmeDoc | null>(null)
 const now = ref(new Date())
 const { error, attempt } = useAction()
+// Same gate as the General settings page.
+const canEditAbout = computed(() =>
+  canWrite(isRepoOwner(target.value.owner, user.value, org.value), frozen.value),
+)
+const aboutEditing = ref(false)
+const savingAbout = useAction()
+watch(aboutEditing, (open) => {
+  if (open) savingAbout.error.value = ''
+})
 let readmeRevision: number | null = null
 let timer: ReturnType<typeof setInterval> | undefined
 
@@ -137,6 +154,14 @@ watch([path, branch], () => {
 
 useHashScroll(() => readme.value)
 
+const saveAbout = (v: RepoAboutValue) =>
+  savingAbout.attempt(async () => {
+    await updateRepo(target.value, aboutRequest(v))
+    aboutEditing.value = false
+    void refreshRepos()
+    await reload()
+  })
+
 /** A plain link: the server's 413 and 429 answers show as a failed download, not inline. */
 function download() {
   const a = document.createElement('a')
@@ -188,11 +213,16 @@ onUnmounted(() => clearInterval(timer))
       watching: watcherCount,
       forks: repo.fork_count,
       languages: repo.languages,
+      canEdit: canEditAbout,
     }"
+    v-model:about-editing="aboutEditing"
+    :about-busy="savingAbout.busy.value"
+    :about-error="savingAbout.error.value || undefined"
     go-to-file
     @select="(name, kind) => selectBranch?.(name, kind)"
     @go-to-file="palette?.show()"
     @download="download"
+    @about-save="saveAbout"
   >
     <template v-if="compare?.show.value" #compare>
       <PynBranchCompare v-bind="compare.props.value" @select="compare.open" />
