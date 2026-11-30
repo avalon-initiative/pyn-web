@@ -70,9 +70,10 @@ function stub(over: Answers = {}) {
   )
 }
 
-const mountNow = () =>
+const mountNow = (router = makeRouter(createMemoryHistory())) =>
   mount(DashboardView, {
     global: {
+      plugins: [router],
       provide: {
         [sessionKey as symbol]: { user: ref('dave'), admin: ref(false), expire: vi.fn() },
       },
@@ -112,6 +113,33 @@ describe('dashboard panels', () => {
     stub()
     const w = await mountDashboard()
     expect(w.findComponent(PynDashboardNotices).props('announcements')).toEqual([NOTE])
+  })
+
+  it('links each notice to its announcement page and opens it in place', async () => {
+    stub()
+    const router = makeRouter(createMemoryHistory())
+    const push = vi.spyOn(router, 'push')
+    const w = mountNow(router)
+    await flushPromises()
+    const panel = w.findComponent(PynDashboardNotices)
+    expect(panel.props('announcementHref')!(NOTE)).toBe('/_/announcements/7')
+    expect(router.resolve('/_/announcements/7').name).toBe('announcement')
+    const click = new MouseEvent('click', { button: 0, cancelable: true })
+    panel.vm.$emit('open', NOTE, click)
+    expect(click.defaultPrevented).toBe(true)
+    expect(push).toHaveBeenCalledWith('/_/announcements/7')
+  })
+
+  it('leaves a modified click on a notice to the browser', async () => {
+    stub()
+    const router = makeRouter(createMemoryHistory())
+    const push = vi.spyOn(router, 'push')
+    const w = mountNow(router)
+    await flushPromises()
+    const click = new MouseEvent('click', { button: 0, ctrlKey: true, cancelable: true })
+    w.findComponent(PynDashboardNotices).vm.$emit('open', NOTE, click)
+    expect(click.defaultPrevented).toBe(false)
+    expect(push).not.toHaveBeenCalled()
   })
 
   it('shows the notices panel loading until announcements arrive', async () => {
