@@ -184,7 +184,7 @@ describe('overview Branches panel', () => {
     expect(landing.props('goToFile')).toBe(true)
     expect(landing.props('about')).toEqual({
       description: null,
-      website: null,
+      links: [],
       topics: [],
       stars: 0,
       watching: 0,
@@ -195,12 +195,12 @@ describe('overview Branches panel', () => {
     expect(landing.props('sshUrl')).toBeUndefined()
   })
 
-  it('fills About from the repository description, website, topics, forks and languages', async () => {
+  it('fills About from the repository description, links, topics, forks and languages', async () => {
     const { w } = await open('/acme/game', {
       repo: {
         ...repo,
         description: 'A castle game',
-        website: 'https://castle.example',
+        links: [{ name: 'Site', url: 'https://castle.example' }],
         topics: ['game', 'castle'],
         fork_count: 3,
         languages: [{ name: 'Rust', bytes: 900 }],
@@ -208,7 +208,7 @@ describe('overview Branches panel', () => {
     })
     expect(w.findComponent(PynRepoLanding).props('about')).toMatchObject({
       description: 'A castle game',
-      website: 'https://castle.example',
+      links: [{ name: 'Site', url: 'https://castle.example' }],
       topics: ['game', 'castle'],
       forks: 3,
       languages: [{ name: 'Rust', bytes: 900 }],

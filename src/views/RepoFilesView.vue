@@ -182,7 +182,7 @@ onUnmounted(() => clearInterval(timer))
     :now="now"
     :about="{
       description: repo.description,
-      website: repo.website,
+      links: repo.links,
       topics: repo.topics,
       stars: starCount,
       watching: watcherCount,

@@ -1,28 +1,31 @@
+import type { RepoLink } from '@avalon-initiative/pyn-common-ui'
 import type { RepoDetails, UpdateRepoRequest } from '../types/repo.types'
 
 export const DESCRIPTION_MAX = 350
 
 export interface AboutFields {
   description: string
-  website: string
+  links: RepoLink[]
   topics: string[]
 }
 
 export const aboutFields = (r: RepoDetails): AboutFields => ({
   description: r.description ?? '',
-  website: r.website ?? '',
+  links: (r.links ?? []).map((l) => ({ ...l })),
   topics: [...(r.topics ?? [])],
 })
 
-/** The PATCH body for the About fields; blank clears. */
+/** The PATCH body for the About fields; blank clears and blank links are dropped. */
 export const aboutRequest = (f: AboutFields): UpdateRepoRequest => ({
   description: f.description.trim() || null,
-  website: f.website.trim() || null,
+  links: f.links
+    .map((l) => ({ name: l.name.trim(), url: l.url.trim() }))
+    .filter((l) => l.name || l.url),
   topics: f.topics,
 })
 
 export const aboutChanged = (f: AboutFields, r: RepoDetails) =>
-  JSON.stringify(f) !== JSON.stringify(aboutFields(r))
+  JSON.stringify(aboutRequest(f)) !== JSON.stringify(aboutRequest(aboutFields(r)))
 
 /** Language names across repositories, by total bytes, largest first. */
 export function topLanguages(repos: RepoDetails[], max = 5): string[] {
