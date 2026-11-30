@@ -71,7 +71,7 @@ import {
   resetSecurityNotice,
   securityNotice,
 } from './state/security-notice.state'
-import { selectAccountItem } from './state/extension.state'
+import { selectAccountItem, signedOutBar } from './state/extension.state'
 import {
   LOGIN_PATH,
   SIGNUP_PATH,
@@ -84,7 +84,7 @@ import {
 } from './state/sign-in.state'
 import type { SessionView } from './state/sign-in.state'
 import { hostSupportKey, supportOptions } from './state/support.state'
-import type { AccountMenuItem } from './types/extension.types'
+import type { AccountMenuItem, InviteAction, PublicPage } from './types/extension.types'
 import {
   PynAccessSessionBanner,
   PynAccountPendingDeletion,
@@ -123,8 +123,11 @@ const props = withDefaults(
     navItems?: NavItem[]
     accountMenuItems?: AccountMenuItem[]
     support?: boolean
-    home?: Component
+    home?: PublicPage
     signedOutNav?: NavItem[]
+    footer?: Component
+    banner?: Component
+    inviteAction?: InviteAction
   }>(),
   {
     signedOutNav: () => [],
@@ -171,8 +174,8 @@ const returnTo = computed(() => safeReturnTo(route.query.return_to) ?? '/')
 const signInMain = ref<HTMLElement>()
 const baseTitle = document.title
 const signUpView = computed(() => route.name === 'signup')
-const signUpHref = computed(() =>
-  sessionView.value.registration ? signInHref(route.fullPath, SIGNUP_PATH) : undefined,
+const signedOutTop = computed(() =>
+  signedOutBar(registration.value?.registration, signInHref(route.fullPath, SIGNUP_PATH), props),
 )
 watch([signInPage, signUpView], ([on, up]) => {
   document.title = on ? `${up ? 'Create an account' : 'Sign in'} · ${baseTitle}` : baseTitle
@@ -185,6 +188,10 @@ function syncView(view: SignInView) {
 const trail = computed(() => breadcrumbs(route))
 const wide = computed(() => route.matched.some((r) => r.meta.wide === true))
 const onDashboard = computed(() => route.name === 'dashboard')
+const homeShown = computed(() => !!props.home && onDashboard.value && !user.value)
+const flush = computed(() =>
+  homeShown.value ? !!props.home?.flush : route.matched.some((r) => r.meta.flush === true),
+)
 const railItems: NavItem[] = [{ id: 'home', label: 'Home', href: '/' }]
 const exploreLinks = [{ id: 'explore', label: 'Explore', href: '/_/explore' }]
 const slugs = computed(() => sessionRepos.value.map(repoSlug))
@@ -564,20 +571,27 @@ watch(
         @update:view="syncView"
       />
     </main>
-    <PynShell v-else-if="ready && !user && shownSignedOut" :breadcrumbs="trail" :wide="wide">
+    <PynShell
+      v-else-if="ready && !user && shownSignedOut"
+      :breadcrumbs="trail"
+      :wide="wide"
+      :flush="flush"
+    >
       <template #top>
         <PynTopBar
           signed-out
           :sign-in-href="signInHref(route.fullPath)"
-          :sign-up-href="signUpHref"
-          :extra-links="signedOutNav"
+          :sign-up-href="signedOutTop.signUpHref"
+          :extra-links="signedOutTop.links"
           :theme="theme"
           @theme="setTheme"
           @open="(slug) => router.push(`/${slug}`)"
         />
       </template>
-      <component :is="home" v-if="home && route.name === 'dashboard'" />
+      <template v-if="banner" #banner><component :is="banner" /></template>
+      <component :is="home.component" v-if="home && homeShown" />
       <RouterView v-else />
+      <template v-if="footer" #footer><component :is="footer" /></template>
     </PynShell>
     <main v-else-if="user && deletion?.pending && deletion.purge_at">
       <PynAccountPendingDeletion
@@ -589,7 +603,8 @@ watch(
       />
     </main>
     <template v-else-if="user && !isSignInRoute(route)">
-      <PynShell :breadcrumbs="trail" :wide="wide">
+      <PynShell :breadcrumbs="trail" :wide="wide" :flush="flush">
+        <template v-if="banner" #banner><component :is="banner" /></template>
         <template v-if="onDashboard" #side>
           <PynSideRail
             :account="user"
@@ -693,7 +708,9 @@ watch(
           @close="supportOpen = false"
         />
         <template #footer>
+          <component :is="footer" v-if="footer" />
           <PynVersionFooter
+            v-else
             :web-version="webVersion"
             :web-revision="webRevision"
             :server-version="serverBuild?.version"

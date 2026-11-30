@@ -121,9 +121,9 @@ describe('PynTree', () => {
   it('shows the holder only on locked files', () => {
     const rows = tree().findAll('tbody tr')
     const locked = rows[rows.length - 1]
-    expect(locked.find('[data-state]').text()).toContain('bob')
+    expect(locked.find('[data-holder]').text()).toContain('bob')
     expect(locked.text()).toContain('No revision yet')
-    expect(rows[0].find('[data-state]').exists()).toBe(false)
+    expect(rows[0].find('[data-holder]').exists()).toBe(false)
   })
 
   it('says so when a folder is empty', () => {

@@ -7,6 +7,18 @@ export interface AccountMenuItem extends MenuItem {
   onSelect?: () => void
 }
 
+/** A signed-out page; `flush` drops the page column for full-width sections. */
+export interface PublicPage {
+  component: Component
+  flush?: boolean
+}
+
+/** A top-bar link for signed-out visitors on an invite-only server, in place of Sign up. */
+export interface InviteAction {
+  label: string
+  href: string
+}
+
 /** Build-time additions to the app; every field is optional. */
 export interface PynExtension {
   /** Top-level routes; each path must sit under EXTENSION_PREFIX. */
@@ -18,9 +30,15 @@ export interface PynExtension {
   /** false hides the footer's support button; the target is fixed. */
   support?: boolean
   /** Shown at `/` to signed-out visitors; without it `/` sends them to sign-in. */
-  home?: Component
+  home?: Component | PublicPage
   /** Signed-out pages at `/<name>`; each name must be in PUBLIC_PAGE_NAMES. */
-  publicPages?: Record<string, Component>
+  publicPages?: Record<string, Component | PublicPage>
   /** Top-bar links for signed-out visitors, beside Sign in and Sign up. */
   signedOutNav?: NavItem[]
+  /** Replaces the stock footer on every page in the shell, signed in and out. */
+  footer?: Component
+  /** Rendered under the top bar on every page in the shell, signed in and out. */
+  banner?: Component
+  /** Shown to signed-out visitors when the server takes sign-ups by invitation only. */
+  inviteAction?: InviteAction
 }

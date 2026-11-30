@@ -25,12 +25,15 @@ const Sample = defineComponent({
 })
 
 // No session, on a server that refuses signed-out reads.
-const signedOut = (url: string) => {
-  if (url === '/v1/setup') return reply(200, { initialised: true, access_mode: 'private' })
-  if (url === '/v1/registration') return reply(200, { registration: 'closed' })
-  if (url === '/v1/sign-in-options') return reply(200, { password: true })
-  return reply(401, { code: 'unauthenticated', message: 'x' })
-}
+const signedOutWith =
+  (registration: 'open' | 'invite' | 'closed') =>
+  (url: string): Response => {
+    if (url === '/v1/setup') return reply(200, { initialised: true, access_mode: 'private' })
+    if (url === '/v1/registration') return reply(200, { registration })
+    if (url === '/v1/sign-in-options') return reply(200, { password: true })
+    return reply(401, { code: 'unauthenticated', message: 'x' })
+  }
+const signedOut = signedOutWith('closed')
 
 async function open(path: string, ext?: PynExtension, server = signedIn) {
   vi.stubGlobal(
@@ -186,6 +189,94 @@ describe('signed-out extension pages', () => {
         publicPages: { pricing: Pricing },
         routes: [{ path: `${EXTENSION_PREFIX}/p`, name: 'page-pricing', component: Pricing }],
       }),
+    ).toThrow(/already used/)
+  })
+})
+
+describe('footer, banner and layout', () => {
+  const Footer = defineComponent({ setup: () => () => h('div', { id: 'site-footer' }, 'legal') })
+  const Banner = defineComponent({ setup: () => () => h('div', { id: 'promo' }, 'offer') })
+  const Home = defineComponent({ setup: () => () => h('section', { id: 'home' }, 'welcome') })
+  const Pricing = defineComponent({ setup: () => () => h('section', { id: 'pricing' }, 'details') })
+  const flushed = (el: HTMLElement) => el.querySelector('#pyn-main')!.className.includes('flush')
+
+  it('keeps the stock footer and no banner with nothing registered', async () => {
+    const { el } = await open('/')
+    expect(el.textContent).toContain('Support pyn')
+    expect(el.querySelector('#site-footer')).toBeNull()
+    expect(el.querySelector('#promo')).toBeNull()
+  })
+
+  it('replaces the stock footer and shows the banner, signed in and signed out', async () => {
+    const ext = { footer: Footer, banner: Banner, home: Home }
+    const inside = await open('/', ext)
+    expect(inside.el.querySelector('#site-footer')?.textContent).toBe('legal')
+    expect(inside.el.textContent).not.toContain('Support pyn')
+    expect(inside.el.querySelector('#promo')?.textContent).toBe('offer')
+    document.body.innerHTML = ''
+    const out = await open('/', ext, signedOut)
+    expect(out.el.querySelector('#home')).not.toBeNull()
+    expect(out.el.querySelector('#site-footer')?.textContent).toBe('legal')
+    expect(out.el.querySelector('#promo')?.textContent).toBe('offer')
+  })
+
+  it('lays a page out flush only when it asks to, keeping bare components', async () => {
+    const pages = { pricing: { component: Pricing, flush: true }, about: Home }
+    const priced = await open('/pricing', { publicPages: pages }, signedOut)
+    expect(priced.el.querySelector('#pricing')).not.toBeNull()
+    expect(flushed(priced.el)).toBe(true)
+    document.body.innerHTML = ''
+    const about = await open('/about', { publicPages: pages }, signedOut)
+    expect(about.el.querySelector('#home')).not.toBeNull()
+    expect(flushed(about.el)).toBe(false)
+    document.body.innerHTML = ''
+    const inside = await open('/pricing', { publicPages: pages })
+    expect(flushed(inside.el)).toBe(true)
+  })
+
+  it('lays the signed-out home out flush when it asks to', async () => {
+    const out = await open('/', { home: { component: Home, flush: true } }, signedOut)
+    expect(out.el.querySelector('#home')).not.toBeNull()
+    expect(flushed(out.el)).toBe(true)
+    document.body.innerHTML = ''
+    const inside = await open('/', { home: { component: Home, flush: true } })
+    expect(flushed(inside.el)).toBe(false)
+  })
+})
+
+describe('signed-out sign-up by registration mode', () => {
+  const Home = defineComponent({ setup: () => () => h('section', { id: 'home' }, 'welcome') })
+  const inviteAction = { label: 'Request an invite', href: '/contact' }
+  const bar = async (registration: 'open' | 'invite' | 'closed', ext: PynExtension = {}) => {
+    const { el } = await open('/', { home: Home, ...ext }, signedOutWith(registration))
+    const invite = [...el.querySelectorAll('a')].find((a) => a.textContent === inviteAction.label)
+    document.body.innerHTML = ''
+    return {
+      signUp: !!el.querySelector('[data-sign-up]'),
+      invite: invite?.getAttribute('href') ?? null,
+    }
+  }
+
+  it('offers Sign up on an open server, never the invite link', async () => {
+    expect(await bar('open', { inviteAction })).toEqual({ signUp: true, invite: null })
+  })
+
+  it('offers nothing on an invite-only server unless the build gives an invite link', async () => {
+    expect(await bar('invite')).toEqual({ signUp: false, invite: null })
+    expect(await bar('invite', { inviteAction })).toEqual({ signUp: false, invite: '/contact' })
+  })
+
+  it('offers nothing on a closed server', async () => {
+    expect(await bar('closed', { inviteAction })).toEqual({ signUp: false, invite: null })
+  })
+
+  it('checks the invite link', () => {
+    expect(() =>
+      createPynApp({ inviteAction: { label: 'Ask', href: 'https://example.com' } }),
+    ).toThrow(/internal/)
+    expect(() => createPynApp({ inviteAction: { label: ' ', href: '/contact' } })).toThrow(/label/)
+    expect(() =>
+      createPynApp({ signedOutNav: [{ id: 'request-invite', label: 'X', href: '/x' }] }),
     ).toThrow(/already used/)
   })
 })

@@ -5,6 +5,11 @@ export { sessionKey } from './state/context.state'
 export type { SessionContext } from './state/context.state'
 export { api, call } from './api/http'
 export { ApiError, describeError } from './api/client'
-export type { AccountMenuItem, PynExtension } from './types/extension.types'
+export type {
+  AccountMenuItem,
+  InviteAction,
+  PublicPage,
+  PynExtension,
+} from './types/extension.types'
 export { configureHost } from './state/host-config.state'
 export type { Schemas } from './api/schema'

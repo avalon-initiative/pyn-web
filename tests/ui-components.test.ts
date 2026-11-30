@@ -63,7 +63,7 @@ describe('PynLockBadge', () => {
 })
 
 describe('PynFileList', () => {
-  it('shows a lock badge only for exclusive files', () => {
+  it('shows a lock holder only for locked files', () => {
     const w = mount(PynFileList, {
       props: {
         now,
@@ -79,7 +79,7 @@ describe('PynFileList', () => {
       },
     })
     expect(w.findAll('li')).toHaveLength(2)
-    expect(w.findAll('[data-state]')).toHaveLength(1)
+    expect(w.findAll('[data-holder]')).toHaveLength(1)
     expect(w.text()).toContain('r9')
   })
 
@@ -100,7 +100,7 @@ describe('PynFileList', () => {
     expect(w.text()).toContain('Content/World/')
     expect(w.text()).toContain('Main.umap')
     expect(w.text()).not.toContain('rnull')
-    expect(w.text()).toContain('Available')
+    expect(w.find('[data-holder]').exists()).toBe(false)
   })
 
   it('renders an empty state', () => {
