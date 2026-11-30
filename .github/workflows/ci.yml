@@ -40,6 +40,9 @@ jobs:
       - name: Public boundary
         run: make boundary-check
 
+      - name: Docs
+        run: make docs-check
+
       # prettier, eslint, vue-tsc, vitest and the public-boundary check.
       - name: Checks
         run: make check
