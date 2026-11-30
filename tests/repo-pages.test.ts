@@ -744,6 +744,8 @@ describe('blob view', () => {
         provide: {
           [repoKey as symbol]: {
             target: ref({ owner: 'alice', name: 'game' }),
+            repo: ref(null),
+            locks: ref(null),
             permissions: ref(['read', 'lock']),
             frozen: ref(false),
           },

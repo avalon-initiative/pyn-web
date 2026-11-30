@@ -67,6 +67,8 @@ async function open(url: string, permissions = ['read', 'checkin']) {
       provide: {
         [repoKey as symbol]: {
           target: ref({ owner: 'acme', name: 'game' }),
+          repo: ref(null),
+          locks: ref(null),
           permissions: ref(permissions),
           frozen: ref(false),
           branches: ref([{ name: 'main', isDefault: true }]),
