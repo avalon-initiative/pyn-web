@@ -31,7 +31,7 @@ const owner = computed(() => chosen.value || defaultForkOwner(owners.value, take
 const typed = ref('')
 const nameCanonical = computed(() => (typed.value.trim() ? canonicalName(typed.value) : ''))
 const defaultBranch = computed(() => branches.value.find((b) => b.isDefault)?.name)
-const forkable = computed(() => !!repo.value && canFork(repo.value, !user.value))
+const forkable = computed(() => !!repo.value && !!user.value && canFork(repo.value))
 const sent = ref({ owner: '', name: '' })
 // A fork made before its description failed to save is not made again on the next submit.
 const created = ref<RepoDetails | null>(null)

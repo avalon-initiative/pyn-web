@@ -120,11 +120,13 @@ describe('public browsing, signed out', () => {
     expect(w.findComponent(PynSignInPrompt).exists()).toBe(true)
   })
 
-  it('renders a public repository with a prompt and without account-only requests', async () => {
+  it('renders a public repository with its tabs, no prompt and no account-only requests', async () => {
     const calls = stub('public')
     const { w } = await open('/ann/a')
-    expect(w.findComponent(PynRepoShell).exists()).toBe(true)
-    expect(w.findComponent(PynSignInPrompt).exists()).toBe(true)
+    const shell = w.findComponent(PynRepoShell)
+    expect(shell.exists()).toBe(true)
+    expect(shell.props('tabs')?.map((t: { label: string }) => t.label)).toContain('Code')
+    expect(w.findComponent(PynSignInPrompt).exists()).toBe(false)
     expect(w.findComponent(PynTopBar).props('signedOut')).toBe(true)
     expect(calls.some((c) => c.includes('/me') && c.startsWith('/v1/repos'))).toBe(false)
     expect(calls.some((c) => c.startsWith('/v1/orgs') || c.includes('/freeze'))).toBe(false)

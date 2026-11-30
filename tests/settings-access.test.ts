@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { routerKey } from 'vue-router'
 import { repoKey, sessionKey } from '../src/state/context.state'
-import { canOpenSettings, isRepoOwner } from '../src/state/repo-access.state'
+import { canOpenSettings, isRepoOwner, readerPermissions } from '../src/state/repo-access.state'
 import RepoGeneralView from '../src/views/RepoGeneralView.vue'
 
 vi.mock('../src/api/repos')
@@ -39,6 +39,14 @@ function mountSettings(user: string, permissions: string[]) {
   })
   return { w, replace }
 }
+
+describe('readerPermissions', () => {
+  it('adds read on a public repository only', () => {
+    expect(readerPermissions([], 'public')).toEqual(['read'])
+    expect(readerPermissions(['read', 'lock'], 'public')).toEqual(['read', 'lock'])
+    expect(readerPermissions([], 'private')).toEqual([])
+  })
+})
 
 describe('settings access', () => {
   it('opens for owners and for edit_policy holders only', () => {

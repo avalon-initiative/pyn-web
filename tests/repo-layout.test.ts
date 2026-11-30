@@ -34,7 +34,7 @@ const listed = [
   { ...repo, icon_url: icon },
 ]
 
-function stubServer(permissions: string[], org: unknown = null) {
+function stubServer(permissions: string[], org: unknown = null, visibility = 'private') {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => {
@@ -44,7 +44,7 @@ function stubServer(permissions: string[], org: unknown = null) {
       if (url === '/v1/me') return json({ user: 'bob', admin: false })
       if (url === '/v1/server') return json({ version: '0', revision: 'x' })
       if (url === '/v1/repos') return json(listed)
-      if (url === '/v1/repos/acme/game') return json(repo)
+      if (url === '/v1/repos/acme/game') return json({ ...repo, visibility })
       if (url === '/v1/repos/acme/game/me') return json({ permissions })
       if (url === '/v1/orgs/acme') return org ? json(org) : json({ code: 'org_not_found' }, 404)
       if (url.startsWith('/v1/owners/')) return json({ frozen: false })
@@ -53,8 +53,13 @@ function stubServer(permissions: string[], org: unknown = null) {
   )
 }
 
-async function open(path: string, permissions = ['read', 'lock'], org: unknown = null) {
-  stubServer(permissions, org)
+async function open(
+  path: string,
+  permissions = ['read', 'lock'],
+  org: unknown = null,
+  visibility = 'private',
+) {
+  stubServer(permissions, org, visibility)
   const router = makeRouter(createMemoryHistory())
   await router.push(path)
   await router.isReady()
@@ -197,6 +202,14 @@ describe('shell on repository and dashboard routes', () => {
     const { w } = await open('/acme/game', [])
     expect(w.findComponent(PynRepoShell).props('tabs')).toBeUndefined()
     expect(w.text()).toContain('You have no role in this repository')
+  })
+
+  it('shows the reading tabs of a public repository to someone without a role', async () => {
+    const { w } = await open('/acme/game', [], null, 'public')
+    const tabs = w.findComponent(PynRepoShell).props('tabs')!
+    expect(tabs.map((t: { label: string }) => t.label)).toContain('Code')
+    expect(tabs.map((t: { label: string }) => t.label)).not.toContain('Settings')
+    expect(w.text()).not.toContain('no role')
   })
 
   it.each([

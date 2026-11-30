@@ -1,13 +1,13 @@
 import { repoPath, type ForkLink, type SocialButton } from '@avalon-initiative/pyn-common-ui'
 import type { RepoDetails } from '../types/repo.types'
 
-/** Signed-out viewers cannot fork, nor anyone a private source that does not allow forks. */
-export const canFork = (repo: RepoDetails, signedOut: boolean) =>
-  !signedOut && (repo.visibility !== 'private' || repo.allow_private_forks)
+/** A private source forks only when it allows forks; a signed-out viewer is asked to sign in first. */
+export const canFork = (repo: RepoDetails) =>
+  repo.visibility !== 'private' || repo.allow_private_forks
 
-export const forkButton = (repo: RepoDetails, signedOut: boolean): SocialButton => ({
+export const forkButton = (repo: RepoDetails): SocialButton => ({
   count: repo.fork_count,
-  disabled: !canFork(repo, signedOut),
+  disabled: !canFork(repo),
 })
 
 export const forkLinks = (forks: RepoDetails[]): ForkLink[] =>

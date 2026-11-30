@@ -258,6 +258,8 @@ describe('overview Branches panel', () => {
       'b0',
     ])
     expect(lockHolders(summary.locks.concat(summary.locks))).toEqual(['jamie', 'bob'])
+    const unnamed = { ...summary.locks[0], owner: '' }
+    expect(lockHolders([unnamed, ...summary.locks])).toEqual(['jamie', 'bob'])
   })
 
   it('carries the capped flag of the compared branch', () => {

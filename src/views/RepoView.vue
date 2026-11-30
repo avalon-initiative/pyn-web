@@ -46,7 +46,7 @@ import { useRepoStar } from '../state/repo-star.state'
 import { useRepoWatch } from '../state/repo-watch.state'
 import { canFork, forkButton, forkLinks, forkOf } from '../state/repo-fork.state'
 import { withPolicyTabs } from '../state/repo-tabs.state'
-import { isRepoOwner } from '../state/repo-access.state'
+import { isRepoOwner, readerPermissions } from '../state/repo-access.state'
 import { lockHolders, railBranches } from '../state/repo-rail.state'
 import { useTags } from '../state/tags.state'
 import type { LockInfo, OrgInfo, RepoFact } from '@avalon-initiative/pyn-common-ui'
@@ -103,7 +103,7 @@ const watching = useRepoWatch(() => signedOut.value, requestSignIn, {
 const social = computed(() => {
   const s = { watch: watching.button.value, star: star.button.value }
   const r = repo.value
-  if (r) return { ...s, fork: forkButton(r, signedOut.value), forks: forks.value }
+  if (r) return { ...s, fork: forkButton(r), forks: forks.value }
   return s.watch || s.star ? s : undefined
 })
 const forkPage = computed(() => repoPath(target.value, 'fork'))
@@ -111,7 +111,8 @@ const forkPage = computed(() => repoPath(target.value, 'fork'))
 function onSocial(kind: SocialKind) {
   if (kind === 'star') return star.toggle()
   if (kind === 'watch') return watching.toggle()
-  if (repo.value && canFork(repo.value, signedOut.value)) void router.push(forkPage.value)
+  if (signedOut.value) return requestSignIn?.()
+  if (repo.value && canFork(repo.value)) void router.push(forkPage.value)
 }
 
 function onSocialMenu(kind: SocialKind, id: string) {
@@ -152,12 +153,12 @@ async function load() {
   return attempt(async () => {
     try {
       const [info, me, owningOrg] = signedOut.value
-        ? [await getRepo(t), { permissions: ['read'] }, null]
+        ? [await getRepo(t), { permissions: [] }, null]
         : await Promise.all([getRepo(t), repoMe(t), getOrg(t.owner).catch(() => null)])
       repo.value = info
       star.sync(info)
       watching.sync(info)
-      permissions.value = me.permissions
+      permissions.value = readerPermissions(me.permissions, info.visibility)
       org.value = owningOrg
     } catch (e) {
       if (signedOut.value && refusedSignedOut(e)) gated.value = true
@@ -319,12 +320,6 @@ const ownerHref = computed(() => (org.value ? orgPath(owner.value) : `/${owner.v
       <PynViewNotice v-if="watching.error.value" tone="danger">{{
         watching.error.value
       }}</PynViewNotice>
-      <PynSignInPrompt
-        v-if="signedOut"
-        message="Sign in to lock files, contribute or manage this repository."
-        :heading-level="3"
-        :sign-in-href="signInHref(route.fullPath)"
-      />
       <PynViewSummary v-if="!permissions.includes('read')">
         You have no role in this repository. Ask an admin to add you or send an invitation.
       </PynViewSummary>
