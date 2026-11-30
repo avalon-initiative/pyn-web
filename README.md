@@ -7,6 +7,8 @@ and teams, and account settings (SSH keys, fine-grained API tokens, linked ident
 
 The server is the only authority: this app is a client of its API and enforces nothing itself.
 
+Documentation for the web app, with a version per release: [docs.pynlab.cloud/web](https://docs.pynlab.cloud/web/). The pages live in [`docs/`](docs/).
+
 ## Run it
 
 Start a pyn server first (`make dev` in the `pyn` repo brings one up with a seeded demo), then:
