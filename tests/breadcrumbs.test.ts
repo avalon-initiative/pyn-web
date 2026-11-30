@@ -13,6 +13,7 @@ const labels = (path: string) => trail(path).map((c) => c.label)
 
 const table: [string, string, ...(string | undefined)[]][] = [
   ['/', 'dashboard'],
+  ['/platform', 'platform'],
   ['/_/repos', 'repos', 'Home', 'Repositories'],
   ['/_/explore', 'explore', 'Home', 'Explore'],
   ['/_/people', 'people', 'Home', 'People'],

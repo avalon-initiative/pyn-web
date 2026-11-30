@@ -84,6 +84,7 @@ import {
 } from './state/sign-in.state'
 import type { SessionView } from './state/sign-in.state'
 import { hostSupportKey, supportOptions } from './state/support.state'
+import SiteFooterView from './views/SiteFooterView.vue'
 import type { AccountMenuItem, InviteAction, PublicPage } from './types/extension.types'
 import {
   PynAccessSessionBanner,
@@ -189,6 +190,7 @@ const trail = computed(() => breadcrumbs(route))
 const wide = computed(() => route.matched.some((r) => r.meta.wide === true))
 const onDashboard = computed(() => route.name === 'dashboard')
 const homeShown = computed(() => !!props.home && onDashboard.value && !user.value)
+const siteFooter = computed(() => route.matched.some((r) => r.meta.siteFooter === true))
 const flush = computed(() =>
   homeShown.value ? !!props.home?.flush : route.matched.some((r) => r.meta.flush === true),
 )
@@ -591,7 +593,10 @@ watch(
       <template v-if="banner" #banner><component :is="banner" /></template>
       <component :is="home.component" v-if="home && homeShown" />
       <RouterView v-else />
-      <template v-if="footer" #footer><component :is="footer" /></template>
+      <template v-if="footer || siteFooter" #footer>
+        <component :is="footer" v-if="footer" />
+        <SiteFooterView v-else :server-version="serverBuild?.version" :support="showSupport" />
+      </template>
     </PynShell>
     <main v-else-if="user && deletion?.pending && deletion.purge_at">
       <PynAccountPendingDeletion
@@ -709,6 +714,11 @@ watch(
         />
         <template #footer>
           <component :is="footer" v-if="footer" />
+          <SiteFooterView
+            v-else-if="siteFooter"
+            :server-version="serverBuild?.version"
+            :support="showSupport"
+          />
           <PynVersionFooter
             v-else
             :web-version="webVersion"

@@ -55,6 +55,7 @@ import OrgSettingsView from './views/OrgSettingsView.vue'
 import OrgTeamsView from './views/OrgTeamsView.vue'
 import OrgTeamView from './views/OrgTeamView.vue'
 import PeopleView from './views/PeopleView.vue'
+import PlatformView from './views/PlatformView.vue'
 import OrgsView from './views/OrgsView.vue'
 import OrgView from './views/OrgView.vue'
 import OwnerUsageView from './views/OwnerUsageView.vue'
@@ -88,6 +89,12 @@ export const routes: RouteRecordRaw[] = [
   { path: '/signup', name: 'signup', component: SignInPage },
   { path: '/_/repos', name: 'repos', component: ReposView, meta: { crumb: 'Repositories' } },
   { path: '/_/explore', name: 'explore', component: ExploreView, meta: { public: true } },
+  {
+    path: '/platform',
+    name: 'platform',
+    component: PlatformView,
+    meta: { public: true, anyAccess: true, flush: true, siteFooter: true },
+  },
   { path: '/verify-email', name: 'verify-email', component: VerifyEmailView },
   { path: '/_/people', name: 'people', component: PeopleView, meta: { public: true } },
   { path: '/_/locks', name: 'my-locks', component: MyLocksView },
