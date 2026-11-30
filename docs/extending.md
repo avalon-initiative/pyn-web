@@ -69,7 +69,8 @@ not in `PUBLIC_PAGE_NAMES`, or when `inviteAction` has a blank label.
 ## Sign-in and signed-out pages
 
 `/login` is the sign-in page and `/signup` opens it on the register form where the server takes sign-ups (open or by
-invitation); switching forms on the page switches the address, keeping `return_to`. The signed-out top bar offers
+invitation); switching forms on the page switches the address, keeping `return_to`. Both forms link "What is pyn?" to
+`/platform`. The signed-out top bar offers
 Sign up only where anyone can sign up (`open`); on an invite-only server it shows the build's `inviteAction`, or
 nothing, and `/signup` still takes an invitation code. A closed server shows neither. A
 signed-out visit to a page that needs an account goes to `/login?return_to=<path>` and comes back there after sign-in;

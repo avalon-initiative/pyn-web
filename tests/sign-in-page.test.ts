@@ -240,4 +240,24 @@ describe('sign-in page', () => {
     expect(router.currentRoute.value.name).toBe('signup')
     expect(w.findComponent(PynSignIn).props('registration')).toBe('invite')
   })
+
+  it('links sign-in and sign-up to /platform, in place on a plain click', async () => {
+    for (const path of ['/login', '/signup']) {
+      const { w, router } = await open(path, { registration: 'open' })
+      const link = w.find('[data-info-link]')
+      expect(link.text(), path).toBe('What is pyn?')
+      expect(link.attributes('href'), path).toBe('/platform')
+      let leftToBrowser = false
+      const browser = (e: Event) => ((leftToBrowser = !e.defaultPrevented), e.preventDefault())
+      window.addEventListener('click', browser)
+      link.element.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }),
+      )
+      window.removeEventListener('click', browser)
+      expect(leftToBrowser, path).toBe(true)
+      await link.trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.name, path).toBe('platform')
+    }
+  })
 })

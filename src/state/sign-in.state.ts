@@ -2,6 +2,7 @@ import type { LocationQueryValue, RouteMeta } from 'vue-router'
 
 export const LOGIN_PATH = '/login'
 export const SIGNUP_PATH = '/signup'
+export const PLATFORM_LINK = { label: 'What is pyn?', href: '/platform' }
 const SIGN_IN_ROUTES = new Set(['login', 'signup'])
 
 interface Where {
