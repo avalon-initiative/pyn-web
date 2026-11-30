@@ -8,9 +8,9 @@ audience: user
 
 Sign in and the app opens on your dashboard. The top bar stays at the top of every page.
 
-![The top bar above the dashboard: owner switcher, search, Explore, the create menu, notifications and the account menu, with the Locks held, Locks about to expire and Latest from this instance cards below.](../images/dashboard.png)
+![The dashboard: the menu rail with the account switcher and top repositories, and the Locks held and Locks about to expire cards.](../images/dashboard.png)
 
-_The top bar and the dashboard._
+_The dashboard after signing in._
 
 ## The top bar
 
