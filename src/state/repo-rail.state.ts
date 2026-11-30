@@ -1,8 +1,8 @@
 import type { BranchOption, BranchSummary, LockInfo } from '@avalon-initiative/pyn-common-ui'
 
-/** Distinct lock holders, in the order their locks are listed. */
+/** Distinct named lock holders, in the order their locks are listed; a lock without a holder adds none. */
 export function lockHolders(locks: LockInfo[]): string[] {
-  return [...new Set(locks.map((l) => l.owner))]
+  return [...new Set(locks.map((l) => l.owner).filter(Boolean))]
 }
 
 /** The branches, newest first; ahead and behind are known only for the compared one. */

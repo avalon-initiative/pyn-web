@@ -58,6 +58,7 @@ async function show(user: string, info: Record<string, unknown> = {}) {
   const router = makeRouter(createMemoryHistory())
   await router.push('/acme/game/locks')
   await router.isReady()
+  const requestSignIn = vi.fn()
   const w = mount(RepoView, {
     global: {
       plugins: [router],
@@ -66,13 +67,13 @@ async function show(user: string, info: Record<string, unknown> = {}) {
           user: ref(user),
           admin: ref(false),
           expire: vi.fn(),
-          requestSignIn: vi.fn(),
+          requestSignIn,
         },
       },
     },
   })
   await flushPromises()
-  return { w, router, fetchMock, shell: w.findComponent(PynRepoShell) }
+  return { w, router, fetchMock, requestSignIn, shell: w.findComponent(PynRepoShell) }
 }
 
 const forkCalls = (m: ReturnType<typeof stub>) =>
@@ -110,9 +111,16 @@ describe('Fork in the repository header', () => {
     expect(forkCalls(fetchMock)).toHaveLength(0)
   })
 
-  it('disables Fork signed out and on a private source that does not allow forks', async () => {
-    expect((await show('')).shell.props('social')?.fork?.disabled).toBe(true)
-    vi.unstubAllGlobals()
+  it('asks a signed-out visitor to sign in from Fork', async () => {
+    const { shell, router, requestSignIn } = await show('')
+    expect(shell.props('social')?.fork?.disabled).toBe(false)
+    shell.vm.$emit('social', 'fork')
+    await flushPromises()
+    expect(requestSignIn).toHaveBeenCalled()
+    expect(router.currentRoute.value.path).toBe('/acme/game/locks')
+  })
+
+  it('disables Fork on a private source that does not allow forks', async () => {
     const closed = await show('acme', { visibility: 'private', role: 'admin' })
     expect(closed.shell.props('social')?.fork?.disabled).toBe(true)
     vi.unstubAllGlobals()

@@ -822,6 +822,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/me/commit-email': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['get_commit_email']
+    put: operations['set_commit_email']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/me/emails': {
     parameters: {
       query?: never
@@ -3267,6 +3283,11 @@ export interface components {
       /** @description Runs the server: may approve and disable accounts under `/v1/admin`. */
       admin?: boolean
       /**
+       * @description The email the server records on the commits it makes for the account, and the CLI's default for local commits:
+       *     the private commit address unless the account chose a verified one. Absent for a caller without an account.
+       */
+      commit_email?: string | null
+      /**
        * @description Whether the account has a password. False for an account created through external sign-in until it sets
        *     one, in which case `PUT /v1/me/password` takes no current password. Absent for a credential that is not
        *     full-scope.
@@ -3859,6 +3880,17 @@ export interface components {
       /** @description The id of the root git tree of the repository as of this commit. */
       tree: string
       verification?: components['schemas']['SignatureVerification'] | null
+    }
+    /** @description The email recorded on the commits the server makes for the account. Only the account's owner sees this. */
+    CommitEmail: {
+      /** @description The address commits carry now. */
+      address: string
+      /** @description The verified address commits carry instead; absent while the email is kept private. */
+      chosen?: string | null
+      /** @description True by default: commits carry `private_address`, never one of the account's addresses. */
+      keep_private: boolean
+      /** @description `<account id>+<name>@users.noreply.<host>`; it follows a rename. */
+      private_address: string
     }
     CommitPage: {
       /** @description Newest first. */
@@ -5753,11 +5785,14 @@ export interface components {
       /** Format: int32 */
       branch_count: number
       default_branch: string
-      /** Format: int64 */
+      /**
+       * Format: int64
+       * @description Those of `files` the policy in force makes exclusive.
+       */
       exclusive_files: number
       /**
        * Format: int64
-       * @description Paths with at least one revision on the default branch.
+       * @description Paths that exist in the commit `ref` resolves to.
        */
       files: number
       /** @description Live locks with their holders, ordered by path. */
@@ -6077,6 +6112,11 @@ export interface components {
     /** @description Sets the repository's base role; `null` or left out removes it. */
     SetBaseRoleRequest: {
       role?: components['schemas']['Role'] | null
+    }
+    /** @description Keeps the email private, or chooses a verified address (the primary when `address` is omitted) for commits. */
+    SetCommitEmailRequest: {
+      address?: string | null
+      keep_private: boolean
     }
     SetCreationRuleRequest: {
       scope: components['schemas']['CreationScope']
@@ -9434,6 +9474,77 @@ export interface operations {
       }
       /** @description a token without the account grant */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  get_commit_email: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the email the server records on the caller's commits */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CommitEmail']
+        }
+      }
+    }
+  }
+  set_commit_email: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetCommitEmailRequest']
+      }
+    }
+    responses: {
+      /** @description the setting as it now stands */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CommitEmail']
+        }
+      }
+      /** @description invalid_request: an address with keep_private, or not a valid address */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description email_not_found: not an address of the caller (or no primary to default to) */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description email_refused: the address is not verified */
+      409: {
         headers: {
           [name: string]: unknown
         }

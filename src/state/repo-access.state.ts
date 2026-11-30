@@ -4,6 +4,10 @@ import { EDIT_POLICY } from './policy.state'
 
 export const MANAGE_ROLES = 'manage_roles'
 
+/** Anyone may read a public repository, signed in or not, whatever role they hold. */
+export const readerPermissions = (permissions: string[], visibility: string) =>
+  visibility === 'public' && !permissions.includes('read') ? ['read', ...permissions] : permissions
+
 export const isRepoOwner = (owner: string, user: string, org: OrgInfo | null) =>
   owner === user || isOrgOwner(org)
 
