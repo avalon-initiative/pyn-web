@@ -110,6 +110,7 @@ describe('AdminWebhooksView', () => {
     const w = view()
     await flushPromises()
     expect(w.findComponent(PynWebhooks).props('webhooks')).toHaveLength(2)
+    expect(w.findComponent(PynWebhooks).props('title')).toBe('')
     expect(w.findComponent(PynDrawer).props('open')).toBe(false)
     await open(w)
     expect(w.findComponent(PynDrawer).props('open')).toBe(true)

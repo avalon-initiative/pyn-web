@@ -698,7 +698,7 @@ describe('pull request page', () => {
             : undefined,
       ),
     )
-    w.findComponent(PynPullRequestPage).vm.$emit('close')
+    w.findComponent(PynCommentForm).vm.$emit('close', '')
     await flushPromises()
     await router.push('/acme/game/pulls/8')
     await flushPromises()
@@ -711,20 +711,6 @@ describe('pull request page', () => {
     const page = w.findComponent(PynPullRequestPage)
     expect(page.props('pull').number).toBe(8)
     expect(w.text()).not.toContain('no longer open')
-  })
-
-  it('closes a pull request', async () => {
-    const { w, calls } = await mountAt(
-      '/acme/game/pulls/7',
-      RepoPullView,
-      routes(detail(), (u, init) =>
-        init?.method === 'POST' ? detail({ state: 'closed' }) : undefined,
-      ),
-    )
-    w.findComponent(PynPullRequestPage).vm.$emit('close')
-    await flushPromises()
-    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/pulls/7/close'))).toBe(true)
-    expect(w.findComponent(PynPullRequestPage).props('pull').state).toBe('closed')
   })
 
   it('loads the commits on the commits tab', async () => {

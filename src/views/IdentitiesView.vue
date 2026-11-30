@@ -8,13 +8,16 @@ import type { ExternalIdentity, ExternalProvider } from '@avalon-initiative/pyn-
 
 const identities = ref<ExternalIdentity[]>([])
 const provider = ref<ExternalProvider | null>(null)
+const loaded = ref(false)
 const { busy, error, attempt } = useAction()
 
-const load = () =>
-  attempt(async () => {
+const load = async () => {
+  await attempt(async () => {
     provider.value = (await fetchSignInOptions()).external ?? null
     identities.value = await listIdentities()
   })
+  loaded.value = true
+}
 
 const link = () =>
   attempt(async () => {
@@ -32,7 +35,7 @@ onMounted(load)
 
 <template>
   <PynIdentities
-    v-if="provider"
+    v-if="loaded"
     :identities="identities"
     :provider="provider"
     :busy="busy"
@@ -40,5 +43,4 @@ onMounted(load)
     @link="link"
     @unlink="unlink"
   />
-  <p v-else-if="error" role="alert">{{ error }}</p>
 </template>

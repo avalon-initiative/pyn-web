@@ -169,6 +169,7 @@ onMounted(() => {
   <PynViewStack>
     <PynViewHeader title="Webhooks" />
     <PynWebhooks
+      title=""
       :webhooks="webhooks"
       :selected-id="selectedId ?? undefined"
       :loading="list.busy.value"

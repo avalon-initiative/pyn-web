@@ -17,10 +17,14 @@ const load = async () => {
   grants.value = await listRoles(target.value)
 }
 
-const save = (g: RoleGrant) =>
+// Grants save one at a time; a refusal stops the rest and the reload shows what took.
+const save = (changed: RoleGrant[]) =>
   attempt(async () => {
-    await setRole(target.value, g.role, g.permissions)
-    await load()
+    try {
+      for (const g of changed) await setRole(target.value, g.role, g.permissions)
+    } finally {
+      await load()
+    }
   })
 
 onMounted(async () => {
