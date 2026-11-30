@@ -1,0 +1,57 @@
+---
+title: 'Account and organization settings'
+description: 'Your profile, email, sign-in, keys, tokens and two-factor authentication; creating and running an organization.'
+audience: user
+---
+
+# Account and organization settings
+
+Roles, permissions, tokens and two-factor authentication are defined by the server:
+[access](https://docs.pynlab.cloud/server/latest/concepts/access).
+
+## Your account
+
+**Settings** in the account menu (or `g` `s` outside a repository) opens your account settings. The pages down the
+side:
+
+- **Profile**: your display name, bio, links and avatar, and which profile details others can see.
+- **Email addresses**: add addresses, resend a verification, pick the primary one, and choose the commit email.
+- **Username**: rename your account.
+- **Password**: change it.
+- **SSH keys**: add and remove public keys for the command line.
+- **Access tokens**: tokens for scripts and automation. Each acts for one owner (you or an organization), on all or
+  some of its repositories, with only the permissions you pick, and can expire. The secret is shown once, right after
+  you create the token.
+- **Linked sign-in**: the outside accounts you sign in with. Shown only when the server offers one.
+- **Security**: two-factor authentication with an authenticator app, recovery codes, and passkeys.
+- **Delete account**: deletes your account after a recovery window; signing in before it ends lets you restore it.
+
+Your profile page (**Profile** in the account menu) lists your repositories and stars, and your storage usage for
+you alone.
+
+## Organizations
+
+**+ → New organization** creates one; you become its owner. **Your organizations** in the account menu lists the ones
+you belong to, and the owner switcher in the top bar moves between them.
+
+An invitation to an organization arrives in the bell in the top bar, and on the notifications page (`g` `n`): accept
+or decline it there.
+
+An organization's page has these tabs, depending on your role:
+
+- **Overview** and **Repositories**: for everyone who can see the organization.
+- **Teams** and **People**: for members.
+- **Usage**, **Audit** and **Settings**: for owners.
+
+## Organization settings
+
+Owners see these settings pages:
+
+- **General**: repository defaults (whether exclusive files are read-only in work trees until locked, and the base
+  role every member gets on a new repository), whether members must use two-factor authentication, and deleting the
+  organization.
+- **Members**: invite people, change their role, remove them, and cancel pending invitations.
+- **Teams**: create teams and manage who is in them.
+- **Repository policy**: who besides owners may create repositories in the organization.
+- **Usage**: storage used by the organization's repositories.
+- **Audit log**: what was changed, by whom.

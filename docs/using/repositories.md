@@ -1,0 +1,73 @@
+---
+title: 'A repository'
+description: 'Browsing files, branches, tags and history, and reading the repository policy on the Policy tab.'
+audience: user
+---
+
+# A repository
+
+A repository page opens on its files. The header shows the name, its visibility, the lease length (`8h leases`: how
+long a lock lasts), your role, and Watch, Fork and Star buttons. Watch has three levels: all activity, locks only, or
+ignore.
+
+The tabs below are **Code**, **Pull requests**, **Locks**, **Branches**, **History** and **Policy**, plus
+**Settings** when you may manage the repository. Pull requests and Locks show how many are open or held. When
+someone holds a lock, a yellow strip under the tabs names them, with a link to the [Locks tab](locks.md).
+
+## Code: files
+
+- **Branch picker** at the top left switches branch or tag; next to it, links to all branches and tags.
+- **Go to file** opens the command palette to jump to a file.
+- **Code** gives the address to clone with (`pyn clone …`) and a ZIP download of the branch.
+- The listing shows each file or folder with its last change. The page refreshes itself every 15 seconds.
+- The side panel shows the description, topics, counts of exclusive and shared files, the lease length, and
+  **Locked files** with who holds each one.
+- A `README` in the folder is rendered below the listing.
+
+Open a file to read it: text with line numbers (click a number to link to a line or a range), images shown inline,
+and a folder tree on the side. A line above the file names the policy rule that applies to it. On an exclusive file
+that nobody has locked, **Lock** takes the lock for you, if your role allows it. A tag or a commit is read-only: no
+locking and no new branches from there.
+
+On a branch other than the default, the page also shows how far the branch is ahead of and behind the default branch,
+with the files it changes.
+
+See [browsing a repository](https://docs.pynlab.cloud/server/latest/concepts/browsing) for what the listing and
+summary contain.
+
+## Branches and tags
+
+The **Branches** tab lists branches by view: yours, active, stale and all. With write access you can create, rename
+and delete branches here; a new branch can also be started from a file or from History. Deleting a branch that is not
+merged needs an extra confirmation. Tags are listed on their own page (the tag count next to the branch picker),
+where you can create and delete them.
+
+Branches and how exclusive paths behave across them:
+[branches](https://docs.pynlab.cloud/server/latest/concepts/branches).
+
+## History
+
+**History** lists the commits on the branch, newest first. Filter by text, by author, or by a time range; open a file's
+history from the file's History link and the list narrows to that path. Each entry links to the repository, or the file, as it was
+at that commit.
+
+## Policy
+
+The **Policy** tab shows which paths are shared and which are exclusive: the default mode and each rule's pattern,
+mode and comment, read from `.pyn/pyn.toml` on the default branch. It names the commit that set the current policy,
+with a link to the history of the policy file. Anyone who can read the repository can see it; people allowed to edit
+the policy get an edit link to the policy settings page.
+
+![The Policy tab: default mode Shared, and two rules making .pyn/pyn.toml and locked/ exclusive.](../images/repo-policy.png)
+
+_The Policy tab: everything is shared except the paths the rules make exclusive._
+
+What the modes mean and what the server enforces:
+[shared and exclusive paths](https://docs.pynlab.cloud/server/latest/concepts/shared-and-exclusive). The file format:
+[pyn.toml](https://docs.pynlab.cloud/server/latest/concepts/pyn-toml).
+
+## Settings
+
+People who manage the repository see **Settings**: the general settings, collaborators and teams (with invitations),
+roles, the policy editor, rules, storage, and the audit log. Which pages appear depends on your role; see
+[access](https://docs.pynlab.cloud/server/latest/concepts/access).
