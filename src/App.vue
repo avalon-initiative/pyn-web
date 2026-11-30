@@ -78,6 +78,7 @@ import {
   focusFirstField,
   isSignInRoute,
   openSignedOut,
+  PLATFORM_LINK,
   safeReturnTo,
   sessionRedirect,
   signInHref,
@@ -549,6 +550,7 @@ watch(
         :password-sign-in="signInOptions?.password"
         :passkeys="passkeysOffered"
         :initial-view="signUpView ? 'register' : 'sign-in'"
+        :info-link="PLATFORM_LINK"
         :return-to="returnTo"
         :initial-username="setupUsername || rememberedUser() || undefined"
         :callback-error="callbackError"
