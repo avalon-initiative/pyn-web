@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createMemoryHistory } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, inject } from 'vue'
-import { createPynApp, EXTENSION_PREFIX, sessionKey } from '../src/index'
+import { createPynApp, EXTENSION_PREFIX, PUBLIC_PAGE_NAMES, sessionKey } from '../src/index'
 import type { PynExtension } from '../src/index'
 
 const reply = (status: number, body: unknown) =>
@@ -24,10 +24,18 @@ const Sample = defineComponent({
   },
 })
 
-async function open(path: string, ext?: PynExtension) {
+// No session, on a server that refuses signed-out reads.
+const signedOut = (url: string) => {
+  if (url === '/v1/setup') return reply(200, { initialised: true, access_mode: 'private' })
+  if (url === '/v1/registration') return reply(200, { registration: 'closed' })
+  if (url === '/v1/sign-in-options') return reply(200, { password: true })
+  return reply(401, { code: 'unauthenticated', message: 'x' })
+}
+
+async function open(path: string, ext?: PynExtension, server = signedIn) {
   vi.stubGlobal(
     'fetch',
-    vi.fn((url: string) => Promise.resolve(signedIn(url))),
+    vi.fn((url: string) => Promise.resolve(server(url))),
   )
   const history = createMemoryHistory()
   history.replace(path)
@@ -37,7 +45,7 @@ async function open(path: string, ext?: PynExtension) {
   app.mount(el)
   await flushPromises()
   await flushPromises()
-  return { el, app }
+  return { el, app, path: () => history.location }
 }
 
 afterEach(() => {
@@ -79,6 +87,63 @@ describe('createPynApp', () => {
     const help = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Get help')!
     help.click()
     expect(onSelect).toHaveBeenCalledOnce()
+  })
+})
+
+describe('signed-out extension pages', () => {
+  const Home = defineComponent({ setup: () => () => h('section', { id: 'home' }, 'welcome') })
+  const Pricing = defineComponent({ setup: () => () => h('section', { id: 'pricing' }, 'details') })
+
+  it('shows the home page at / to signed-out visitors, in the signed-out shell', async () => {
+    const { el, path } = await open('/', { home: Home }, signedOut)
+    expect(path()).toBe('/')
+    expect(el.querySelector('#home')?.textContent).toBe('welcome')
+    expect(el.querySelector('[data-sign-in]')?.getAttribute('href')).toBe('/login')
+  })
+
+  it('keeps the dashboard at / for a signed-in visitor', async () => {
+    const { el } = await open('/', { home: Home })
+    expect(el.querySelector('#home')).toBeNull()
+    expect(el.querySelector('[aria-label="Account menu"]')).not.toBeNull()
+  })
+
+  it('sends signed-out / to sign-in without a home page', async () => {
+    const { el, path } = await open('/', {}, signedOut)
+    expect(path()).toBe('/login')
+    expect(el.querySelector('input[autocomplete="username"]')).not.toBeNull()
+  })
+
+  it('serves a public page signed out, even on a private server, and signed in', async () => {
+    const out = await open('/pricing', { publicPages: { pricing: Pricing } }, signedOut)
+    expect(out.path()).toBe('/pricing')
+    expect(out.el.querySelector('#pricing')?.textContent).toBe('details')
+    expect(out.el.querySelector('[data-sign-in]')?.getAttribute('href')).toBe(
+      '/login?return_to=%2Fpricing',
+    )
+    document.body.innerHTML = ''
+    const inside = await open('/pricing', { publicPages: { pricing: Pricing } })
+    expect(inside.el.querySelector('#pricing')).not.toBeNull()
+    expect(inside.el.querySelector('[aria-label="Account menu"]')).not.toBeNull()
+  })
+
+  it('accepts only reserved names the app and server leave free', () => {
+    expect(PUBLIC_PAGE_NAMES).toContain('pricing')
+    expect(PUBLIC_PAGE_NAMES).toContain('about')
+    for (const name of PUBLIC_PAGE_NAMES)
+      expect(() => createPynApp({ publicPages: { [name]: Pricing } })).not.toThrow()
+    for (const name of ['alice', 'login', 'signup', 'v1', 'healthz', '_', 'pricing/x', ''])
+      expect(() => createPynApp({ publicPages: { [name]: Pricing } }), name).toThrow(
+        /must be one of/,
+      )
+  })
+
+  it('refuses an extra route that reuses a public page name', () => {
+    expect(() =>
+      createPynApp({
+        publicPages: { pricing: Pricing },
+        routes: [{ path: `${EXTENSION_PREFIX}/p`, name: 'page-pricing', component: Pricing }],
+      }),
+    ).toThrow(/already used/)
   })
 })
 

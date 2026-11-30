@@ -41,6 +41,7 @@ import { compareChanges, useBranchCompare } from '../state/compare.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { useOwnerFreeze } from '../state/freeze.state'
 import { refusedSignedOut } from '../state/public.state'
+import { signInHref } from '../state/sign-in.state'
 import { useRepoStar } from '../state/repo-star.state'
 import { useRepoWatch } from '../state/repo-watch.state'
 import { canFork, forkButton, forkLinks, forkOf } from '../state/repo-fork.state'
@@ -288,7 +289,7 @@ const ownerHref = computed(() => (org.value ? orgPath(owner.value) : `/${owner.v
   <PynSignInPrompt
     v-if="gated"
     message="Sign in to see this repository, or check the address."
-    sign-in-href="/"
+    :sign-in-href="signInHref(route.fullPath)"
   />
   <PynRepoNotFound v-else-if="notFound" :slug="`${owner}/${name}`" />
   <PynViewError v-else-if="error">{{ error }}</PynViewError>
@@ -322,7 +323,7 @@ const ownerHref = computed(() => (org.value ? orgPath(owner.value) : `/${owner.v
         v-if="signedOut"
         message="Sign in to lock files, contribute or manage this repository."
         :heading-level="3"
-        sign-in-href="/"
+        :sign-in-href="signInHref(route.fullPath)"
       />
       <PynViewSummary v-if="!permissions.includes('read')">
         You have no role in this repository. Ask an admin to add you or send an invitation.

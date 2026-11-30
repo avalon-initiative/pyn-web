@@ -24,6 +24,7 @@ import { useAction } from '../state/action.state'
 import { orgKey, sessionKey } from '../state/context.state'
 import { loadProfileReadme, peopleOf } from '../state/profile-readme.state'
 import { refusedSignedOut } from '../state/public.state'
+import { signInHref } from '../state/sign-in.state'
 import { repoRows, sortRepos } from '../state/repo.state'
 import { topLanguages, topTopics } from '../state/repo-about.state'
 import OwnerUsagePanel from './OwnerUsagePanel.vue'
@@ -101,7 +102,7 @@ watch(
   <PynSignInPrompt
     v-else-if="gated"
     message="Sign in to see this page, or check the address."
-    sign-in-href="/"
+    :sign-in-href="signInHref(route.fullPath)"
   />
   <PynLoading v-else-if="!loaded" />
   <template v-else>

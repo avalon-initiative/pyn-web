@@ -1,13 +1,72 @@
 import type { NavItem } from '@avalon-initiative/pyn-common-ui'
+import type { RouteRecordRaw } from 'vue-router'
 import type { AccountMenuItem, PynExtension } from '../types/extension.types'
 
 /** Neither "_" nor "-" can be a user, organization or repository name, so nothing here can shadow `/:owner/:name`. */
 export const EXTENSION_PREFIX = '/_/x'
 
+/** Mirrors pyn-core's `account::RESERVED_NAMES`: no user or organization can take these. */
+export const RESERVED_NAMES: readonly string[] = [
+  '_',
+  '-',
+  'about',
+  'admin',
+  'api',
+  'assets',
+  'explore',
+  'healthz',
+  'help',
+  'login',
+  'logout',
+  'new',
+  'notifications',
+  'openapi',
+  'orgs',
+  'pricing',
+  'readyz',
+  'register',
+  'search',
+  'settings',
+  'signup',
+  'static',
+  'user',
+  'users',
+  'v1',
+]
+
+// Served by the app or the server itself.
+const SERVED = new Set([
+  '_',
+  '-',
+  'api',
+  'assets',
+  'healthz',
+  'login',
+  'logout',
+  'openapi',
+  'readyz',
+  'register',
+  'signup',
+  'static',
+  'v1',
+])
+
+/** Top-level names an extension's public page may take. */
+export const PUBLIC_PAGE_NAMES: readonly string[] = RESERVED_NAMES.filter((n) => !SERVED.has(n))
+
 const underPrefix = (path: string) =>
   path === EXTENSION_PREFIX || path.startsWith(`${EXTENSION_PREFIX}/`)
 
 const internal = (href: string) => href.startsWith('/') && !href.startsWith('//')
+
+/** Routes for the extension's public pages, open to signed-out visitors on any server. */
+export const publicPageRoutes = (pages: PynExtension['publicPages'] = {}): RouteRecordRaw[] =>
+  Object.entries(pages).map(([name, component]) => ({
+    path: `/${name}`,
+    name: `page-${name}`,
+    component,
+    meta: { public: true, anyAccess: true },
+  }))
 
 /** Throws on the first entry that would collide with a built-in route, name or nav id. */
 export function validateExtension(
@@ -15,6 +74,12 @@ export function validateExtension(
   taken: { routeNames: Set<string>; navIds: Set<string> },
 ): void {
   const names = new Set(taken.routeNames)
+  for (const r of publicPageRoutes(ext.publicPages)) {
+    const name = r.path.slice(1)
+    if (!PUBLIC_PAGE_NAMES.includes(name))
+      throw new Error(`public page "${name}" must be one of: ${PUBLIC_PAGE_NAMES.join(', ')}`)
+    names.add(r.name as string)
+  }
   for (const r of ext.routes ?? []) {
     if (!underPrefix(r.path))
       throw new Error(`extra route "${r.path}" must be under ${EXTENSION_PREFIX}/`)
