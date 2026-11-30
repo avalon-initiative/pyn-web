@@ -1,4 +1,11 @@
 # Sidebar for the documentation site: sections in order, each page a path under docs/ (or path + title).
+- section: Using the web app
+  pages:
+    - using/getting-around.md
+    - using/repositories.md
+    - using/locks.md
+    - using/pull-requests.md
+    - using/settings.md
 - section: Self-hosting
   pages:
     - image.md
