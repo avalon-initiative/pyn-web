@@ -53,6 +53,7 @@ export const RESERVED_NAMES: readonly string[] = [
 const SERVED = new Set([
   '_',
   '-',
+  'about',
   'api',
   'assets',
   'healthz',

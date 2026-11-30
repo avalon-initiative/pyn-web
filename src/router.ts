@@ -13,6 +13,7 @@ import AdminWebhooksView from './views/AdminWebhooksView.vue'
 import AnnouncementView from './views/AnnouncementView.vue'
 import AdminTwoFactorView from './views/AdminTwoFactorView.vue'
 import AdminView from './views/AdminView.vue'
+import AboutView from './views/AboutView.vue'
 import AccountView from './views/AccountView.vue'
 import InvitationsView from './views/InvitationsView.vue'
 import KeysView from './views/KeysView.vue'
@@ -94,6 +95,12 @@ export const routes: RouteRecordRaw[] = [
     path: '/platform',
     name: 'platform',
     component: PlatformView,
+    meta: { public: true, anyAccess: true, flush: true, siteFooter: true },
+  },
+  {
+    path: '/about',
+    name: 'about',
+    component: AboutView,
     meta: { public: true, anyAccess: true, flush: true, siteFooter: true },
   },
   { path: '/verify-email', name: 'verify-email', component: VerifyEmailView },

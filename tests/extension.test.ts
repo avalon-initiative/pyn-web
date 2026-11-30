@@ -131,7 +131,7 @@ describe('signed-out extension pages', () => {
 
   it('accepts only reserved names the app and server leave free', () => {
     expect(PUBLIC_PAGE_NAMES).toContain('pricing')
-    expect(PUBLIC_PAGE_NAMES).toContain('about')
+    expect(PUBLIC_PAGE_NAMES).not.toContain('about')
     for (const name of [
       'contact',
       'enterprise',
@@ -146,6 +146,7 @@ describe('signed-out extension pages', () => {
       expect(() => createPynApp({ publicPages: { [name]: Pricing } })).not.toThrow()
     for (const name of [
       'alice',
+      'about',
       'login',
       'signup',
       'v1',
@@ -173,7 +174,7 @@ describe('signed-out extension pages', () => {
     expect(() =>
       createPynApp({ signedOutNav: [{ id: 'x', label: 'X', href: 'https://example.com' }] }),
     ).toThrow(/internal/)
-    for (const id of ['sign-up', 'explore', 'home', 'platform'])
+    for (const id of ['sign-up', 'explore', 'home', 'platform', 'about'])
       expect(() => createPynApp({ signedOutNav: [{ id, label: 'X', href: '/x' }] }), id).toThrow(
         /already used/,
       )
@@ -231,14 +232,14 @@ describe('footer, banner and layout', () => {
   })
 
   it('lays a page out flush only when it asks to, keeping bare components', async () => {
-    const pages = { pricing: { component: Pricing, flush: true }, about: Home }
+    const pages = { pricing: { component: Pricing, flush: true }, contact: Home }
     const priced = await open('/pricing', { publicPages: pages }, signedOut)
     expect(priced.el.querySelector('#pricing')).not.toBeNull()
     expect(flushed(priced.el)).toBe(true)
     document.body.innerHTML = ''
-    const about = await open('/about', { publicPages: pages }, signedOut)
-    expect(about.el.querySelector('#home')).not.toBeNull()
-    expect(flushed(about.el)).toBe(false)
+    const contact = await open('/contact', { publicPages: pages }, signedOut)
+    expect(contact.el.querySelector('#home')).not.toBeNull()
+    expect(flushed(contact.el)).toBe(false)
     document.body.innerHTML = ''
     const inside = await open('/pricing', { publicPages: pages })
     expect(flushed(inside.el)).toBe(true)
