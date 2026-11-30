@@ -1,4 +1,4 @@
-import type { AccountEmail } from '@avalon-initiative/pyn-common-ui'
+import type { AccountEmail, CommitEmail, CommitEmailChange } from '@avalon-initiative/pyn-common-ui'
 import { api, call } from './http'
 
 const at = (address: string) => ({ params: { path: { address } } })
@@ -16,3 +16,8 @@ export const setPrimaryEmail = (address: string) =>
 
 export const removeEmail = (address: string) =>
   call<void>(api.DELETE('/v1/me/emails/{address}', at(address)))
+
+export const fetchCommitEmail = () => call<CommitEmail>(api.GET('/v1/me/commit-email'))
+
+export const setCommitEmail = (change: CommitEmailChange) =>
+  call<CommitEmail>(api.PUT('/v1/me/commit-email', { body: change }))

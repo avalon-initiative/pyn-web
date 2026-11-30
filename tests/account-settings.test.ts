@@ -1,4 +1,5 @@
 import {
+  PynCommitEmail,
   PynEmailAddresses,
   PynProfileForm,
   PynUsernameChange,
@@ -16,6 +17,7 @@ import * as username from '../src/api/username'
 import { ApiError } from '../src/api/client'
 import { makeRouter } from '../src/router'
 import { sessionKey } from '../src/state/context.state'
+import { commitEmailError } from '../src/state/commit-email.state'
 import EmailAddressesView from '../src/views/EmailAddressesView.vue'
 import ProfileSettingsView from '../src/views/ProfileSettingsView.vue'
 import UsernameView from '../src/views/UsernameView.vue'
@@ -141,6 +143,98 @@ describe('EmailAddressesView', () => {
     c.vm.$emit('resend', 'a@x.io')
     await flushPromises()
     expect(c.props('error')).not.toBe('')
+  })
+})
+
+describe('commit email', () => {
+  const list = [
+    { address: 'a@x.io', verified: true, primary: true, added_at: '2026-01-01T00:00:00Z' },
+    { address: 'b@x.io', verified: true, primary: false, added_at: '2026-01-02T00:00:00Z' },
+  ]
+  const kept = {
+    keep_private: true,
+    private_address: '1+root@users.noreply.pyn.test',
+    address: '1+root@users.noreply.pyn.test',
+  }
+  const chosen = { ...kept, keep_private: false, chosen: 'b@x.io', address: 'b@x.io' }
+
+  const open = async () => {
+    vi.mocked(emails.listEmails).mockResolvedValue(list)
+    vi.mocked(emails.fetchCommitEmail).mockResolvedValue(kept)
+    const w = mountView(EmailAddressesView)
+    await flushPromises()
+    return w
+  }
+
+  it('loads the setting with the account addresses', async () => {
+    const c = (await open()).findComponent(PynCommitEmail)
+    expect(c.props('commitEmail')).toEqual(kept)
+    expect(c.props('emails')).toEqual(list)
+  })
+
+  it('saves a picked address and shows the setting the server returns', async () => {
+    vi.mocked(emails.setCommitEmail).mockResolvedValue(chosen)
+    const c = (await open()).findComponent(PynCommitEmail)
+    c.vm.$emit('change', { keep_private: false, address: 'b@x.io' })
+    await flushPromises()
+    expect(emails.setCommitEmail).toHaveBeenCalledWith({ keep_private: false, address: 'b@x.io' })
+    expect(c.props('commitEmail')).toEqual(chosen)
+    expect(c.props('busy')).toBe(false)
+  })
+
+  it('shows a refusal inline and clears it on the next try', async () => {
+    vi.mocked(emails.setCommitEmail).mockRejectedValueOnce(
+      new ApiError(409, 'email_refused', 'not verified'),
+    )
+    const c = (await open()).findComponent(PynCommitEmail)
+    c.vm.$emit('change', { keep_private: false, address: 'b@x.io' })
+    await flushPromises()
+    expect(c.props('error')).toBe(commitEmailError(new ApiError(409, 'email_refused', '')))
+    expect(c.props('commitEmail')).toEqual(kept)
+    vi.mocked(emails.setCommitEmail).mockResolvedValue(kept)
+    c.vm.$emit('change', { keep_private: true })
+    await flushPromises()
+    expect(c.props('error')).toBe('')
+  })
+
+  it('refetches the setting after an address is removed', async () => {
+    const w = await open()
+    vi.mocked(emails.fetchCommitEmail).mockResolvedValue(kept)
+    w.findComponent(PynEmailAddresses).vm.$emit('remove', 'b@x.io')
+    await flushPromises()
+    expect(emails.removeEmail).toHaveBeenCalledWith('b@x.io')
+    expect(emails.fetchCommitEmail).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the setting when the removal fails', async () => {
+    vi.mocked(emails.removeEmail).mockRejectedValue(new ApiError(409, 'email_refused', 'last'))
+    const w = await open()
+    w.findComponent(PynEmailAddresses).vm.$emit('remove', 'a@x.io')
+    await flushPromises()
+    expect(emails.fetchCommitEmail).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the list and the error when the setting fails to load', async () => {
+    vi.mocked(emails.listEmails).mockResolvedValue(list)
+    vi.mocked(emails.fetchCommitEmail).mockRejectedValue(new ApiError(500, 'oops', 'down'))
+    const w = mountView(EmailAddressesView)
+    await flushPromises()
+    expect(w.findComponent(PynCommitEmail).exists()).toBe(false)
+    expect(w.findComponent(PynEmailAddresses).props('emails')).toEqual(list)
+    expect(w.findComponent(PynEmailAddresses).props('error')).toBe('down')
+  })
+
+  it.each(['invalid_request', 'email_not_found', 'email_refused'])(
+    'words %s for the commit email',
+    (code) => {
+      const text = commitEmailError(new ApiError(400, code, 'raw'))
+      expect(text).not.toBe('raw')
+      expect(text).not.toBe('')
+    },
+  )
+
+  it('reads other errors as everywhere else', () => {
+    expect(commitEmailError(new ApiError(500, 'oops', 'down'))).toBe('down')
   })
 })
 
