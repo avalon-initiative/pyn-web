@@ -137,6 +137,39 @@ describe('signed-out extension pages', () => {
       )
   })
 
+  it('shows signed-out nav links in the top bar, only while signed out', async () => {
+    const signedOutNav = [{ id: 'pricing', label: 'Pricing', href: '/pricing' }]
+    const out = await open('/', { home: Home, signedOutNav }, signedOut)
+    expect(out.el.querySelector('a[href="/pricing"]')?.textContent).toBe('Pricing')
+    document.body.innerHTML = ''
+    const inside = await open('/', { signedOutNav })
+    expect(inside.el.querySelector('a[href="/pricing"]')).toBeNull()
+  })
+
+  it('checks signed-out nav entries', () => {
+    expect(() =>
+      createPynApp({ signedOutNav: [{ id: 'x', label: 'X', href: 'https://example.com' }] }),
+    ).toThrow(/internal/)
+    for (const id of ['sign-up', 'explore', 'home'])
+      expect(() => createPynApp({ signedOutNav: [{ id, label: 'X', href: '/x' }] }), id).toThrow(
+        /already used/,
+      )
+    expect(() =>
+      createPynApp({
+        signedOutNav: [
+          { id: 'a', label: 'A', href: '/a' },
+          { id: 'a', label: 'B', href: '/b' },
+        ],
+      }),
+    ).toThrow(/already used/)
+    expect(() =>
+      createPynApp({
+        navItems: [{ id: 'pricing', label: 'Pricing', href: '/pricing' }],
+        signedOutNav: [{ id: 'pricing', label: 'Pricing', href: '/pricing' }],
+      }),
+    ).not.toThrow()
+  })
+
   it('refuses an extra route that reuses a public page name', () => {
     expect(() =>
       createPynApp({

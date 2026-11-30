@@ -196,8 +196,40 @@ describe('sign-in page', () => {
     expect(open_.w.findComponent(PynSignIn).props('registration')).toBe('open')
   })
 
+  it('opens /signup on the register form, titled, and keeps the address in step with the form', async () => {
+    const { w, router } = await open('/signup?return_to=%2Fann%2Fa', { registration: 'open' })
+    const page = w.findComponent(PynSignIn)
+    expect(page.props('initialView')).toBe('register')
+    expect(w.find('h1').text()).toBe('Create an account')
+    expect(document.title).toBe('Create an account · pyn')
+    page.vm.$emit('update:view', 'sign-in')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.return_to).toBe('/ann/a')
+    expect(document.title).toBe('Sign in · pyn')
+    w.findComponent(PynSignIn).vm.$emit('update:view', 'register')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('signup')
+    expect(router.currentRoute.value.query.return_to).toBe('/ann/a')
+  })
+
+  it('titles /login with an h1', async () => {
+    const { w } = await open('/login')
+    expect(w.find('h1').text()).toBe('Sign in')
+  })
+
   it('links the signed-out top bar to sign-in for the current page', async () => {
     const { w } = await open('/ann/a')
     expect(w.findComponent(PynTopBar).props('signInHref')).toBe('/login?return_to=%2Fann%2Fa')
+    expect(w.findComponent(PynTopBar).props('signUpHref')).toBeUndefined()
+  })
+
+  it('offers sign-up in the top bar where the server takes sign-ups', async () => {
+    for (const registration of ['open', 'invite'] as const) {
+      const { w } = await open('/ann/a', { registration })
+      const bar = w.findComponent(PynTopBar)
+      expect(bar.props('signUpHref')).toBe('/signup?return_to=%2Fann%2Fa')
+      expect(w.find('[data-sign-up]').attributes('href')).toBe('/signup?return_to=%2Fann%2Fa')
+    }
   })
 })

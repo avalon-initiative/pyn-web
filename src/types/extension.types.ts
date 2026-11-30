@@ -21,4 +21,6 @@ export interface PynExtension {
   home?: Component
   /** Signed-out pages at `/<name>`; each name must be in PUBLIC_PAGE_NAMES. */
   publicPages?: Record<string, Component>
+  /** Top-bar links for signed-out visitors, beside Sign in and Sign up. */
+  signedOutNav?: NavItem[]
 }

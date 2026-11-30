@@ -1,7 +1,7 @@
 # Extending the app at build time
 
 A separately built application can add routes, nav entries (shown in the account menu), account-menu entries, a
-signed-out home page and signed-out pages at reserved top-level names to the standard app. There is
+signed-out home page, signed-out pages at reserved top-level names and signed-out top-bar links to the standard app. There is
 no runtime loading: nothing is fetched from an address, and the extras are compiled into the consumer's own web build
 (decision pyn#816). With nothing registered the app is exactly the standard one.
 
@@ -25,6 +25,7 @@ const app = createPynApp({
   ],
   home: LandingView,
   publicPages: { pricing: PricingView },
+  signedOutNav: [{ id: 'pricing', label: 'Pricing', href: '/pricing' }],
 })
 void configureHost(app).then(() => app.mount('#app'))
 ```
@@ -35,14 +36,15 @@ as the standard app does; skip it when the build is not served by the image.
 
 ## Entry shapes
 
-| Field              | Type                        | Notes                                                                                                                                    |
-| ------------------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `routes`           | `RouteRecordRaw[]`          | Top-level records. `path` must be `EXTENSION_PREFIX` or below it; no `alias`.                                                            |
-| `navItems`         | `NavItem[]`                 | `{ id, label, href, icon? }`, listed after the built-in entries. The entry is marked current on `href` and below it.                     |
-| `accountMenuItems` | `AccountMenuItem[]`         | `MenuItem` plus `onSelect`. With `href` the item is a link; without it a button that runs `onSelect`. Listed after the built-in entries. |
-| `support`          | `boolean`                   | `false` hides the footer's support button. Shown by default.                                                                             |
-| `home`             | `Component`                 | Shown at `/` to signed-out visitors, in the signed-out shell. Signed in, `/` stays the dashboard.                                        |
-| `publicPages`      | `Record<string, Component>` | Pages at `/<name>`, open signed out (on any server) and signed in. Each name must be in `PUBLIC_PAGE_NAMES`.                             |
+| Field              | Type                        | Notes                                                                                                                                                               |
+| ------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes`           | `RouteRecordRaw[]`          | Top-level records. `path` must be `EXTENSION_PREFIX` or below it; no `alias`.                                                                                       |
+| `navItems`         | `NavItem[]`                 | `{ id, label, href, icon? }`, listed after the built-in entries. The entry is marked current on `href` and below it.                                                |
+| `accountMenuItems` | `AccountMenuItem[]`         | `MenuItem` plus `onSelect`. With `href` the item is a link; without it a button that runs `onSelect`. Listed after the built-in entries.                            |
+| `support`          | `boolean`                   | `false` hides the footer's support button. Shown by default.                                                                                                        |
+| `home`             | `Component`                 | Shown at `/` to signed-out visitors, in the signed-out shell. Signed in, `/` stays the dashboard.                                                                   |
+| `publicPages`      | `Record<string, Component>` | Pages at `/<name>`, open signed out (on any server) and signed in. Each name must be in `PUBLIC_PAGE_NAMES`.                                                        |
+| `signedOutNav`     | `NavItem[]`                 | Links in the top bar for signed-out visitors, beside Sign in and Sign up. Internal hrefs; ids must not be `home`, `explore`, `sign-in`, `sign-up` or a built-in id. |
 
 `createPynApp` throws, naming the entry, when a route is outside the prefix, declares an alias or reuses a built-in
 route name, when an entry id is already taken, when an `href` is not an internal path, or when a public page's name is
@@ -50,7 +52,9 @@ not in `PUBLIC_PAGE_NAMES`.
 
 ## Sign-in and signed-out pages
 
-`/login` is the sign-in page and `/signup` opens it where the server takes sign-ups (open or by invitation). A
+`/login` is the sign-in page and `/signup` opens it on the register form where the server takes sign-ups (open or by
+invitation); switching forms on the page switches the address, keeping `return_to`. The signed-out top bar offers
+Sign up only on such a server. A
 signed-out visit to a page that needs an account goes to `/login?return_to=<path>` and comes back there after sign-in;
 `return_to` is honoured only for a same-origin path (no `//host`, scheme, backslash or control character), else sign-in
 lands on `/`. A signed-in visit to `/login` goes to `return_to` or `/`. `signInHref(path)` builds the address.

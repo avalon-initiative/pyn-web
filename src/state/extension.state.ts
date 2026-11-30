@@ -89,8 +89,16 @@ export function validateExtension(
       names.add(r.name)
     }
   }
-  const ids = new Set(taken.navIds)
-  for (const item of [...(ext.navItems ?? []), ...(ext.accountMenuItems ?? [])]) {
+  checkEntries([...(ext.navItems ?? []), ...(ext.accountMenuItems ?? [])], taken.navIds)
+  // The signed-out bar is its own menu, so its ids only need to avoid the built-in ones.
+  checkEntries(ext.signedOutNav ?? [], new Set([...taken.navIds, ...SIGNED_OUT_IDS]))
+}
+
+const SIGNED_OUT_IDS = ['home', 'explore', 'sign-in', 'sign-up']
+
+function checkEntries(items: { id: string; href?: string }[], taken: Set<string>): void {
+  const ids = new Set(taken)
+  for (const item of items) {
     if (item.href && !internal(item.href))
       throw new Error(`entry "${item.id}" needs an internal href`)
     if (ids.has(item.id)) throw new Error(`entry id "${item.id}" is already used`)

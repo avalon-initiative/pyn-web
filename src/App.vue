@@ -74,6 +74,7 @@ import {
 import { selectAccountItem } from './state/extension.state'
 import {
   LOGIN_PATH,
+  SIGNUP_PATH,
   focusFirstField,
   isSignInRoute,
   openSignedOut,
@@ -105,7 +106,7 @@ import {
   saveTheme,
   PynSetup,
 } from '@avalon-initiative/pyn-common-ui'
-import type { NavItem, ThemeChoice } from '@avalon-initiative/pyn-common-ui'
+import type { NavItem, SignInView, ThemeChoice } from '@avalon-initiative/pyn-common-ui'
 import type {
   BlockedStatus,
   RegisterForm,
@@ -123,8 +124,10 @@ const props = withDefaults(
     accountMenuItems?: AccountMenuItem[]
     support?: boolean
     home?: Component
+    signedOutNav?: NavItem[]
   }>(),
   {
+    signedOutNav: () => [],
     navItems: () => [],
     accountMenuItems: () => [],
     support: true,
@@ -167,7 +170,18 @@ const signInPage = computed(() => ready.value && !user.value && isSignInRoute(ro
 const returnTo = computed(() => safeReturnTo(route.query.return_to) ?? '/')
 const signInMain = ref<HTMLElement>()
 const baseTitle = document.title
-watch(signInPage, (on) => (document.title = on ? `Sign in · ${baseTitle}` : baseTitle))
+const signUpView = computed(() => route.name === 'signup')
+const signUpHref = computed(() =>
+  sessionView.value.registration ? signInHref(route.fullPath, SIGNUP_PATH) : undefined,
+)
+watch([signInPage, signUpView], ([on, up]) => {
+  document.title = on ? `${up ? 'Create an account' : 'Sign in'} · ${baseTitle}` : baseTitle
+})
+/** Keeps the address on /login or /signup as the form switches, with return_to. */
+function syncView(view: SignInView) {
+  const name = view === 'register' ? 'signup' : 'login'
+  if (route.name !== name) void router.replace({ name, query: route.query })
+}
 const trail = computed(() => breadcrumbs(route))
 const wide = computed(() => route.matched.some((r) => r.meta.wide === true))
 const onDashboard = computed(() => route.name === 'dashboard')
@@ -525,6 +539,7 @@ watch(
         :external="signInOptions?.external"
         :password-sign-in="signInOptions?.password"
         :passkeys="passkeysOffered"
+        :initial-view="signUpView ? 'register' : 'sign-in'"
         :return-to="returnTo"
         :initial-username="setupUsername || rememberedUser() || undefined"
         :callback-error="callbackError"
@@ -546,6 +561,7 @@ watch(
         @resend="resend"
         @dismiss="dismissNotice"
         @passkey="signInWithPasskey"
+        @update:view="syncView"
       />
     </main>
     <PynShell v-else-if="ready && !user && shownSignedOut" :breadcrumbs="trail" :wide="wide">
@@ -553,6 +569,8 @@ watch(
         <PynTopBar
           signed-out
           :sign-in-href="signInHref(route.fullPath)"
+          :sign-up-href="signUpHref"
+          :extra-links="signedOutNav"
           :theme="theme"
           @theme="setTheme"
           @open="(slug) => router.push(`/${slug}`)"
