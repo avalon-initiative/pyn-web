@@ -8,12 +8,15 @@ import {
   sortOrgs,
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { listMyActivity } from '../api/activity'
 import { listAnnouncements } from '../api/announcements'
 import { listMyOrgs } from '../api/orgs'
 import { listMyLocks, listRepos } from '../api/repos'
+import { announcementPath } from '../state/announcements.state'
 import { sessionKey } from '../state/context.state'
 import { ACTIVITY_PAGE, NOTICES_SHOWN, useCard, usePagedCard } from '../state/dashboard.state'
+import { followClick } from '../state/links.state'
 import { sortRepos } from '../state/repo.state'
 import type {
   Announcement,
@@ -24,6 +27,7 @@ import type {
 } from '@avalon-initiative/pyn-common-ui'
 
 const session = inject(sessionKey)
+const router = useRouter()
 const expired = () => session?.expire()
 
 const repos = useCard<RepoInfo[]>(async () => sortRepos(await listRepos()), [], expired)
@@ -39,6 +43,8 @@ const activity = usePagedCard<RecentActivity>(async (before) => {
   return { items: page.entries, next: page.next_before }
 }, expired)
 const now = new Date()
+const openAnnouncement = (a: Announcement, e: MouseEvent) =>
+  followClick(router, e, announcementPath(a))
 const loaded = computed(() => !repos.loading.value && !orgs.loading.value)
 const firstRun = computed(
   () =>
@@ -99,7 +105,9 @@ onMounted(
         :now="now"
         :loading="announcements.loading.value"
         :error="announcements.error.value"
+        :announcement-href="announcementPath"
         @retry="announcements.load"
+        @open="openAnnouncement"
       />
     </template>
   </PynDashboard>

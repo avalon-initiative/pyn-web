@@ -10,8 +10,10 @@ import AdminAuditView from './views/AdminAuditView.vue'
 import AdminInvitationsView from './views/AdminInvitationsView.vue'
 import AdminAccountsView from './views/AdminAccountsView.vue'
 import AdminWebhooksView from './views/AdminWebhooksView.vue'
+import AnnouncementView from './views/AnnouncementView.vue'
 import AdminTwoFactorView from './views/AdminTwoFactorView.vue'
 import AdminView from './views/AdminView.vue'
+import AboutView from './views/AboutView.vue'
 import AccountView from './views/AccountView.vue'
 import InvitationsView from './views/InvitationsView.vue'
 import KeysView from './views/KeysView.vue'
@@ -95,10 +97,17 @@ export const routes: RouteRecordRaw[] = [
     component: PlatformView,
     meta: { public: true, anyAccess: true, flush: true, siteFooter: true },
   },
+  {
+    path: '/about',
+    name: 'about',
+    component: AboutView,
+    meta: { public: true, anyAccess: true, flush: true, siteFooter: true },
+  },
   { path: '/verify-email', name: 'verify-email', component: VerifyEmailView },
   { path: '/_/people', name: 'people', component: PeopleView, meta: { public: true } },
   { path: '/_/locks', name: 'my-locks', component: MyLocksView },
   { path: '/_/watching', name: 'watching', component: WatchingView },
+  { path: '/_/announcements/:id(\\d+)', name: 'announcement', component: AnnouncementView },
   {
     path: '/_/admin',
     component: AdminView,
