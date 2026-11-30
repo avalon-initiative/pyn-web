@@ -144,7 +144,18 @@ describe('signed-out extension pages', () => {
       expect(PUBLIC_PAGE_NAMES).toContain(name)
     for (const name of PUBLIC_PAGE_NAMES)
       expect(() => createPynApp({ publicPages: { [name]: Pricing } })).not.toThrow()
-    for (const name of ['alice', 'about', 'login', 'signup', 'v1', 'healthz', '_', 'pricing/x', ''])
+    for (const name of [
+      'alice',
+      'about',
+      'login',
+      'signup',
+      'v1',
+      'healthz',
+      'platform',
+      '_',
+      'pricing/x',
+      '',
+    ])
       expect(() => createPynApp({ publicPages: { [name]: Pricing } }), name).toThrow(
         /must be one of/,
       )

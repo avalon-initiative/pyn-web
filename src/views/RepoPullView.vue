@@ -437,7 +437,7 @@ const onMerge = (m: PullMergeMethod) =>
     }
   })
 
-const onState = (action: typeof closePull) => {
+const onState = (action: typeof reopenPull) => {
   if (manage.busy.value) return
   return forPull(manage, async (stale) => {
     const p = await action(target.value, number.value)
@@ -564,7 +564,6 @@ const pageError = computed(() => page.error.value || undefined)
       @edit-title="titleAction.error.value = ''"
       @save-title="(title) => save(titleAction, { title })"
       @save-body="(body) => save(bodyAction, { body })"
-      @close="onState(closePull)"
       @reopen="onState(reopenPull)"
       @expand="onExpand"
       @update:viewed="setViewed"
