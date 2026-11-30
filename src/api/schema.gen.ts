@@ -124,7 +124,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    get?: never
+    get: operations['list_all_announcements']
     put?: never
     post: operations['create_announcement']
     delete?: never
@@ -146,7 +146,7 @@ export interface paths {
     delete: operations['delete_announcement']
     options?: never
     head?: never
-    patch?: never
+    patch: operations['update_announcement']
     trace?: never
   }
   '/v1/admin/audit': {
@@ -669,6 +669,22 @@ export interface paths {
       cookie?: never
     }
     get: operations['list_announcements']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/announcements/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['get_announcement']
     put?: never
     post?: never
     delete?: never
@@ -3612,12 +3628,29 @@ export interface components {
       /** @description True when exactly one does: one lost credential from needing host recovery. */
       single: boolean
     }
-    /** @description A short note a server administrator published to every signed-in user. */
+    /** @description A note a server administrator published to every signed-in user. */
     Announcement: {
+      /**
+       * @description The whole Markdown body. Null in a list page (use `excerpt` and read the announcement by id) and when there is
+       *     no body.
+       */
+      body: string | null
       /** Format: date-time */
       created_at: string
       /** @description The administrator who published it. */
       created_by: string
+      /**
+       * @description The start of the body as one line of plain text, at most 200 characters and an ellipsis, Markdown syntax as
+       *     written; null when there is no body.
+       */
+      excerpt: string | null
+      /** @description Whether `expires_at` has passed by the server's clock; only an administrator sees an expired one. */
+      expired: boolean
+      /**
+       * Format: date-time
+       * @description When it drops out of the list for everyone but administrators; null when it stays until deleted.
+       */
+      expires_at: string | null
       /**
        * Format: int64
        * @description Increasing: a higher id is a newer announcement.
@@ -3953,6 +3986,16 @@ export interface components {
     /** @enum {string} */
     CompareStatus: 'identical' | 'ahead' | 'behind' | 'diverged'
     CreateAnnouncementRequest: {
+      /**
+       * @description Markdown, at most 65536 bytes without control characters other than newline and tab; blank or left out for
+       *     none.
+       */
+      body?: string | null
+      /**
+       * Format: int32
+       * @description Hours from now until it expires, 1 to 8760. Left out: 168 (7 days); `null`: it never expires.
+       */
+      expires_in_hours?: number | null
       /** @description An `http` or `https` address, at most 200 bytes; blank or left out for none. */
       link?: string | null
       /** @description Trimmed; 1 to 200 characters without control characters. */
@@ -6619,6 +6662,21 @@ export interface components {
     }
     /** @enum {string} */
     UnverifiedReason: 'unsupported_format' | 'bad_signature' | 'unknown_key' | 'email_mismatch'
+    /** @description Fields left out stay as they are. */
+    UpdateAnnouncementRequest: {
+      /** @description Markdown as on create; `null` or blank removes it. */
+      body?: string | null
+      /**
+       * Format: int32
+       * @description Hours from now until it expires, 1 to 8760, which extends or shortens it and revives an expired one; `null`
+       *     removes the expiry.
+       */
+      expires_in_hours?: number | null
+      /** @description An `http` or `https` address; `null` or blank removes it. */
+      link?: string | null
+      /** @description Trimmed; 1 to 200 characters without control characters. */
+      title?: string | null
+    }
     /** @description The organization profile text; each field that is blank or left out is cleared. */
     UpdateOrgProfileRequest: {
       description?: string | null
@@ -7222,6 +7280,40 @@ export interface operations {
       }
     }
   }
+  list_all_announcements: {
+    parameters: {
+      query?: {
+        /** @description announcements older than this id */
+        before?: number
+        /** @description page size, default 20, max 100 */
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description every announcement, expired ones included and marked, newest first, each with an excerpt and no body */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnnouncementPage']
+        }
+      }
+      /** @description server_admin_required */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   create_announcement: {
     parameters: {
       query?: never
@@ -7235,7 +7327,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description published to every signed-in user */
+      /** @description published to every signed-in user until it expires */
       201: {
         headers: {
           [name: string]: unknown
@@ -7244,7 +7336,7 @@ export interface operations {
           'application/json': components['schemas']['Announcement']
         }
       }
-      /** @description invalid_request: a title that is blank, over 200 characters or holds control characters, or a link that is not an http or https address */
+      /** @description invalid_request: a title that is blank, over 200 characters or holds control characters, a body over 65536 bytes or with control characters, a link that is not an http or https address, or an expiry outside 1 to 8760 hours */
       400: {
         headers: {
           [name: string]: unknown
@@ -7282,6 +7374,60 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description server_admin_required */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description announcement_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  update_announcement: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the announcement's id */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateAnnouncementRequest']
+      }
+    }
+    responses: {
+      /** @description the announcement as edited */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Announcement']
+        }
+      }
+      /** @description invalid_request: a field outside the bounds of create */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
       }
       /** @description server_admin_required */
       403: {
@@ -9149,13 +9295,45 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description the server's announcements, newest first */
+      /** @description the server's announcements that have not expired, newest first, each with an excerpt and no body */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
           'application/json': components['schemas']['AnnouncementPage']
+        }
+      }
+    }
+  }
+  get_announcement: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the announcement's id */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the announcement with its whole body */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Announcement']
+        }
+      }
+      /** @description announcement_not_found: also for an expired one, except to a server administrator */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
         }
       }
     }
