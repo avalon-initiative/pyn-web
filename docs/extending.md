@@ -106,6 +106,8 @@ Pages render inside the shell, so they get the top bar and theme for free. A pag
 - the session: `inject(sessionKey)` gives `{ user, admin, expire }` (refs; call `expire()` when the server answers 401);
 - the API: `api` (typed `openapi-fetch` client, adds the CSRF header) and `call(request)` (unwraps the body and throws
   `ApiError`); `describeError(e)` turns an error into text; `Schemas` is the server's wire types.
+- sign-in: `signInHref(path)` is the sign-in address that comes back to `path`; `LOGIN_PATH` and `SIGNUP_PATH` are
+  `/login` and `/signup`.
 
 All are exported from the package root. The server stays the only authority: a page decides what to show, and the server
 re-checks every request ([trust-boundary.md](trust-boundary.md)).
