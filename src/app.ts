@@ -4,7 +4,7 @@ import type { RouteRecordRaw, RouterHistory } from 'vue-router'
 import { navItems as builtInNav } from '@avalon-initiative/pyn-common-ui'
 import App from './App.vue'
 import { routes as builtInRoutes, makeRouter } from './router'
-import { validateExtension } from './state/extension.state'
+import { publicPageRoutes, validateExtension } from './state/extension.state'
 import type { PynExtension } from './types/extension.types'
 
 const namesOf = (rs: readonly RouteRecordRaw[]): string[] =>
@@ -20,5 +20,7 @@ export function createPynApp(ext: PynExtension = {}, history: RouterHistory = cr
     navItems: ext.navItems ?? [],
     accountMenuItems: ext.accountMenuItems ?? [],
     support: ext.support !== false,
-  }).use(makeRouter(history, ext.routes ?? []))
+    home: ext.home,
+    signedOutNav: ext.signedOutNav ?? [],
+  }).use(makeRouter(history, [...publicPageRoutes(ext.publicPages), ...(ext.routes ?? [])]))
 }

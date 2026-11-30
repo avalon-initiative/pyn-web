@@ -1,5 +1,6 @@
 export { createPynApp } from './app'
-export { EXTENSION_PREFIX } from './state/extension.state'
+export { EXTENSION_PREFIX, PUBLIC_PAGE_NAMES } from './state/extension.state'
+export { LOGIN_PATH, SIGNUP_PATH, signInHref } from './state/sign-in.state'
 export { sessionKey } from './state/context.state'
 export type { SessionContext } from './state/context.state'
 export { api, call } from './api/http'

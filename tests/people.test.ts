@@ -109,7 +109,7 @@ describe('people page', () => {
     expect(w.findComponent(PynPeopleList).props('people')).toHaveLength(1)
     const bar = w.findComponent(PynTopBar)
     expect(bar.props('signedOut')).toBe(true)
-    expect(bar.props('signInHref')).toBe('/')
+    expect(bar.props('signInHref')).toBe('/login?return_to=%2F_%2Fpeople')
     expect(w.findComponent(PynSignIn).exists()).toBe(false)
     await router.push('/')
     await flushPromises()

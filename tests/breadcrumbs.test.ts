@@ -102,7 +102,7 @@ describe('breadcrumb trail', () => {
     const named = router
       .getRoutes()
       .map((r) => String(r.name ?? ''))
-      .filter((n) => n && n !== 'not-found' && n !== 'verify-email')
+      .filter((n) => n && !['not-found', 'verify-email', 'login', 'signup'].includes(n))
     expect(named.filter((n) => !covered.has(n))).toEqual([])
   })
 

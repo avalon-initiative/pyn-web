@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import type { Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   completeSetup,
@@ -71,6 +72,17 @@ import {
   securityNotice,
 } from './state/security-notice.state'
 import { selectAccountItem } from './state/extension.state'
+import {
+  LOGIN_PATH,
+  SIGNUP_PATH,
+  focusFirstField,
+  isSignInRoute,
+  openSignedOut,
+  safeReturnTo,
+  sessionRedirect,
+  signInHref,
+} from './state/sign-in.state'
+import type { SessionView } from './state/sign-in.state'
 import { hostSupportKey, supportOptions } from './state/support.state'
 import type { AccountMenuItem } from './types/extension.types'
 import {
@@ -94,7 +106,7 @@ import {
   saveTheme,
   PynSetup,
 } from '@avalon-initiative/pyn-common-ui'
-import type { NavItem, ThemeChoice } from '@avalon-initiative/pyn-common-ui'
+import type { NavItem, SignInView, ThemeChoice } from '@avalon-initiative/pyn-common-ui'
 import type {
   BlockedStatus,
   RegisterForm,
@@ -107,8 +119,15 @@ import { helpHint, recoveryHint } from './state/two-factor.state'
 import type { RegistrationInfo, Session, SignInOptions } from './types/auth.types'
 
 const props = withDefaults(
-  defineProps<{ navItems?: NavItem[]; accountMenuItems?: AccountMenuItem[]; support?: boolean }>(),
+  defineProps<{
+    navItems?: NavItem[]
+    accountMenuItems?: AccountMenuItem[]
+    support?: boolean
+    home?: Component
+    signedOutNav?: NavItem[]
+  }>(),
   {
+    signedOutNav: () => [],
     navItems: () => [],
     accountMenuItems: () => [],
     support: true,
@@ -140,15 +159,29 @@ const theme = ref<ThemeChoice>(loadTheme())
 applyTheme(theme.value)
 
 const accessMode = ref<string>()
-const signInRequested = ref(false)
-// A private server refuses every signed-out read, so its public pages would only show errors.
-const publicPage = computed(
-  () => accessMode.value !== 'private' && route.matched.some((r) => r.meta.public === true),
+const sessionView = computed<SessionView>(() => ({
+  signedIn: !!user.value,
+  privateServer: accessMode.value === 'private',
+  home: !!props.home,
+  registration: ['open', 'invite'].includes(registration.value?.registration ?? ''),
+}))
+const shownSignedOut = computed(() => openSignedOut(route, sessionView.value))
+const signInPage = computed(() => ready.value && !user.value && isSignInRoute(route))
+const returnTo = computed(() => safeReturnTo(route.query.return_to) ?? '/')
+const signInMain = ref<HTMLElement>()
+const baseTitle = document.title
+const signUpView = computed(() => route.name === 'signup')
+const signUpHref = computed(() =>
+  sessionView.value.registration ? signInHref(route.fullPath, SIGNUP_PATH) : undefined,
 )
-watch(
-  () => route.fullPath,
-  () => (signInRequested.value = false),
-)
+watch([signInPage, signUpView], ([on, up]) => {
+  document.title = on ? `${up ? 'Create an account' : 'Sign in'} · ${baseTitle}` : baseTitle
+})
+/** Keeps the address on /login or /signup as the form switches, with return_to. */
+function syncView(view: SignInView) {
+  const name = view === 'register' ? 'signup' : 'login'
+  if (route.name !== name) void router.replace({ name, query: route.query })
+}
 const trail = computed(() => breadcrumbs(route))
 const wide = computed(() => route.matched.some((r) => r.meta.wide === true))
 const onDashboard = computed(() => route.name === 'dashboard')
@@ -218,7 +251,7 @@ const expire = () => {
 }
 provide(paletteKey, { show: palette.show })
 provide(sessionKey, {
-  requestSignIn: () => (signInRequested.value = true),
+  requestSignIn: () => router.push(signInHref(route.fullPath)),
   user,
   admin,
   expire,
@@ -415,19 +448,10 @@ async function leave() {
   await signOut().catch(() => undefined)
   expire()
   await loadOptions()
-  await router.push('/')
+  await router.push(props.home ? '/' : LOGIN_PATH)
 }
 
 function followLink(e: MouseEvent) {
-  if (
-    !user.value &&
-    (e.target as Element | null)?.closest?.('[data-sign-in]') &&
-    publicPage.value
-  ) {
-    e.preventDefault()
-    signInRequested.value = true
-    return
-  }
   const path = internalPath(e, window.location.origin)
   if (path === null) return
   e.preventDefault()
@@ -455,6 +479,23 @@ onMounted(async () => {
   if (session) await beginSession(session)
   ready.value = true
 })
+
+watch(
+  [ready, setup, sessionView, () => route.fullPath],
+  () => {
+    if (!ready.value || setup.value) return
+    const to = sessionRedirect(route, sessionView.value)
+    if (to) void router.replace(to)
+  },
+  { immediate: true },
+)
+watch(
+  [signInPage, () => !!challenge.value],
+  () => {
+    if (signInPage.value) focusFirstField(signInMain.value)
+  },
+  { flush: 'post' },
+)
 </script>
 
 <template>
@@ -477,26 +518,12 @@ onMounted(async () => {
         @manage-admins="leaveSetup('/_/admin/accounts')"
       />
     </main>
-    <PynShell
-      v-else-if="ready && !user && publicPage && !signInRequested"
-      :breadcrumbs="trail"
-      :wide="wide"
-    >
-      <template #top>
-        <PynTopBar
-          signed-out
-          sign-in-href="/"
-          :theme="theme"
-          @theme="setTheme"
-          @open="(slug) => router.push(`/${slug}`)"
-        />
-      </template>
+    <main v-else-if="ready && !user && route.name === 'verify-email'">
       <RouterView />
-    </PynShell>
-    <main v-else-if="ready && !user">
-      <RouterView v-if="route.name === 'verify-email'" />
+    </main>
+    <main v-else-if="signInPage" ref="signInMain">
       <PynSecondFactor
-        v-else-if="challenge"
+        v-if="challenge"
         :recovery-hint="recoveryHint"
         :help-hint="helpHint"
         :passkeys="passkeysOffered"
@@ -512,7 +539,8 @@ onMounted(async () => {
         :external="signInOptions?.external"
         :password-sign-in="signInOptions?.password"
         :passkeys="passkeysOffered"
-        :return-to="route.fullPath"
+        :initial-view="signUpView ? 'register' : 'sign-in'"
+        :return-to="returnTo"
         :initial-username="setupUsername || rememberedUser() || undefined"
         :callback-error="callbackError"
         :email-verification="registration?.email_verification"
@@ -533,8 +561,24 @@ onMounted(async () => {
         @resend="resend"
         @dismiss="dismissNotice"
         @passkey="signInWithPasskey"
+        @update:view="syncView"
       />
     </main>
+    <PynShell v-else-if="ready && !user && shownSignedOut" :breadcrumbs="trail" :wide="wide">
+      <template #top>
+        <PynTopBar
+          signed-out
+          :sign-in-href="signInHref(route.fullPath)"
+          :sign-up-href="signUpHref"
+          :extra-links="signedOutNav"
+          :theme="theme"
+          @theme="setTheme"
+          @open="(slug) => router.push(`/${slug}`)"
+        />
+      </template>
+      <component :is="home" v-if="home && route.name === 'dashboard'" />
+      <RouterView v-else />
+    </PynShell>
     <main v-else-if="user && deletion?.pending && deletion.purge_at">
       <PynAccountPendingDeletion
         :deadline="deletion.purge_at"
@@ -544,7 +588,7 @@ onMounted(async () => {
         @restore="restore"
       />
     </main>
-    <template v-else-if="user">
+    <template v-else-if="user && !isSignInRoute(route)">
       <PynShell :breadcrumbs="trail" :wide="wide">
         <template v-if="onDashboard" #side>
           <PynSideRail

@@ -79,8 +79,13 @@ const settingsRedirect =
 // the catch-all.
 export const ownerParam = ':owner([^/_][^/]*|_[^/]+)'
 
+// App.vue renders the sign-in page itself, outside the router view.
+const SignInPage = { render: () => null }
+
 export const routes: RouteRecordRaw[] = [
   { path: '/', name: 'dashboard', component: DashboardView },
+  { path: '/login', name: 'login', component: SignInPage },
+  { path: '/signup', name: 'signup', component: SignInPage },
   { path: '/_/repos', name: 'repos', component: ReposView, meta: { crumb: 'Repositories' } },
   { path: '/_/explore', name: 'explore', component: ExploreView, meta: { public: true } },
   { path: '/verify-email', name: 'verify-email', component: VerifyEmailView },
