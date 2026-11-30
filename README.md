@@ -79,7 +79,9 @@ An account with no role in a repository, or any outsider to a private one, sees 
 
 ## Extending
 
-A separately built application can add routes, nav and account-menu entries at build time through `createPynApp`. See [docs/extending.md](docs/extending.md).
+A separately built application can add routes, nav and account-menu entries, a signed-out home page, signed-out pages at
+reserved top-level names, signed-out top-bar links, a footer, a banner and an invite link at build time through
+`createPynApp`. See [docs/extending.md](docs/extending.md).
 
 ## Use it as a package
 
@@ -99,8 +101,8 @@ npm install -D vite @vitejs/plugin-vue
 ```
 
 `vue`, `vue-router` and `@avalon-initiative/pyn-common-ui` are peer dependencies: install them next to the package and
-dedupe `vue` and `vue-router` in the build. The package exports `createPynApp`, `EXTENSION_PREFIX`, `configureHost`, the
-session key, the API client (`api`, `call`, `ApiError`, `describeError`) and their types, and ships `min-server.json`
+dedupe `vue` and `vue-router` in the build. The package exports `createPynApp`, `EXTENSION_PREFIX`, `PUBLIC_PAGE_NAMES`, `configureHost`,
+the sign-in addresses (`LOGIN_PATH`, `SIGNUP_PATH`, `signInHref`), the session key, the API client (`api`, `call`, `ApiError`, `describeError`) and their types, and ships `min-server.json`
 (also importable as `@avalon-initiative/pyn-web/min-server.json`). The entry shapes, the reserved `/_/x` prefix and a
 full example are in [docs/extending.md](docs/extending.md).
 
