@@ -129,6 +129,16 @@ describe('signed-out extension pages', () => {
   it('accepts only reserved names the app and server leave free', () => {
     expect(PUBLIC_PAGE_NAMES).toContain('pricing')
     expect(PUBLIC_PAGE_NAMES).toContain('about')
+    for (const name of [
+      'contact',
+      'enterprise',
+      'features',
+      'privacy',
+      'security',
+      'status',
+      'terms',
+    ])
+      expect(PUBLIC_PAGE_NAMES).toContain(name)
     for (const name of PUBLIC_PAGE_NAMES)
       expect(() => createPynApp({ publicPages: { [name]: Pricing } })).not.toThrow()
     for (const name of ['alice', 'login', 'signup', 'v1', 'healthz', '_', 'pricing/x', ''])
