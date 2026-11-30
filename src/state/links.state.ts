@@ -1,9 +1,21 @@
+import type { Router } from 'vue-router'
+
+/** A plain left click that the app may handle in place of the browser. */
+export const plainClick = (e: MouseEvent) =>
+  !(e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+
 /** The in-app path of a plain left click on a same-origin link, or null to let the browser handle it. */
 export function internalPath(e: MouseEvent, origin: string): string | null {
-  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
-    return null
+  if (!plainClick(e)) return null
   const a = (e.target as Element | null)?.closest?.('a')
   if (!a || a.target || a.hasAttribute('download')) return null
   const url = new URL(a.href, origin)
   return url.origin === origin ? url.pathname + url.search + url.hash : null
+}
+
+/** Navigates in place on a plain click; other clicks keep the browser's default. */
+export function followClick(router: Router, e: MouseEvent, path: string) {
+  if (!plainClick(e)) return
+  e.preventDefault()
+  void router.push(path)
 }

@@ -38,7 +38,7 @@ const mountView = async () => {
   return w.findComponent(PynAdminAnnouncements)
 }
 
-const FIRST = 'GET /v1/announcements?limit=25'
+const FIRST = 'GET /v1/admin/announcements?limit=25'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -66,7 +66,7 @@ describe('admin announcements', () => {
   it('lists announcements and pages older ones onto the list', async () => {
     stub({
       [FIRST]: () => json({ announcements: [note(9), note(8)], next_before: 8 }),
-      'GET /v1/announcements?limit=25&before=8': () =>
+      'GET /v1/admin/announcements?limit=25&before=8': () =>
         json({ announcements: [note(3)], next_before: null }),
     })
     const panel = await mountView()
@@ -94,6 +94,85 @@ describe('admin announcements', () => {
     })
     expect(panel.props('announcements').map((a: { id: number }) => a.id)).toEqual([9, 8])
     expect(panel.props('adding')).toBe(false)
+  })
+
+  it('lists expired announcements too and links each title to its page', async () => {
+    const old = { ...note(4), expired: true, expires_at: '2026-11-01T00:00:00Z' }
+    stub({ [FIRST]: () => json({ announcements: [note(9), old], next_before: null }) })
+    const panel = await mountView()
+    expect(panel.props('announcements')).toContainEqual(old)
+    expect(panel.props('announcementHref')!(old)).toBe('/_/announcements/4')
+  })
+
+  it('sends a new announcement exactly as the form shaped it', async () => {
+    stub({
+      [FIRST]: () => json({ announcements: [], next_before: null }),
+      'POST /v1/admin/announcements': () => json(note(9), 201),
+    })
+    const panel = await mountView()
+    const shaped = [
+      { title: 'Forever', body: '# Hi', expires_in_hours: null },
+      { title: 'Default expiry' },
+      { title: 'Two days', link: 'https://x.test', expires_in_hours: 48 },
+    ]
+    for (const body of shaped) panel.vm.$emit('add', body)
+    await flushPromises()
+    expect(
+      calls.filter((c) => c.key === 'POST /v1/admin/announcements').map((c) => c.body),
+    ).toEqual(shaped)
+  })
+
+  it('reads an announcement by id before editing it', async () => {
+    const full = { ...note(9), body: '# Whole body', excerpt: 'Whole body' }
+    stub({
+      [FIRST]: () => json({ announcements: [{ ...note(9), body: null }], next_before: null }),
+      'GET /v1/announcements/9': () => json(full),
+    })
+    const panel = await mountView()
+    panel.vm.$emit('edit', note(9))
+    await flushPromises()
+    expect(panel.props('editing')).toEqual(full)
+  })
+
+  it('saves an edit as given, closes the form and refreshes the list', async () => {
+    let saved = false
+    stub({
+      [FIRST]: () =>
+        json({
+          announcements: [saved ? { ...note(9), title: 'Renamed' } : note(9)],
+          next_before: null,
+        }),
+      'GET /v1/announcements/9': () => json(note(9)),
+      'PATCH /v1/admin/announcements/9': () => {
+        saved = true
+        return json({ ...note(9), title: 'Renamed' })
+      },
+    })
+    const panel = await mountView()
+    panel.vm.$emit('edit', note(9))
+    await flushPromises()
+    const changes = { title: 'Renamed', body: null, expires_in_hours: null }
+    panel.vm.$emit('update', note(9), changes)
+    await flushPromises()
+    expect(calls.find((c) => c.key === 'PATCH /v1/admin/announcements/9')?.body).toEqual(changes)
+    expect(panel.props('editing')).toBeNull()
+    expect(panel.props('announcements')[0].title).toBe('Renamed')
+    expect(calls.filter((c) => c.key === FIRST)).toHaveLength(2)
+  })
+
+  it('keeps the edit open and explains a refused change', async () => {
+    stub({
+      [FIRST]: () => json({ announcements: [note(9)], next_before: null }),
+      'GET /v1/announcements/9': () => json(note(9)),
+      'PATCH /v1/admin/announcements/9': () => fail(400, 'invalid_request', 'title is blank'),
+    })
+    const panel = await mountView()
+    panel.vm.$emit('edit', note(9))
+    await flushPromises()
+    panel.vm.$emit('update', note(9), { title: ' ' })
+    await flushPromises()
+    expect(panel.props('editing')).toEqual(note(9))
+    expect(panel.props('error')).toContain('did not accept this announcement: title is blank')
   })
 
   it('keeps the form open and explains a refused announcement', async () => {
