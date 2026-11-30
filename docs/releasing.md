@@ -1,6 +1,6 @@
 ---
-title: Releasing
-description: How a pyn-web release is tagged, built and published.
+title: 'Releasing'
+description: 'How a pyn-web release is tagged, built and published.'
 audience: maintainer
 ---
 

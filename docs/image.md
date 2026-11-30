@@ -1,6 +1,6 @@
 ---
-title: The web app image
-description: Run the pyn web app container: settings, paths, running behind a proxy and health checks.
+title: 'The web app image'
+description: 'Run the pyn web app container: settings, paths, running behind a proxy and health checks.'
 audience: operator
 ---
 

@@ -1,6 +1,6 @@
 ---
-title: Extending the app at build time
-description: Add routes, menu entries, signed-out pages, a footer and a banner to the standard web app from a separately built application.
+title: 'Extending the app at build time'
+description: 'Add routes, menu entries, signed-out pages, a footer and a banner to the standard web app from a separately built application.'
 audience: operator
 ---
 
