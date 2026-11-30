@@ -1,6 +1,6 @@
 ---
-title: Trust boundary
-description: Why the browser is an untrusted client and the server re-checks every request.
+title: 'Trust boundary'
+description: 'Why the browser is an untrusted client and the server re-checks every request.'
 audience: operator
 ---
 
