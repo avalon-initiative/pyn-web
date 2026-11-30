@@ -32,6 +32,7 @@ async function open(
   frozen = false,
   at = '/acme/game/blob/a.bin',
   lockReply: () => Promise<Response> = () => json({ path: 'a.bin', owner: 'alice' }),
+  shared: { repo?: unknown; locks?: unknown[] | null; live?: unknown[] } = {},
 ) {
   const calls: { url: string; body?: string }[] = []
   vi.stubGlobal(
@@ -42,6 +43,7 @@ async function open(
       if (url.includes('/policy')) return json({ paths: [] })
       if (url.includes('/content')) return Promise.resolve(new Response(new Uint8Array([1])))
       if (url.endsWith('/checkout')) return lockReply()
+      if (url.endsWith('/locks')) return json(shared.live ?? [])
       return json({})
     }),
   )
@@ -53,6 +55,8 @@ async function open(
       provide: {
         [repoKey as symbol]: {
           target: ref({ owner: 'acme', name: 'game' }),
+          repo: ref(shared.repo ?? null),
+          locks: ref(shared.locks ?? null),
           permissions: ref(permissions),
           frozen: ref(frozen),
         },
@@ -108,5 +112,41 @@ describe('file view locking', () => {
     expect(
       (await open(['read', 'lock'], true)).w.findComponent(PynFileView).props('lockable'),
     ).toBe(false)
+  })
+
+  it("passes the viewer's live locks against the limit and rereads them after locking", async () => {
+    const held = (path: string, owner: string, expires_at: string) => ({ path, owner, expires_at })
+    const { w, calls } = await open(['read', 'lock'], false, undefined, undefined, {
+      repo: { max_locks_per_user: 2 },
+      locks: [
+        held('b.bin', 'alice', '2099-01-01T00:00:00Z'),
+        held('old.bin', 'alice', '2000-01-01T00:00:00Z'),
+        held('c.bin', 'bob', '2099-01-01T00:00:00Z'),
+      ],
+      live: [
+        held('a.bin', 'alice', '2099-01-01T00:00:00Z'),
+        held('b.bin', 'alice', '2099-01-01T00:00:00Z'),
+      ],
+    })
+    const view = w.findComponent(PynFileView)
+    expect(view.props('lockLimit')).toEqual({
+      limit: 2,
+      held: [{ path: 'b.bin', href: '/acme/game/blob/b.bin' }],
+      locksHref: '/acme/game/locks?view=mine',
+    })
+    view.vm.$emit('lock')
+    await flushPromises()
+    expect(calls.some((c) => c.url.endsWith('/locks'))).toBe(true)
+    expect(view.props('lockLimit')?.held.map((h: { path: string }) => h.path)).toEqual([
+      'a.bin',
+      'b.bin',
+    ])
+  })
+
+  it('passes no lock limit before the locks are read', async () => {
+    const { w } = await open(['read', 'lock'], false, undefined, undefined, {
+      repo: { max_locks_per_user: 2 },
+    })
+    expect(w.findComponent(PynFileView).props('lockLimit')).toBeUndefined()
   })
 })

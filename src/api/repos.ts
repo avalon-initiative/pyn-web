@@ -1,5 +1,5 @@
 import type { FileRow, LockInfo, MyLock } from '@avalon-initiative/pyn-common-ui'
-import type { FileHead, FilePage, Me } from '../types/lock.types'
+import type { FileHead, FilePage, Me, RenewResponse } from '../types/lock.types'
 import type { CheckinBody, CheckinResult, PolicyPreview } from '../types/policy.types'
 import type { InviteInfo, Member, RoleGrant } from '@avalon-initiative/pyn-common-ui'
 import type { AuditPage, BranchComparison, HistoryPage, HistoryQuery } from '../types/repo.types'
@@ -236,6 +236,10 @@ export const checkout = (r: Repo, path: string, baseCommit?: string | null, bran
 
 export const releaseLock = (r: Repo, path: string) =>
   call<void>(api.POST('/v1/repos/{owner}/{name}/release', { ...at(r), body: { path } }))
+
+/** Renews the caller's leases on `paths`; none renews every lock the caller holds in the repository. */
+export const renewLocks = (r: Repo, paths: string[]) =>
+  call<RenewResponse>(api.POST('/v1/repos/{owner}/{name}/renew', { ...at(r), body: { paths } }))
 
 export const forceUnlock = (r: Repo, path: string, reason: string) =>
   call<LockInfo>(

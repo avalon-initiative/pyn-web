@@ -42,15 +42,18 @@ Your own rows have **Release** and a checkbox: tick several and use **Release se
 that fails to release says why on its row. People with the force-unlock permission see **Force release** on other
 people's locks; it asks for a reason, which goes into the audit log.
 
+**Renew** on your own rows starts a fresh lease. Where the policy caps the total lease (`max_lease_hours`), a lock that
+already ends at the cap is not renewed and its row reads "Held as long as the policy allows; commit or unlock." The
+page shows how many locks you hold against the repository's per-person limit.
+
 ## Taking a lock
 
 Open an exclusive file that nobody holds: the file bar has **Lock**. It takes the lock on the branch you are viewing,
-for the repository's lease length. Most locking happens from the command line (`pyn lock`);
+for the repository's lease length. Once you hold as many locks as the repository allows each person, **Lock** is
+disabled with the reason and links to the locks you hold. Most locking happens from the command line (`pyn lock`);
 the web button is there for a quick claim.
 
 ## Your locks
 
 **Your locks** (the lock count in the top bar, the account menu, or `g` `m`) lists every lock you hold across all
-repositories, with the repository of each, the same search and the same release buttons. The dashboard's **Locks held** and **Locks about to expire** cards show the same locks at a glance.
-
-Renewing a lease is not available from the web app; `pyn lock --renew` does it from the command line.
+repositories, with the repository of each, the same search and the same release and renew buttons. The dashboard's **Locks held** and **Locks about to expire** cards show the same locks at a glance.

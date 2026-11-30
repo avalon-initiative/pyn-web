@@ -2,10 +2,18 @@
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
-import { checkout, createBranch, fetchContent, fetchPolicy, fetchTree } from '../api/repos'
+import {
+  checkout,
+  createBranch,
+  fetchContent,
+  fetchPolicy,
+  fetchTree,
+  listLocks,
+} from '../api/repos'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
+import { lockUsage } from '../state/my-locks.state'
 import { useRefName } from '../state/branch.state'
 import { useBranchDialog } from '../state/branch-dialog.state'
 import { useHashScroll } from '../state/hash.state'
@@ -35,6 +43,8 @@ import {
 
 const {
   target,
+  repo,
+  locks,
   permissions,
   frozen,
   branches,
@@ -74,6 +84,16 @@ const creatable = computed(
 )
 const lockable = computed(
   () => onBranch.value && canWrite(permissions.value.includes('lock'), frozen.value),
+)
+const lockLimit = computed(() =>
+  lockUsage(
+    repo.value?.max_locks_per_user,
+    locks.value,
+    user.value,
+    now.value,
+    (p) => blobPath(target.value, p),
+    `${repoPath(target.value, 'locks')}?view=mine`,
+  ),
 )
 let loadedRevision: number | null = null
 let timer: ReturnType<typeof setInterval> | undefined
@@ -165,6 +185,7 @@ const lock = () =>
       await checkout(target.value, path.value, baseCommit.value, branch.value)
     } finally {
       await refresh()
+      locks.value = await listLocks(target.value).catch(() => locks.value)
     }
   })
 
@@ -222,6 +243,7 @@ onUnmounted(() => clearInterval(timer))
     :now="now"
     :lines="lines"
     :lockable="lockable"
+    :lock-limit="lockLimit"
     :tree="tree"
     :expanded="expanded"
     :tree-loading="treeLoading"

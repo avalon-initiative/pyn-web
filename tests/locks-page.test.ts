@@ -7,6 +7,7 @@ import { makeRouter } from '../src/router'
 import { repoKey, sessionKey } from '../src/state/context.state'
 import MyLocksView from '../src/views/MyLocksView.vue'
 import RepoLocksView from '../src/views/RepoLocksView.vue'
+import { LEASE_LIMIT_NOTE } from '../src/state/my-locks.state'
 
 const lock = (path: string, owner: string) => ({
   path,
@@ -15,6 +16,8 @@ const lock = (path: string, owner: string) => ({
   expires_at: '2099-10-08T18:00:00Z',
 })
 const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)))
+const refused = (code: string, status = 409) =>
+  Promise.resolve(new Response(JSON.stringify({ code, message: 'x' }), { status }))
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -124,6 +127,71 @@ describe('repository locks page', () => {
   })
 })
 
+describe('renewing on the repository locks page', () => {
+  async function open(renew: () => Promise<Response>, frozen = false) {
+    const posts: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((u: string, init?: RequestInit) => {
+        if (init?.method !== 'POST') return json([lock('a.umap', 'alice'), lock('b.umap', 'alice')])
+        posts.push({ url: u, body: JSON.parse(init.body as string) })
+        return renew()
+      }),
+    )
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/acme/game/locks')
+    const w = mount(RepoLocksView, {
+      global: {
+        plugins: [router],
+        provide: {
+          [sessionKey as symbol]: { user: ref('alice'), admin: ref(false), expire: vi.fn() },
+          [repoKey as symbol]: {
+            target: computed(() => ({ owner: 'acme', name: 'game' })),
+            repo: ref({ max_locks_per_user: 5 }),
+            permissions: ref(['read', 'lock']),
+            frozen: ref(frozen),
+            locks: ref(null),
+          },
+        },
+      },
+    })
+    await flushPromises()
+    return { posts, page: w.findComponent(PynLocksPage) }
+  }
+  const noteOf = (page: Awaited<ReturnType<typeof open>>['page'], path: string) =>
+    page.props('locks').find((l) => l.path === path)?.error
+
+  it('offers Renew with the lock limit and renews the one lock', async () => {
+    const { page, posts } = await open(() =>
+      json({ renewed: [lock('a.umap', 'alice')], at_limit: [] }),
+    )
+    expect(page.props('renewable')).toBe(true)
+    expect(page.props('lockLimit')).toBe(5)
+    page.vm.$emit('renew', lock('a.umap', 'alice'))
+    await flushPromises()
+    expect(posts).toEqual([{ url: '/v1/repos/acme/game/renew', body: { paths: ['a.umap'] } }])
+    expect(noteOf(page, 'a.umap')).toBeUndefined()
+  })
+
+  it('notes a lock held back by the lease limit, refused or left at the limit', async () => {
+    const limited = await open(() => refused('lease_limit_reached'))
+    limited.page.vm.$emit('renew', lock('a.umap', 'alice'))
+    await flushPromises()
+    expect(noteOf(limited.page, 'a.umap')).toBe(LEASE_LIMIT_NOTE)
+    expect(noteOf(limited.page, 'b.umap')).toBeUndefined()
+
+    const atLimit = await open(() => json({ renewed: [], at_limit: [lock('b.umap', 'alice')] }))
+    atLimit.page.vm.$emit('renew', lock('b.umap', 'alice'))
+    await flushPromises()
+    expect(noteOf(atLimit.page, 'b.umap')).toBe(LEASE_LIMIT_NOTE)
+  })
+
+  it('does not offer Renew while the owner is frozen', async () => {
+    const { page } = await open(() => json({}), true)
+    expect(page.props('renewable')).toBe(false)
+  })
+})
+
 describe('personal locks page', () => {
   it('lists the held locks as rows with their repository and releases one', async () => {
     const calls: { url: string; body?: string }[] = []
@@ -193,5 +261,45 @@ describe('personal locks page', () => {
       '/v1/repos/acme/game/release {"path":"a.png"}',
       '/v1/repos/acme/game/release {"path":"b.png"}',
     ])
+  })
+
+  it('renews a held lock and notes one the lease limit holds back', async () => {
+    const posts: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((u: string, init?: RequestInit) => {
+        if (init?.method !== 'POST')
+          return json([
+            { ...lock('a.png', 'acme'), name: 'game' },
+            { ...lock('b.png', 'acme'), name: 'game' },
+          ])
+        const body = JSON.parse(init.body as string)
+        posts.push({ url: u, body })
+        return body.paths[0] === 'b.png'
+          ? refused('lease_limit_reached')
+          : json({ renewed: [], at_limit: [] })
+      }),
+    )
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/_/locks')
+    const w = mount(MyLocksView, {
+      global: {
+        plugins: [router],
+        provide: { [sessionKey as symbol]: { user: ref('alice'), admin: ref(false) } },
+      },
+    })
+    await flushPromises()
+    const page = w.findComponent(PynLocksPage)
+    expect(page.props('renewable')).toBe(true)
+    const [a, b] = page.props('locks')
+    page.vm.$emit('renew', a)
+    page.vm.$emit('renew', b)
+    await flushPromises()
+    expect(posts).toEqual([
+      { url: '/v1/repos/acme/game/renew', body: { paths: ['a.png'] } },
+      { url: '/v1/repos/acme/game/renew', body: { paths: ['b.png'] } },
+    ])
+    const notes = page.props('locks').map((l: { error?: string }) => l.error)
+    expect(notes).toEqual([undefined, LEASE_LIMIT_NOTE])
   })
 })
