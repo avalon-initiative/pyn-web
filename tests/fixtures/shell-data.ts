@@ -4,7 +4,7 @@ import type { RepoDetails } from '../../src/types/repo.types'
 export const repoExtras = {
   allow_private_forks: false,
   description: null,
-  website: null,
+  links: [],
   topics: [],
   languages: [],
   language: null,

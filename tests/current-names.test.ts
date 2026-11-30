@@ -135,7 +135,7 @@ describe('current author names', () => {
       },
       '/alice/game/audit',
     )
-    expect(w.text()).toContain('base_role_changed')
+    expect(w.text()).toContain('Base role changed')
     expect(w.text()).toContain('base role: none -> reader')
     await w.find('select[aria-label=Action]').setValue('base_role_changed')
     await w.find('form').trigger('submit')

@@ -124,7 +124,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    get?: never
+    get: operations['list_all_announcements']
     put?: never
     post: operations['create_announcement']
     delete?: never
@@ -146,7 +146,7 @@ export interface paths {
     delete: operations['delete_announcement']
     options?: never
     head?: never
-    patch?: never
+    patch: operations['update_announcement']
     trace?: never
   }
   '/v1/admin/audit': {
@@ -677,6 +677,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/announcements/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['get_announcement']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/capabilities': {
     parameters: {
       query?: never
@@ -1156,6 +1172,22 @@ export interface paths {
     options?: never
     head?: never
     patch?: never
+    trace?: never
+  }
+  '/v1/me/preferences': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['get_preferences']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch: operations['update_preferences']
     trace?: never
   }
   '/v1/me/profile': {
@@ -2172,7 +2204,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. A caller
+     *     with no role sees only the locked paths.
+     */
     get: operations['list_locks']
     put?: never
     post?: never
@@ -2189,7 +2224,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Lock changes of the repository after a cursor, oldest first. Waits up to `wait` seconds for one when there is none, or less when the server starts shutting down. */
+    /** Lock changes of the repository after a cursor, oldest first. Waits up to `wait` seconds for one when there is none, or less when the server starts shutting down. A caller with no role sees no holder, actor or reason. */
     get: operations['lock_events']
     put?: never
     post?: never
@@ -3474,7 +3509,11 @@ export interface components {
     ActivityEntry: {
       /** @description checkout, release, checkin, restore or force_unlock. */
       action: string
-      actor: string
+      /**
+       * @description Who acted. Member-only: absent, with `actor_current` and `actor_public`, for a caller with no role in a public
+       *     repository.
+       */
+      actor?: string | null
       /** @description The actor's name now, when it differs from `actor`. */
       actor_current?: string | null
       actor_public?: components['schemas']['PublicIdentity'] | null
@@ -3589,12 +3628,29 @@ export interface components {
       /** @description True when exactly one does: one lost credential from needing host recovery. */
       single: boolean
     }
-    /** @description A short note a server administrator published to every signed-in user. */
+    /** @description A note a server administrator published to every signed-in user. */
     Announcement: {
+      /**
+       * @description The whole Markdown body. Null in a list page (use `excerpt` and read the announcement by id) and when there is
+       *     no body.
+       */
+      body: string | null
       /** Format: date-time */
       created_at: string
       /** @description The administrator who published it. */
       created_by: string
+      /**
+       * @description The start of the body as one line of plain text, at most 200 characters and an ellipsis, Markdown syntax as
+       *     written; null when there is no body.
+       */
+      excerpt: string | null
+      /** @description Whether `expires_at` has passed by the server's clock; only an administrator sees an expired one. */
+      expired: boolean
+      /**
+       * Format: date-time
+       * @description When it drops out of the list for everyone but administrators; null when it stays until deleted.
+       */
+      expires_at: string | null
       /**
        * Format: int64
        * @description Increasing: a higher id is a newer announcement.
@@ -3857,6 +3913,11 @@ export interface components {
       /** @description Six digits from the authenticator app, or a recovery code where the route says so. */
       code: string
     }
+    /**
+     * @description The order a pull request's conversation lists its comments in.
+     * @enum {string}
+     */
+    CommentOrder: 'oldest_first' | 'newest_first'
     CommentPullRequest: {
       body: string
     }
@@ -3925,6 +3986,16 @@ export interface components {
     /** @enum {string} */
     CompareStatus: 'identical' | 'ahead' | 'behind' | 'diverged'
     CreateAnnouncementRequest: {
+      /**
+       * @description Markdown, at most 65536 bytes without control characters other than newline and tab; blank or left out for
+       *     none.
+       */
+      body?: string | null
+      /**
+       * Format: int32
+       * @description Hours from now until it expires, 1 to 8760. Left out: 168 (7 days); `null`: it never expires.
+       */
+      expires_in_hours?: number | null
       /** @description An `http` or `https` address, at most 200 bytes; blank or left out for none. */
       link?: string | null
       /** @description Trimmed; 1 to 200 characters without control characters. */
@@ -3972,6 +4043,8 @@ export interface components {
        * @description Defaults to 8.
        */
       lease_hours?: number | null
+      /** @description At most two named links; entries with a blank name and url are dropped. */
+      links?: components['schemas']['RepoLink'][] | null
       /**
        * Format: int32
        * @description Locks one user may hold; defaults to the server's. A limit in the repository's policy file overrides it.
@@ -3993,8 +4066,6 @@ export interface components {
       /** @description At most 20 topics of 1 to 50 lowercase letters, digits or `-`; uppercase is lowered and repeats dropped. */
       topics?: string[] | null
       visibility?: components['schemas']['Visibility'] | null
-      /** @description An http or https link; blank means none. */
-      website?: string | null
     }
     CreateServerInvitationRequest: {
       /** @description Where to send the code; used only when a mailer is configured, and stored only to tell invitations apart. */
@@ -4491,13 +4562,21 @@ export interface components {
       /** @description Ordered by name. */
       owners: components['schemas']['OwnerLimitsEntry'][]
     }
+    /** @description A live lock. A caller with no role in a public repository sees only `path`: the holder and the times are member-only. */
     Lock: {
-      /** Format: date-time */
-      acquired_at: string
-      /** Format: date-time */
-      expires_at: string
+      /**
+       * Format: date-time
+       * @description Member-only.
+       */
+      acquired_at?: string | null
+      /**
+       * Format: date-time
+       * @description Member-only.
+       */
+      expires_at?: string | null
       identity?: components['schemas']['PublicIdentity'] | null
-      owner: string
+      /** @description The holder. Member-only. */
+      owner?: string | null
       path: string
     }
     /** @description `lock.acquired`: a path was locked, including when a lapsed lease was taken over. A renewal raises nothing. */
@@ -4506,7 +4585,8 @@ export interface components {
       acting_admin?: string | null
       /** Format: date-time */
       expires_at: string
-      holder: string
+      /** @description Member-only in a repository's lock stream; always present in a webhook delivery. */
+      holder?: string | null
       owner: string
       owner_id: string
       path: string
@@ -4520,8 +4600,8 @@ export interface components {
        * @description When the lease ran out.
        */
       expires_at: string
-      /** @description Who held the lapsed lease. */
-      holder: string
+      /** @description Who held the lapsed lease. Member-only in a repository's lock stream; always present in a webhook delivery. */
+      holder?: string | null
       owner: string
       owner_id: string
       path: string
@@ -4554,12 +4634,16 @@ export interface components {
     LockForcedData: {
       /** @description The administrator who acted as `actor` in an access session; absent otherwise. */
       acting_admin?: string | null
-      actor: string
-      /** @description Whose lock was removed. */
-      holder: string
+      actor?: string | null
+      /**
+       * @description Whose lock was removed. Member-only in a repository's lock stream, like `actor`; both are always present in a
+       *     webhook delivery.
+       */
+      holder?: string | null
       owner: string
       owner_id: string
       path: string
+      /** @description Null in a repository's lock stream for a caller with no role in the repository. */
       reason: string | null
       repo: string
       repo_id: string
@@ -4568,7 +4652,8 @@ export interface components {
     LockReleasedData: {
       /** @description The administrator who acted as `holder` in an access session; absent otherwise. */
       acting_admin?: string | null
-      holder: string
+      /** @description Member-only in a repository's lock stream; always present in a webhook delivery. */
+      holder?: string | null
       owner: string
       owner_id: string
       path: string
@@ -5204,6 +5289,10 @@ export interface components {
      * @enum {string}
      */
     PolicySource: 'file' | 'initial'
+    /** @description The account's preferences, each at its default until the account sets it. Only the account's owner sees these. */
+    Preferences: {
+      comment_order: components['schemas']['CommentOrder']
+    }
     /** @description The optional, user-edited part of an account: what others see on its profile page. */
     Profile: {
       /**
@@ -5593,8 +5682,11 @@ export interface components {
       acting_admin?: string | null
       /** @description The audit action, such as `checkin` or `branch_created`. */
       action: string
-      /** @description The name the event was recorded with. */
-      actor: string
+      /**
+       * @description The name the event was recorded with. Member-only: absent, with `actor_current`, `actor_public` and
+       *     `acting_admin`, in a public repository where the caller has no role (one they watch).
+       */
+      actor?: string | null
       /** @description The actor's name now, when it differs from `actor`. */
       actor_current?: string | null
       actor_public?: components['schemas']['PublicIdentity'] | null
@@ -5766,6 +5858,8 @@ export interface components {
        * @description How long a lock lasts before it expires unless renewed.
        */
       lease_hours: number
+      /** @description Named links for the About block, shown as `<name>: <url>`, in the owner's order; empty when none. */
+      links: components['schemas']['RepoLink'][]
       /**
        * Format: int32
        * @description The policy file's `meta.max_lease_hours`: the longest one lock may be held, renewals included; absent when it
@@ -5812,8 +5906,13 @@ export interface components {
        */
       watcher_count: number
       watching: components['schemas']['WatchLevel'] | null
-      /** @description An http or https link for the About block; null when unset. */
-      website: string | null
+    }
+    /** @description A named link in a repository's About block. */
+    RepoLink: {
+      /** @description 1 to 40 characters with no control characters, trimmed. */
+      name: string
+      /** @description An http or https link of at most 200 bytes, without credentials. */
+      url: string
     }
     RepoPage: {
       /** @description Pass as `after` to fetch the next page; null on the last page. */
@@ -5857,7 +5956,7 @@ export interface components {
        * @description Paths that exist in the commit `ref` resolves to.
        */
       files: number
-      /** @description Live locks with their holders, ordered by path. */
+      /** @description Live locks ordered by path, with their holders for a member. */
       locks: components['schemas']['Lock'][]
       /** @description What `files`, `exclusive_files`, `shared_files` and `updated_at` describe: the `ref` or `branch` asked for, resolved. */
       ref: components['schemas']['ReadRef']
@@ -6563,6 +6662,21 @@ export interface components {
     }
     /** @enum {string} */
     UnverifiedReason: 'unsupported_format' | 'bad_signature' | 'unknown_key' | 'email_mismatch'
+    /** @description Fields left out stay as they are. */
+    UpdateAnnouncementRequest: {
+      /** @description Markdown as on create; `null` or blank removes it. */
+      body?: string | null
+      /**
+       * Format: int32
+       * @description Hours from now until it expires, 1 to 8760, which extends or shortens it and revives an expired one; `null`
+       *     removes the expiry.
+       */
+      expires_in_hours?: number | null
+      /** @description An `http` or `https` address; `null` or blank removes it. */
+      link?: string | null
+      /** @description Trimmed; 1 to 200 characters without control characters. */
+      title?: string | null
+    }
     /** @description The organization profile text; each field that is blank or left out is cleared. */
     UpdateOrgProfileRequest: {
       description?: string | null
@@ -6570,6 +6684,13 @@ export interface components {
       display_name?: string | null
       /** @description http or https only, at most 200 characters, no user name or password. */
       url?: string | null
+    }
+    /**
+     * @description A partial change to the preferences: a field that is present replaces that preference, an absent one keeps it.
+     *     Unknown fields and values are refused.
+     */
+    UpdatePreferencesRequest: {
+      comment_order?: components['schemas']['CommentOrder'] | null
     }
     /** @description The new profile text: every field is replaced, and one left out or blank is cleared. */
     UpdateProfileRequest: {
@@ -6594,6 +6715,8 @@ export interface components {
       description?: string | null
       /** Format: int32 */
       lease_hours?: number | null
+      /** @description Replaces every link, at most two; `[]` removes them all and entries with a blank name and url are dropped. */
+      links?: components['schemas']['RepoLink'][] | null
       /**
        * Format: int32
        * @description A number sets the limit, `null` returns to the server default. Refused while the policy file sets one.
@@ -6604,8 +6727,6 @@ export interface components {
       /** @description Replaces every topic; `[]` removes them all. */
       topics?: string[] | null
       visibility?: components['schemas']['Visibility'] | null
-      /** @description An http or https link; `null` or blank clears it. */
-      website?: string | null
     }
     /** @description Whether a newer pyn release exists, as this server last learned it (`GET /v1/admin/update`). */
     UpdateStatus: {
@@ -7159,6 +7280,40 @@ export interface operations {
       }
     }
   }
+  list_all_announcements: {
+    parameters: {
+      query?: {
+        /** @description announcements older than this id */
+        before?: number
+        /** @description page size, default 20, max 100 */
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description every announcement, expired ones included and marked, newest first, each with an excerpt and no body */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnnouncementPage']
+        }
+      }
+      /** @description server_admin_required */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   create_announcement: {
     parameters: {
       query?: never
@@ -7172,7 +7327,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description published to every signed-in user */
+      /** @description published to every signed-in user until it expires */
       201: {
         headers: {
           [name: string]: unknown
@@ -7181,7 +7336,7 @@ export interface operations {
           'application/json': components['schemas']['Announcement']
         }
       }
-      /** @description invalid_request: a title that is blank, over 200 characters or holds control characters, or a link that is not an http or https address */
+      /** @description invalid_request: a title that is blank, over 200 characters or holds control characters, a body over 65536 bytes or with control characters, a link that is not an http or https address, or an expiry outside 1 to 8760 hours */
       400: {
         headers: {
           [name: string]: unknown
@@ -7219,6 +7374,60 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description server_admin_required */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description announcement_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  update_announcement: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the announcement's id */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateAnnouncementRequest']
+      }
+    }
+    responses: {
+      /** @description the announcement as edited */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Announcement']
+        }
+      }
+      /** @description invalid_request: a field outside the bounds of create */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
       }
       /** @description server_admin_required */
       403: {
@@ -9086,13 +9295,45 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description the server's announcements, newest first */
+      /** @description the server's announcements that have not expired, newest first, each with an excerpt and no body */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
           'application/json': components['schemas']['AnnouncementPage']
+        }
+      }
+    }
+  }
+  get_announcement: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the announcement's id */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the announcement with its whole body */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Announcement']
+        }
+      }
+      /** @description announcement_not_found: also for an expired one, except to a server administrator */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
         }
       }
     }
@@ -9403,7 +9644,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description events in the repositories where the caller holds a role or watches (not at `ignore`), that they may read and their credential covers, newest first; access changes only where they hold view_audit or manage_users */
+      /** @description events in the repositories where the caller holds a role or watches (not at `ignore`), that they may read and their credential covers, newest first; access changes only where they hold view_audit or manage_users; no actor in a public repository where the caller holds no role */
       200: {
         headers: {
           [name: string]: unknown
@@ -10451,6 +10692,59 @@ export interface operations {
       }
       /** @description too_many_attempts; Retry-After says how many seconds to wait */
       429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  get_preferences: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the caller's preferences, defaults for those never set */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Preferences']
+        }
+      }
+    }
+  }
+  update_preferences: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdatePreferencesRequest']
+      }
+    }
+    responses: {
+      /** @description the preferences as they now stand; absent fields kept */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Preferences']
+        }
+      }
+      /** @description invalid_request: an unknown preference or value */
+      422: {
         headers: {
           [name: string]: unknown
         }
@@ -12850,7 +13144,7 @@ export interface operations {
           'application/json': components['schemas']['RepoInfo']
         }
       }
-      /** @description invalid_repo_name or invalid_request (a lease or lock limit out of range, a description or website that does not validate) */
+      /** @description invalid_repo_name or invalid_request (a lease or lock limit out of range, a description or link that does not validate) */
       400: {
         headers: {
           [name: string]: unknown
@@ -12979,7 +13273,7 @@ export interface operations {
           'application/json': components['schemas']['RepoInfo']
         }
       }
-      /** @description invalid_request, including a lock limit change while the policy file sets one and a description or website that does not validate */
+      /** @description invalid_request, including a lock limit change while the policy file sets one and a description or link that does not validate */
       400: {
         headers: {
           [name: string]: unknown

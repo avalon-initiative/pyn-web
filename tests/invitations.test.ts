@@ -103,7 +103,7 @@ describe('OrgMembersView invitations', () => {
   const openAdd = (w: Awaited<ReturnType<typeof mountView>>) =>
     w
       .findAll('button')
-      .find((b) => b.text() === 'Add member')!
+      .find((b) => b.text() === 'Invite member')!
       .trigger('click')
 
   it('says invited after an add that answers 202', async () => {
@@ -291,7 +291,7 @@ describe('OrgAuditView', () => {
     })
     await flushPromises()
     expect(w.text()).toContain('Member invited')
-    expect(w.text()).toContain('org_unknown')
+    expect(w.text()).toContain('Org unknown')
   })
 
   it('keeps the entry times through the action labels', async () => {

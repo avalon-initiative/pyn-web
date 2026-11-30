@@ -4,11 +4,11 @@ import {
   PynRepoDelete,
   PynRepoForm,
   PynRepoIconUpload,
+  PynRepoLinksInput,
   PynRepoVisibility,
   PynSettingsSection,
   PynSettingsToggle,
   PynTextArea,
-  PynTextField,
   PynTopicsInput,
   PynViewError,
   type RepoFormValue,
@@ -59,7 +59,7 @@ const form = computed<RepoFormValue | undefined>(() => {
   }
 })
 
-const about = ref<AboutFields>({ description: '', website: '', topics: [] })
+const about = ref<AboutFields>({ description: '', links: [], topics: [] })
 watch(
   () => repo.value?.id,
   () => {
@@ -68,6 +68,7 @@ watch(
   { immediate: true },
 )
 const topicsInput = ref<InstanceType<typeof PynTopicsInput>>()
+const linksInput = ref<InstanceType<typeof PynRepoLinksInput>>()
 const changed = computed(() => !!repo.value && aboutChanged(about.value, repo.value))
 // The server's refusal of a topic belongs under the topics field; anything else above the section.
 const topicsError = computed(() =>
@@ -84,6 +85,9 @@ const save = (s: RepoSettings) =>
 
 const saveAbout = () => {
   if (topicsInput.value && !topicsInput.value.commit()) return
+  const links = linksInput.value ? linksInput.value.check() : about.value.links
+  if (!links) return
+  about.value.links = links
   return savingAbout.attempt(async () => {
     const updated = await updateRepo(target.value, aboutRequest(about.value))
     about.value = aboutFields(updated)
@@ -167,14 +171,7 @@ const remove = () =>
         :disabled="frozen"
         @submit="saveAbout"
       />
-      <PynTextField
-        v-model="about.website"
-        label="Website"
-        type="url"
-        optional
-        placeholder="https://example.com"
-        :disabled="frozen"
-      />
+      <PynRepoLinksInput ref="linksInput" v-model="about.links" :disabled="frozen" />
       <PynTopicsInput
         ref="topicsInput"
         v-model="about.topics"
