@@ -1,4 +1,3 @@
-import type { LockInfo } from '@avalon-initiative/pyn-common-ui'
 import type { Schemas } from '../../src/api/schema'
 import type { RepoDetails } from '../../src/types/repo.types'
 import { repoExtras } from './shell-data'
@@ -27,7 +26,7 @@ export const repo: RepoDetails = {
 
 const ago = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString()
 
-export const lock = (path: string, owner: string, minutesLeft: number): LockInfo => ({
+export const lock = (path: string, owner: string, minutesLeft: number): Schemas['Lock'] => ({
   path,
   owner,
   acquired_at: ago(1),

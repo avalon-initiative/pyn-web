@@ -2,7 +2,7 @@ import type { BranchOption, BranchSummary, LockInfo } from '@avalon-initiative/p
 
 /** Distinct named lock holders, in the order their locks are listed; a lock without a holder adds none. */
 export function lockHolders(locks: LockInfo[]): string[] {
-  return [...new Set(locks.map((l) => l.owner).filter(Boolean))]
+  return [...new Set(locks.map((l) => l.owner).filter((o): o is string => !!o))]
 }
 
 /** The branches, newest first; ahead and behind are known only for the compared one. */

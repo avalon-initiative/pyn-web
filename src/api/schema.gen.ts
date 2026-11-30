@@ -2745,6 +2745,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/repos/{owner}/{name}/renew': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Extend the leases of locks the caller holds, every one in the repository when no paths are named. Takes no new slot. */
+    post: operations['renew']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/repos/{owner}/{name}/restore': {
     parameters: {
       query?: never
@@ -4511,6 +4528,28 @@ export interface components {
       repo: string
       repo_id: string
     }
+    /**
+     * @description `lock.expiring`: a live lease ends within the server's warning lead (`PYN_LOCK_EXPIRING_MINUTES`). Raised once per
+     *     lease: a renewal starts a new one.
+     */
+    LockExpiringData: {
+      /**
+       * Format: date-time
+       * @description When the lease ends unless renewed.
+       */
+      expires_at: string
+      holder: string
+      owner: string
+      owner_id: string
+      path: string
+      /**
+       * Format: date-time
+       * @description The latest a renewal can move the lease to, under the policy's `meta.max_lease_hours`; null when it sets none.
+       */
+      renewable_until: string | null
+      repo: string
+      repo_id: string
+    }
     /** @description `lock.forced`: a live lock was removed without its holder, by a forced unlock or a policy change. */
     LockForcedData: {
       /** @description The administrator who acted as `actor` in an access session; absent otherwise. */
@@ -4542,7 +4581,10 @@ export interface components {
     LockStreamEvent: {
       /** @description Resume after this event by passing it as `after`. */
       cursor: string
-      /** @description The same envelope a webhook delivers: `lock.acquired`, `lock.released`, `lock.expired` or `lock.forced`. */
+      /**
+       * @description The same envelope a webhook delivers: `lock.acquired`, `lock.released`, `lock.expiring`, `lock.expired` or
+       *     `lock.forced`.
+       */
       event: components['schemas']['Event']
     }
     /** @description A page of a repository's lock changes, oldest first. */
@@ -5650,6 +5692,20 @@ export interface components {
       /** @description The account's repositories; their old addresses now redirect (`X-Pyn-Moved-To`). */
       repositories: string[]
     }
+    /** @description Paths whose leases to renew; empty or absent renews every lock the caller holds in the repository. */
+    RenewRequest: {
+      paths?: string[]
+    }
+    /** @description The result of a renewal, each list ordered by path. */
+    RenewResponse: {
+      /**
+       * @description Locks left as they were because they already end at the policy's `meta.max_lease_hours`; only when no
+       *     paths were named (a named one is refused with `lease_limit_reached`).
+       */
+      at_limit: components['schemas']['Lock'][]
+      /** @description The locks whose lease moved, with the new expiry. */
+      renewed: components['schemas']['Lock'][]
+    }
     ReplyPullThread: {
       body: string
     }
@@ -5710,6 +5766,12 @@ export interface components {
        * @description How long a lock lasts before it expires unless renewed.
        */
       lease_hours: number
+      /**
+       * Format: int32
+       * @description The policy file's `meta.max_lease_hours`: the longest one lock may be held, renewals included; absent when it
+       *     sets none.
+       */
+      max_lease_hours?: number | null
       /**
        * Format: int32
        * @description Locks one user may hold in the repository: the policy file's `meta.max_locks_per_user` if it sets one, else
@@ -6750,6 +6812,7 @@ export interface components {
       | 'owner.limit_reached'
       | 'lock.acquired'
       | 'lock.released'
+      | 'lock.expiring'
       | 'lock.expired'
       | 'lock.forced'
     /** @description One event type a webhook subscription may list. */
@@ -16554,6 +16617,61 @@ export interface operations {
       }
       /** @description not_lock_holder */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  renew: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RenewRequest']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RenewResponse']
+        }
+      }
+      /** @description invalid_path, or invalid_request for more than 10000 paths */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_lock_holder: a named path has no live lock of the caller; nothing is renewed */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description lease_limit_reached: a named lock already ends at the policy's max_lease_hours; nothing is renewed */
+      409: {
         headers: {
           [name: string]: unknown
         }
