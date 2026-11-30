@@ -1,6 +1,12 @@
 import type { NavItem } from '@avalon-initiative/pyn-common-ui'
+import type { Component } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
-import type { AccountMenuItem, PynExtension } from '../types/extension.types'
+import type {
+  AccountMenuItem,
+  InviteAction,
+  PublicPage,
+  PynExtension,
+} from '../types/extension.types'
 
 /** Neither "_" nor "-" can be a user, organization or repository name, so nothing here can shadow `/:owner/:name`. */
 export const EXTENSION_PREFIX = '/_/x'
@@ -66,14 +72,23 @@ const underPrefix = (path: string) =>
 
 const internal = (href: string) => href.startsWith('/') && !href.startsWith('//')
 
+/** Normalizes a page given as a bare component. */
+export const publicPage = (page: Component | PublicPage): PublicPage =>
+  typeof page === 'object' && 'component' in page
+    ? (page as PublicPage)
+    : { component: page as Component }
+
 /** Routes for the extension's public pages, open to signed-out visitors on any server. */
 export const publicPageRoutes = (pages: PynExtension['publicPages'] = {}): RouteRecordRaw[] =>
-  Object.entries(pages).map(([name, component]) => ({
-    path: `/${name}`,
-    name: `page-${name}`,
-    component,
-    meta: { public: true, anyAccess: true },
-  }))
+  Object.entries(pages).map(([name, page]) => {
+    const { component, flush } = publicPage(page)
+    return {
+      path: `/${name}`,
+      name: `page-${name}`,
+      component,
+      meta: { public: true, anyAccess: true, flush: flush === true },
+    }
+  })
 
 /** Throws on the first entry that would collide with a built-in route, name or nav id. */
 export function validateExtension(
@@ -99,9 +114,13 @@ export function validateExtension(
   checkEntries([...(ext.navItems ?? []), ...(ext.accountMenuItems ?? [])], taken.navIds)
   // The signed-out bar is its own menu, so its ids only need to avoid the built-in ones.
   checkEntries(ext.signedOutNav ?? [], new Set([...taken.navIds, ...SIGNED_OUT_IDS]))
+  const invite = ext.inviteAction
+  if (invite && !invite.label.trim()) throw new Error('inviteAction needs a label')
+  if (invite && !internal(invite.href)) throw new Error('inviteAction needs an internal href')
 }
 
-const SIGNED_OUT_IDS = ['home', 'explore', 'sign-in', 'sign-up']
+const INVITE_ID = 'request-invite'
+const SIGNED_OUT_IDS = ['home', 'explore', 'sign-in', 'sign-up', INVITE_ID]
 
 function checkEntries(items: { id: string; href?: string }[], taken: Set<string>): void {
   const ids = new Set(taken)
@@ -122,4 +141,18 @@ export function activeExtraNav(path: string, items: NavItem[]): string {
 /** Runs the handler of the account-menu button with this id, if it has one. */
 export function selectAccountItem(items: AccountMenuItem[], id: string): void {
   items.find((i) => i.id === id)?.onSelect?.()
+}
+
+/** The signed-out top bar's sign-up: Sign up on an open server, the build's invite link on an invite-only one. */
+export function signedOutBar(
+  registration: string | undefined,
+  signUpHref: string,
+  ext: { signedOutNav: NavItem[]; inviteAction?: InviteAction },
+): { signUpHref?: string; links: NavItem[] } {
+  const invite =
+    registration === 'invite' && ext.inviteAction ? [{ id: INVITE_ID, ...ext.inviteAction }] : []
+  return {
+    signUpHref: registration === 'open' ? signUpHref : undefined,
+    links: [...ext.signedOutNav, ...invite],
+  }
 }

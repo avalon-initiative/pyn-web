@@ -224,12 +224,20 @@ describe('sign-in page', () => {
     expect(w.findComponent(PynTopBar).props('signUpHref')).toBeUndefined()
   })
 
-  it('offers sign-up in the top bar where the server takes sign-ups', async () => {
-    for (const registration of ['open', 'invite'] as const) {
-      const { w } = await open('/ann/a', { registration })
-      const bar = w.findComponent(PynTopBar)
-      expect(bar.props('signUpHref')).toBe('/signup?return_to=%2Fann%2Fa')
-      expect(w.find('[data-sign-up]').attributes('href')).toBe('/signup?return_to=%2Fann%2Fa')
+  it('offers sign-up in the top bar only where anyone can sign up', async () => {
+    const { w } = await open('/ann/a', { registration: 'open' })
+    expect(w.findComponent(PynTopBar).props('signUpHref')).toBe('/signup?return_to=%2Fann%2Fa')
+    expect(w.find('[data-sign-up]').attributes('href')).toBe('/signup?return_to=%2Fann%2Fa')
+    for (const registration of ['invite', 'closed'] as const) {
+      const other = await open('/ann/a', { registration })
+      expect(other.w.findComponent(PynTopBar).props('signUpHref'), registration).toBeUndefined()
+      expect(other.w.find('[data-sign-up]').exists(), registration).toBe(false)
     }
+  })
+
+  it('still serves /signup on an invite-only server', async () => {
+    const { w, router } = await open('/signup', { registration: 'invite' })
+    expect(router.currentRoute.value.name).toBe('signup')
+    expect(w.findComponent(PynSignIn).props('registration')).toBe('invite')
   })
 })
