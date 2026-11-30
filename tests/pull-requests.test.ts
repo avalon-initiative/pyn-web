@@ -31,6 +31,8 @@ import {
 } from '../src/state/pull.state'
 import { withPolicyTabs } from '../src/state/repo-tabs.state'
 import type { ServerDiffFile, ServerDiffHunk } from '../src/types/pull.types'
+import { resetPreferences } from '../src/state/preferences.state'
+import { fetchPreferences } from '../src/api/preferences'
 import RepoPullView from '../src/views/RepoPullView.vue'
 import RepoPullsView from '../src/views/RepoPullsView.vue'
 import RepoRulesView from '../src/views/RepoRulesView.vue'
@@ -307,6 +309,11 @@ describe('repository tabs', () => {
   })
 })
 
+vi.mock('../src/api/preferences', () => ({
+  fetchPreferences: vi.fn(() => Promise.resolve({ comment_order: 'oldest_first' })),
+  updatePreferences: vi.fn(),
+}))
+
 type Reply = (url: string, init?: RequestInit) => unknown
 
 async function mountAt(
@@ -469,6 +476,17 @@ describe('pull request page', () => {
       '/v1/repos/acme/game/pulls/7/threads',
       '/v1/repos/acme/game/pulls/7/events?limit=100',
     ])
+  })
+
+  it('lists comments in the account order, oldest first by default', async () => {
+    resetPreferences()
+    const first = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()))
+    expect(first.w.findComponent(PynPullRequestPage).props('order')).toBe('oldest_first')
+    resetPreferences()
+    vi.mocked(fetchPreferences).mockResolvedValueOnce({ comment_order: 'newest_first' })
+    const { w } = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()))
+    expect(w.findComponent(PynPullRequestPage).props('order')).toBe('newest_first')
+    resetPreferences()
   })
 
   it('hides merge and editing from a reader', async () => {
