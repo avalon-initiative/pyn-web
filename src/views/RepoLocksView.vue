@@ -3,15 +3,15 @@ import { PynLocksPage, repoPath } from '@avalon-initiative/pyn-common-ui'
 import type { LockInfo, LockListItem, LockView } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { forceUnlock, listLocks, releaseLock } from '../api/repos'
+import { forceUnlock, listLocks, releaseLock, renewLocks } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
-import { releaseEach } from '../state/my-locks.state'
+import { releaseEach, renewOne } from '../state/my-locks.state'
 
 const VIEWS: LockView[] = ['all', 'mine', 'expiring', 'stale']
 
-const { target, permissions, frozen, locks: shared } = inject(repoKey)!
+const { target, repo, permissions, frozen, locks: shared } = inject(repoKey)!
 const me = inject(sessionKey)!.user
 const route = useRoute()
 const locks = ref<LockInfo[]>([])
@@ -20,6 +20,7 @@ const failures = ref<Record<string, string>>({})
 const loading = ref(true)
 const { busy, error, attempt } = useAction()
 const canForce = computed(() => canWrite(permissions.value.includes('force_unlock'), frozen.value))
+const canRenew = computed(() => canWrite(permissions.value.includes('lock'), frozen.value))
 const view = computed(() => VIEWS.find((v) => v === route.query.view) ?? 'all')
 const hrefs = computed(() => {
   const base = repoPath(target.value, 'locks')
@@ -35,6 +36,14 @@ const release = (lock: LockInfo) =>
   attempt(async () => {
     failures.value = {}
     await releaseLock(target.value, lock.path)
+    locks.value = shared.value = await listLocks(target.value)
+  })
+
+const renew = (lock: LockInfo) =>
+  attempt(async () => {
+    const note = await renewOne(lock.path, () => renewLocks(target.value, [lock.path]))
+    const others = Object.entries(failures.value).filter(([p]) => p !== lock.path)
+    failures.value = Object.fromEntries(note ? [...others, [lock.path, note]] : others)
     locks.value = shared.value = await listLocks(target.value)
   })
 
@@ -70,11 +79,14 @@ onMounted(async () => {
     :view="view"
     :hrefs="hrefs"
     :can-force="canForce"
+    :renewable="canRenew"
+    :lock-limit="repo?.max_locks_per_user"
     :busy="busy"
     :loading="loading"
     :error="error || undefined"
     @release="release"
     @release-many="releaseMany"
+    @renew="renew"
     @force-release="forceRelease"
   />
 </template>
