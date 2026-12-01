@@ -9,6 +9,7 @@
 - section: Self-hosting
   pages:
     - image.md
+    - headers.md
     - trust-boundary.md
 - section: Reference
   pages:

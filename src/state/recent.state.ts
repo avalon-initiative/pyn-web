@@ -5,7 +5,7 @@ import { orgPath, repoPath } from '@avalon-initiative/pyn-common-ui'
 import { sessionOrgs } from './session-data.state'
 
 export const RECENT_MAX = 10
-const KEY = 'pyn.recent.'
+export const RECENT_KEY = 'pyn.recent.'
 const KINDS = ['repository', 'organization', 'person', 'file']
 
 /** The signed-in user's recently opened pages, newest first. */
@@ -22,7 +22,7 @@ const valid = (i: unknown): i is RecentItem =>
 
 function read(name: string): RecentItem[] {
   try {
-    const items: unknown = JSON.parse(localStorage.getItem(KEY + name) ?? '[]')
+    const items: unknown = JSON.parse(localStorage.getItem(RECENT_KEY + name) ?? '[]')
     return Array.isArray(items) ? items.filter(valid).slice(0, RECENT_MAX) : []
   } catch {
     return []
@@ -31,7 +31,7 @@ function read(name: string): RecentItem[] {
 
 function write() {
   try {
-    localStorage.setItem(KEY + user, JSON.stringify(recentItems.value))
+    localStorage.setItem(RECENT_KEY + user, JSON.stringify(recentItems.value))
   } catch {
     // storage unavailable: the list only lasts for this page load
   }
@@ -66,7 +66,7 @@ export function clearRecent() {
   recentItems.value = []
   if (!user) return
   try {
-    localStorage.removeItem(KEY + user)
+    localStorage.removeItem(RECENT_KEY + user)
   } catch {
     // storage unavailable: nothing was kept
   }

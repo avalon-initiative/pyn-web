@@ -4,6 +4,7 @@ import type { OrgInfo } from '@avalon-initiative/pyn-common-ui'
 import { listMyInvitations, listMyOrgs } from '../api/orgs'
 import { listRepos } from '../api/repos'
 import { everyPage } from '../api/paging'
+import { startRefresh } from './refresh.state'
 import { clearOwnAccessSessions, refreshOwnAccessSessions } from './access-session.state'
 import { myInvitations } from './invitations.state'
 import { resetPreferences } from './preferences.state'
@@ -47,7 +48,6 @@ export async function refreshInvitations() {
 }
 
 export const refreshSlow = () => Promise.all([refreshRepos(), refreshOrgs(), refreshInvitations()])
-export const refreshAllSession = () => Promise.all([refreshOwnAccessSessions(), refreshSlow()])
 
 export function clearSessionData() {
   sessionRepos.value = []
@@ -57,16 +57,17 @@ export function clearSessionData() {
   resetPreferences()
 }
 
-/** Loads everything once, then refreshes on window focus and on timers; returns the stop function. */
+/** Loads everything once, then refreshes on throttled window focus and on timers; returns the stop function. */
 export function startSessionRefresh(): () => void {
-  void refreshAllSession()
-  const onFocus = () => void refreshAllSession()
-  const fast = setInterval(() => void refreshOwnAccessSessions(), SESSION_FAST_MS)
-  const slow = setInterval(() => void refreshSlow(), SESSION_SLOW_MS)
-  window.addEventListener('focus', onFocus)
+  const fast = startRefresh(() => refreshOwnAccessSessions(), {
+    every: SESSION_FAST_MS,
+    focus: true,
+  })
+  const slow = startRefresh(refreshSlow, { every: SESSION_SLOW_MS, focus: true })
+  void fast.run()
+  void slow.run()
   return () => {
-    clearInterval(fast)
-    clearInterval(slow)
-    window.removeEventListener('focus', onFocus)
+    fast.stop()
+    slow.stop()
   }
 }

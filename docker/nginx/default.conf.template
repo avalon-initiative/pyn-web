@@ -1,14 +1,6 @@
 # Rendered at start by the base image: ${PYN_API_URL} and ${NGINX_LOCAL_RESOLVERS} are substituted, nothing else.
 
-# Keep the scheme and host a TLS-terminating proxy in front of this container already set.
-map $http_x_forwarded_proto $pyn_proto {
-    default $http_x_forwarded_proto;
-    ""      $scheme;
-}
-map $http_x_forwarded_host $pyn_host {
-    default $http_x_forwarded_host;
-    ""      $http_host;
-}
+# $pyn_proto and $pyn_host come from conf.d/pyn-forwarded.conf, written at start from PYN_BEHIND_PROXY.
 
 server {
     listen 8080;

@@ -8,8 +8,8 @@ audience: operator
 
 `ghcr.io/avalon-initiative/pyn-web` is a small nginx (the unprivileged build) serving the built app. It speaks plain HTTP on
 port 8080: HTTPS comes from a proxy in front of it. It serves the app with the `index.html` fallback for client routes,
-caches the hashed files under `/assets/` for a year and never caches `index.html`, sets a content security policy and the
-usual hardening headers, and forwards `/v1`, `/openapi.json`, `/healthz` and `/readyz` to the API, so the browser sees one
+caches the hashed files under `/assets/` for a year and never caches `index.html`, sends the required security headers
+([headers.md](headers.md)), and forwards `/v1`, `/openapi.json`, `/healthz` and `/readyz` to the API, so the browser sees one
 origin. Request bodies are not limited or buffered, responses are streamed, and the timeouts are 300 seconds.
 
 ## Running it
@@ -33,6 +33,8 @@ what it writes to: `/tmp` for nginx's temporary files, and `/etc/nginx/conf.d` (
 | `PYN_FONT_SET`       | `default`              | Optional. Font set of the app: `default` (Geist), `arcade` (Pixelify Sans headings) or `system` (no font download). Blank means the default; case is ignored. A malformed value falls back to the default with a start-up warning, an unknown id with a console warning in the browser.                                                                                                         |
 | `PYN_ICON_PACK_FILE` | none                   | Optional. Path to a JSON file inside the container (mount it read-only) mapping icon names to SVG inner markup, Lucide-style element nodes or a Lucide icon object. Blank means the built-in icons, as does a file that is unreadable or not a JSON object (a start-up warning is printed). A name missing from the pack falls back to the bundled icons. Trusted input: it is drawn as markup. |
 | `PYN_SUPPORT`        | `true`                 | Optional. `false` (or `off`, `no`, `0`) hides the footer's support button, which opens the pyn project's Ko-fi page. Blank means `true`; case is ignored; any other value keeps it shown with a start-up warning. The target is fixed.                                                                                                                                                          |
+| `PYN_BEHIND_PROXY`   | `false`                | Optional. `true` (or `on`, `yes`, `1`) only when a trusted proxy sits in front of the container: its `X-Forwarded-Proto` and `X-Forwarded-Host` are then passed to the API. Otherwise the container is the edge and replaces both with the request's own scheme and `Host`. Blank means `false`; case is ignored; any other value keeps edge mode with a start-up warning.                      |
+| `PYN_HSTS_MAX_AGE`   | `31536000`             | Optional. Seconds in the `Strict-Transport-Security` header, sent only when the request came over HTTPS, which the container learns only from a trusted proxy (`PYN_BEHIND_PROXY=true`). `0` tells browsers to drop an earlier policy. A value that is not a number falls back to the default with a start-up warning.                                                                          |
 
 The font set, icon pack and support setting are read once when the container starts: change the variable or the file and restart the container, there is no server API for them. They reach the browser through `/config.json`, a small file the start-up script renders next to the configuration, and the app reads it before it mounts. A static host that serves `dist/` itself can place its own `config.json` at the web root:
 
@@ -65,8 +67,11 @@ through this container; `/nginx-health` only says the container is up.
 ## Behind a proxy and `PYN_TRUSTED_PROXIES`
 
 The container passes `Host` unchanged and sends `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host` to the API.
-`X-Forwarded-Proto` and `X-Forwarded-Host` already set by a proxy in front are kept; otherwise they come from the request.
-`X-Forwarded-For` is the incoming value with the address the container saw the connection from appended
+By default the container is the edge: `X-Forwarded-Proto` is the scheme it was reached by and `X-Forwarded-Host` the request's
+`Host`, whatever the client sent in those headers. Behind a TLS-terminating proxy set `PYN_BEHIND_PROXY=true`: the values the
+proxy set are then kept (and taken from the request when it sets none), so the API learns the request came over HTTPS. Only
+do that when every request reaches the container through that proxy, and the proxy overwrites both headers rather than
+passing on the client's. `X-Forwarded-For` is the incoming value with the address the container saw the connection from appended
 (`$proxy_add_x_forwarded_for`), so the container is one more hop that appends.
 
 The server reads the client from the right of `X-Forwarded-For` (`PYN_TRUSTED_PROXIES` entries from the end, default 1) and
@@ -87,4 +92,6 @@ origin.
 
 The `docker-build` job in `ci.yml` (manual dispatch only) builds the image and runs it read-only with no capabilities against
 a stub API (`tests/docker/stub-api.py`): the app and its fallback, the headers, the proxy reaching the API by name,
-`/healthz`, and `/readyz` with 200 and 503 passed through and never answered by the app.
+`/healthz`, `/readyz` with 200 and 503 passed through and never answered by the app, the forwarded headers in both modes
+(replaced at the edge, passed through with `PYN_BEHIND_PROXY=true`), the required security headers
+(`scripts/check-headers.sh`), and HSTS sent only for a request a trusted proxy reports as HTTPS.

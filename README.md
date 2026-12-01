@@ -46,9 +46,9 @@ docker run -d -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp --tmpfs /etc/nginx
   -e PYN_API_URL=http://pyn-core:7878 ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z>
 ```
 
-It speaks plain HTTP on 8080; put a TLS-terminating proxy in front for HTTPS. Settings, health checks and the proxy-count setting for the server are in [docs/image.md](docs/image.md).
+It speaks plain HTTP on 8080; put a TLS-terminating proxy in front for HTTPS and set `PYN_BEHIND_PROXY=true` so the forwarded scheme and host it sets reach the API. Settings, health checks and the proxy-count setting for the server are in [docs/image.md](docs/image.md).
 
-The release also carries `pyn-web-<tag>.tar.gz` and `SHA256SUMS` for hosts that serve static files themselves. Details: [docs/releasing.md](docs/releasing.md).
+The release also carries `pyn-web-<tag>.tar.gz` and `SHA256SUMS` for hosts that serve static files themselves. Details: [docs/releasing.md](docs/releasing.md); such a host must send the security headers in [docs/headers.md](docs/headers.md).
 
 ## API client
 

@@ -96,8 +96,8 @@ jobs:
           test -n "$ready"
           curl -fsS http://127.0.0.1:8080/some/client/route | grep -q '<div id="app">'
           curl -fsS http://127.0.0.1:8080/config.json | grep -q '"font_set":"default"'
+          bash scripts/check-headers.sh http://127.0.0.1:8080/
           headers=$(curl -fsS -D - -o /dev/null http://127.0.0.1:8080/)
-          grep -qi 'content-security-policy' <<<"$headers"
           grep -qi 'cache-control: no-cache' <<<"$headers"
           # the stub answers 404 for /v1/, so 404 (not our 502) proves the proxy reached it by name
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/v1/)" = 404
@@ -109,11 +109,36 @@ jobs:
           grep -q '^HTTP/1.1 200' <<<"$up"
           grep -qi '^x-stub: 1' <<<"$up"
           grep -qi '^cache-control: no-store' <<<"$up"
-          ! grep -q '<div id="app">' <<<"$up"
+          if grep -q '<div id="app">' <<<"$up"; then exit 1; fi
           docker exec pyn-core touch /tmp/unready
           down=$(curl -sS -D - http://127.0.0.1:8080/readyz)
           grep -q '^HTTP/1.1 503' <<<"$down"
           grep -qi '^x-stub: 1' <<<"$down"
-          ! grep -q '<div id="app">' <<<"$down"
+          if grep -q '<div id="app">' <<<"$down"; then exit 1; fi
+          # at the edge the client's forwarded headers are replaced by the request's own
+          spoof=(-H 'X-Forwarded-Proto: https' -H 'X-Forwarded-Host: evil.example')
+          fwd=$(curl -sS "${spoof[@]}" http://127.0.0.1:8080/v1/)
+          grep -q '"proto": "http"' <<<"$fwd"
+          grep -q '"host": "127.0.0.1:8080"' <<<"$fwd"
+          # HSTS only over HTTPS, and a client's claim of HTTPS is not believed at the edge
+          h=$(curl -fsS -D - -o /dev/null "${spoof[@]}" http://127.0.0.1:8080/)
+          if grep -qi '^strict-transport-security' <<<"$h"; then exit 1; fi
+          # behind a trusted proxy its values pass through
+          docker run -d --name web-proxied --network smoke --read-only \
+            --tmpfs /tmp --tmpfs /etc/nginx/conf.d:uid=101,gid=101 --cap-drop ALL \
+            -e PYN_API_URL=http://pyn-core:8080 -e PYN_BEHIND_PROXY=true -p 8081:8080 pyn-web:ci
+          ready=
+          for _ in $(seq 20); do
+            curl -fs http://127.0.0.1:8081/nginx-health >/dev/null && ready=1 && break
+            sleep 1
+          done
+          test -n "$ready"
+          fwd=$(curl -sS "${spoof[@]}" http://127.0.0.1:8081/v1/)
+          grep -q '"proto": "https"' <<<"$fwd"
+          grep -q '"host": "evil.example"' <<<"$fwd"
+          h=$(curl -fsS -D - -o /dev/null "${spoof[@]}" http://127.0.0.1:8081/)
+          grep -qi '^strict-transport-security: max-age=31536000' <<<"$h"
+          h=$(curl -fsS -D - -o /dev/null http://127.0.0.1:8081/)
+          if grep -qi '^strict-transport-security' <<<"$h"; then exit 1; fi
           docker inspect --format '{{.State.Health.Status}}' web
           docker logs web

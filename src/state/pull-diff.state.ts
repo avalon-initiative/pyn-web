@@ -122,7 +122,7 @@ export function applyExpand(
 }
 
 // Viewed marks remember each file's blob, so a file that changes again shows as not viewed.
-const VIEWED_KEY = 'pyn.pull-viewed.'
+export const VIEWED_KEY = 'pyn.pull-viewed.'
 const LAYOUT_KEY = 'pyn.diff-layout'
 type ViewedMarks = Record<string, string>
 
