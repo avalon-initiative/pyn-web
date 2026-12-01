@@ -478,24 +478,81 @@ describe('pull request page', () => {
     ])
   })
 
-  it('follows full event pages and stops when the last id repeats', async () => {
-    const full = Array.from({ length: 100 }, (_, i) => ({
-      id: String(i),
+  const eventPage = (from: number, n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: String(from + i),
       kind: 'comment',
       actor: who('al'),
       at: '2026-11-01T11:00:00Z',
       body: 'x',
     }))
+  const eventUrls = (calls: { url: string }[]) =>
+    calls.map((c) => c.url).filter((u) => u.includes('/events?'))
+
+  it('loads only the first page of events and offers more when it came back full', async () => {
     const { w, calls } = await mountAt(
       '/acme/game/pulls/7',
       RepoPullView,
-      routes(detail(), (u) => (u.includes('/events?') ? full : undefined)),
+      routes(detail(), (u) => (u.includes('/events?') ? eventPage(0, 100) : undefined)),
     )
-    expect(calls.map((c) => c.url).filter((u) => u.includes('/events?'))).toEqual([
+    const page = w.findComponent(PynPullRequestPage)
+    expect(eventUrls(calls)).toEqual(['/v1/repos/acme/game/pulls/7/events?limit=100'])
+    expect(page.props('events')).toHaveLength(100)
+    expect(page.props('hasMoreEvents')).toBe(true)
+    expect(page.props('eventsMoreAt')).toBeUndefined()
+  })
+
+  it('offers no more after a short first page', async () => {
+    const { w } = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()))
+    expect(w.findComponent(PynPullRequestPage).props('hasMoreEvents')).toBe(false)
+  })
+
+  it('loads the next page after the last event and stops after a short one', async () => {
+    let release = () => {}
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u) =>
+        u.includes('after=99')
+          ? new Promise<Response>((done) => {
+              release = () => done(new Response(JSON.stringify(eventPage(100, 30))))
+            })
+          : u.includes('/events?')
+            ? eventPage(0, 100)
+            : undefined,
+      ),
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    page.vm.$emit('moreEvents')
+    await flushPromises()
+    expect(page.props('eventsBusy')).toBe(true)
+    page.vm.$emit('moreEvents')
+    release()
+    await flushPromises()
+    expect(eventUrls(calls)).toEqual([
       '/v1/repos/acme/game/pulls/7/events?limit=100',
       '/v1/repos/acme/game/pulls/7/events?after=99&limit=100',
     ])
-    expect(w.findComponent(PynPullRequestPage).props('events')).toHaveLength(200)
+    expect(page.props('events')).toHaveLength(130)
+    expect(page.props('events')!.at(-1)!.id).toBe('129')
+    expect(page.props('eventsBusy')).toBe(false)
+    expect(page.props('hasMoreEvents')).toBe(false)
+  })
+
+  it('stops offering more when the cursor does not move', async () => {
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u) => (u.includes('/events?') ? eventPage(0, 100) : undefined)),
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    page.vm.$emit('moreEvents')
+    await flushPromises()
+    expect(page.props('hasMoreEvents')).toBe(false)
+    page.vm.$emit('moreEvents')
+    await flushPromises()
+    expect(eventUrls(calls)).toHaveLength(2)
+    expect(page.props('events')).toHaveLength(100)
   })
 
   it('lists comments in the account order, oldest first by default', async () => {
