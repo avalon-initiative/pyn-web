@@ -11,7 +11,7 @@ const versions = computed(() => siteVersions(webVersion, props.serverVersion))
 
 <template>
   <PynSiteFooter
-    brand="pyn"
+    brand="PYN"
     brand-href="/"
     :tagline="MOTTO"
     :columns="columns"
