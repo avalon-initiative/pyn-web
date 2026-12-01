@@ -1095,10 +1095,13 @@ describe('pull request page', () => {
       RepoPullView,
       routes(detail(), (u) =>
         u.endsWith('/members')
-          ? [
-              { user: 'cy', role: 'writer', source: 'direct' },
-              { user: 'bob', role: 'writer', source: 'direct' },
-            ]
+          ? {
+              members: [
+                { user: 'cy', role: 'writer', source: 'direct' },
+                { user: 'bob', role: 'writer', source: 'direct' },
+              ],
+              next_after: null,
+            }
           : u.endsWith('/roles')
             ? [{ role: 'writer', permissions: ['read', 'checkin'] }]
             : u.includes('/reviewers')

@@ -16,7 +16,7 @@ import NotFoundView from './NotFoundView.vue'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
-import { listOrgMembers } from '../api/orgs'
+import { allOrgMembers } from '../api/orgs'
 import { addTeamMember, deleteTeam, getTeam, removeTeamMember, updateTeam } from '../api/teams'
 import { useAction } from '../state/action.state'
 import { orgKey } from '../state/context.state'
@@ -49,7 +49,7 @@ const load = async () => {
 }
 
 const loadMembers = async () => {
-  if (owner.value) orgMembers.value = (await listOrgMembers(name.value)).map((m) => m.user)
+  if (owner.value) orgMembers.value = (await allOrgMembers(name.value)).map((m) => m.user)
 }
 
 const change = (action: () => Promise<void>) =>

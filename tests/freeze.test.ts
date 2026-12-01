@@ -195,7 +195,11 @@ describe('gating', () => {
   describe('read-only components', () => {
     const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)))
     const route = (url: string) => {
-      if (url.endsWith('/members')) return json([{ user: 'bob', role: 'reader', source: 'direct' }])
+      if (url.endsWith('/members'))
+        return json({
+          members: [{ user: 'bob', role: 'reader', source: 'direct' }],
+          next_after: null,
+        })
       if (url.endsWith('/roles')) return json([{ role: 'reader', permissions: [] }])
       if (url.endsWith('/repo-policy')) return json(repoPolicy)
       return json([])

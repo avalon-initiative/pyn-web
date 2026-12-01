@@ -27,8 +27,12 @@ export interface RepoContext {
   org: Ref<OrgInfo | null>
   /** Whether the owner is frozen: writes are refused. */
   frozen: Ref<boolean>
-  /** Live locks, null until first read; the pages that read them keep it current. */
+  /** Some of the live locks, for the strip and the viewer's usage; null until first read. */
   locks: Ref<LockInfo[] | null>
+  /** How many live locks the repository has, undefined until it is read. */
+  lockCount: Ref<number | undefined>
+  /** Rereads the lock count and the strip's locks after one was taken or released. */
+  reloadLocks?: () => Promise<void>
   /** Every branch, newest first; ahead and behind only for the branch being compared. */
   branches: ComputedRef<BranchSummary[]>
   branchesLoading?: Ref<boolean>

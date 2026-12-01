@@ -29,7 +29,7 @@ function stub(star: (method: string) => Promise<Response>) {
     if (url.startsWith('/v1/owners/')) return json({ frozen: false })
     if (url.startsWith('/v1/orgs/')) return json({ code: 'org_not_found' }, 404)
     if (url.endsWith('/branches')) return json([{ name: 'main', default: true }])
-    if (url.endsWith('/locks')) return json([])
+    if (url.includes('/locks')) return json({ locks: [], next_after: null, live: 0 })
     return json({})
   })
   vi.stubGlobal('fetch', fetchMock)

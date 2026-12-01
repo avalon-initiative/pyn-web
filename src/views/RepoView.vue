@@ -30,6 +30,7 @@ import {
   listBranches,
   listForks,
   listLocks,
+  repoLockSummary,
   putStar,
   putWatch,
   repoMe,
@@ -53,6 +54,9 @@ import { useTags } from '../state/tags.state'
 import type { LockInfo, OrgInfo, RepoFact } from '@avalon-initiative/pyn-common-ui'
 import type { RepoDetails } from '../types/repo.types'
 
+const STRIP_LOCKS = 50
+const MAX_PAGE = 200
+const FORK_MENU = 10
 const route = useRoute()
 const router = useRouter()
 const { user, admin, requestSignIn } = inject(sessionKey)!
@@ -75,6 +79,7 @@ const repo = ref<RepoDetails | null>(null)
 const permissions = ref<string[]>([])
 const org = ref<OrgInfo | null>(null)
 const locks = ref<LockInfo[] | null>(null)
+const lockCount = ref<number | undefined>(undefined)
 const openPulls = ref<number | undefined>(undefined)
 const forks = ref<ForkLink[] | undefined>(undefined)
 const notFound = ref(false)
@@ -176,15 +181,20 @@ async function load() {
   })
 }
 
-// One request per repository visit; the Code and Locks pages refresh the list after that.
-async function loadLocks() {
+// The strip shows a page of holders, plus the viewer's own locks for the usage line.
+// A page that already read the locks (the Code page) is not overwritten by the visit's first read.
+async function loadLocks(again = false) {
   const t = target.value
   try {
-    const list = await everyPage(
-      (after) => listLocks(t, { after }),
-      (p) => p.locks,
-    )
-    if (t === target.value && locks.value === null) locks.value = list
+    const [summary, page, mine] = await Promise.all([
+      repoLockSummary(t),
+      listLocks(t, { limit: STRIP_LOCKS }),
+      signedOut.value ? null : listLocks(t, { filter: 'mine', limit: MAX_PAGE }),
+    ])
+    if (t !== target.value || (!again && lockCount.value !== undefined)) return
+    const seen = new Set(page.locks.map((l) => l.path))
+    locks.value = [...page.locks, ...(mine?.locks ?? []).filter((l) => !seen.has(l.path))]
+    lockCount.value = summary.live
   } catch {
     // The count is a convenience: no strip and no badge without it.
   }
@@ -200,17 +210,14 @@ async function loadPullCount() {
   }
 }
 
-// Only a repository with forks asks for them; the list only fills the Fork menu.
+// Only a repository with forks asks for them; the first page fills the Fork menu.
 async function loadForks() {
   const t = target.value
   forks.value = undefined
   if (!repo.value?.fork_count) return void (forks.value = [])
   try {
-    const list = await everyPage(
-      (after) => listForks(t, { after }),
-      (p) => p.repos,
-    )
-    if (t === target.value) forks.value = forkLinks(list)
+    const page = await listForks(t, { limit: FORK_MENU })
+    if (t === target.value) forks.value = forkLinks(page.repos)
   } catch {
     // Without the list the menu offers no existing forks.
   }
@@ -223,6 +230,7 @@ watch(
     star.sync(null)
     watching.sync(null)
     locks.value = null
+    lockCount.value = undefined
     openPulls.value = undefined
     load().then(() => {
       if (permissions.value.includes('read')) {
@@ -256,6 +264,8 @@ provide(repoKey, {
   org,
   frozen,
   locks,
+  lockCount,
+  reloadLocks: () => loadLocks(true),
   starCount: star.starCount,
   watcherCount: watching.watcherCount,
   ownerAvatar,
@@ -320,7 +330,7 @@ const ownerHref = computed(() => (org.value ? orgPath(owner.value) : `/${owner.v
       :owner-href="ownerHref"
       :owner-avatar-url="ownerAvatar"
       :icon-url="repo.icon_url ?? null"
-      :locked-count="locks?.length ?? 0"
+      :locked-count="lockCount ?? 0"
       :pull-count="openPulls"
       :lock-holders="lockHolders(locks ?? [])"
       :facts="facts"

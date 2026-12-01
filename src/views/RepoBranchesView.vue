@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { PynBranchDialog, PynBranchesPage, repoPath } from '@avalon-initiative/pyn-common-ui'
 import type { BranchListItem, BranchView } from '@avalon-initiative/pyn-common-ui'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { createBranch, deleteBranch, listBranches, renameBranch } from '../api/repos'
-import { everyPage } from '../api/paging'
+import { createBranch, deleteBranch, renameBranch } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { useBranchDialog } from '../state/branch-dialog.state'
+import { useBranchList } from '../state/branch-list.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
 import type { Branch } from '../types/repo.types'
@@ -23,24 +23,10 @@ const hrefs = computed(() => ({
   ...Object.fromEntries(VIEWS.map((v) => [v, `${base.value}?view=${v}`])),
 }))
 const writable = computed(() => canWrite(permissions.value.includes('checkin'), frozen.value))
-const branches = ref<Branch[]>([])
-const loading = ref(true)
+const list = useBranchList(target, view)
+const branches = list.items
 const { error, attempt } = useAction()
-let seq = 0
-
-async function load() {
-  const mine = ++seq
-  const t = target.value
-  loading.value = true
-  await attempt(async () => {
-    const list = await everyPage(
-      (after) => listBranches(t, { after }),
-      (p) => p.branches,
-    )
-    if (mine === seq) branches.value = list
-  })
-  if (mine === seq) loading.value = false
-}
+const loading = computed(() => !list.loaded.value && !list.error.value)
 
 const items = computed<BranchListItem[]>(() =>
   branches.value.map((b) => {
@@ -64,7 +50,7 @@ const names = (keep: (b: Branch) => boolean | undefined) =>
 const yours = computed(() => (session?.user.value ? names((b) => b.yours) : undefined))
 
 async function reload() {
-  await load()
+  await list.refresh()
   await reloadBranches?.()
 }
 
@@ -85,12 +71,6 @@ function rename(name: string, newName: string) {
     await reload()
   })
 }
-
-onMounted(load)
-watch(target, () => {
-  branches.value = []
-  void load()
-})
 </script>
 
 <template>
@@ -106,8 +86,11 @@ watch(target, () => {
     :can-delete="writable"
     :can-rename="writable"
     :loading="loading"
-    :error="error || undefined"
+    :error="error || list.error.value || undefined"
+    :has-more="!!list.next.value"
+    :busy="list.busy.value"
     :default-branch="branches.find((b) => b.default)?.name"
+    @more="list.more"
     @new-branch="dialog.openCreate()"
     @delete="dialog.openDelete"
     @rename="rename"

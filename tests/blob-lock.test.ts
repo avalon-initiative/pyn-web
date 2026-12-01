@@ -43,7 +43,14 @@ async function open(
       if (url.includes('/policy')) return json({ paths: [] })
       if (url.includes('/content')) return Promise.resolve(new Response(new Uint8Array([1])))
       if (url.endsWith('/checkout')) return lockReply()
-      if (url.endsWith('/locks')) return json({ locks: shared.live ?? [], next_after: null })
+      if (url.endsWith('/locks/summary')) return json({ live: (shared.live ?? []).length })
+      if (url.includes('/locks?path='))
+        return json({
+          locks: (shared.live ?? []).filter((l) =>
+            url.includes(`path=${(l as { path: string }).path}&`),
+          ),
+          next_after: null,
+        })
       return json({})
     }),
   )
@@ -57,6 +64,7 @@ async function open(
           target: ref({ owner: 'acme', name: 'game' }),
           repo: ref(shared.repo ?? null),
           locks: ref(shared.locks ?? null),
+          lockCount: ref(undefined),
           permissions: ref(permissions),
           frozen: ref(frozen),
         },
@@ -136,10 +144,11 @@ describe('file view locking', () => {
     })
     view.vm.$emit('lock')
     await flushPromises()
-    expect(calls.some((c) => c.url.endsWith('/locks'))).toBe(true)
+    expect(calls.some((c) => c.url.includes('/locks?path=a.bin'))).toBe(true)
+    expect(calls.every((c) => !c.url.endsWith('/locks'))).toBe(true)
     expect(view.props('lockLimit')?.held.map((h: { path: string }) => h.path)).toEqual([
-      'a.bin',
       'b.bin',
+      'a.bin',
     ])
   })
 

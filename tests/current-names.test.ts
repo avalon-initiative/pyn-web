@@ -20,7 +20,7 @@ const identity = {
 async function view(component: object, body: unknown, url: string) {
   vi.stubGlobal(
     'fetch',
-    vi.fn((u: string) => Promise.resolve(reply(String(u).endsWith('/invites') ? [] : body))),
+    vi.fn((u: string) => Promise.resolve(reply(/\/(invites|roles)$/.test(String(u)) ? [] : body))),
   )
   const router = makeRouter(createMemoryHistory())
   await router.push(url)
@@ -190,7 +190,10 @@ describe('current author names', () => {
     expect(locks.text()).toContain('Alicia Rivera')
     const members = await view(
       RepoMembersView,
-      [{ user: 'alice', role: 'writer', source: 'direct', identity }],
+      {
+        members: [{ user: 'alice', role: 'writer', source: 'direct', identity }],
+        next_after: null,
+      },
       '/alice/game/settings/members',
     )
     expect(members.text()).toContain('Alicia Rivera')

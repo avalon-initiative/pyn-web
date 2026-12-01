@@ -142,10 +142,13 @@ describe('organization home', () => {
   const studio = { id: 'o1', name: 'studio', created_at: '2026-01-01T00:00:00Z', role: 'member' }
   const urls = {
     '/v1/repos': { repos: [repo('studio', 'game')], next_after: null },
-    '/v1/orgs/studio/members': [
-      { user: 'ada', role: 'owner', identity: { user: 'ada', display_name: 'Ada' } },
-      { user: 'bob', role: 'member' },
-    ],
+    '/v1/orgs/studio/members': {
+      members: [
+        { user: 'ada', role: 'owner', identity: { user: 'ada', display_name: 'Ada' } },
+        { user: 'bob', role: 'member' },
+      ],
+      next_after: null,
+    },
   }
 
   it('shows the people to a member, with the link to all of them', async () => {

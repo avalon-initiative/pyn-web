@@ -16,17 +16,16 @@ import {
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listOrgMembers } from '../api/orgs'
-import { describeError } from '../api/client'
-import { getProfile, listStarred } from '../api/profile'
+import { getProfile } from '../api/profile'
 import type { PublicProfile } from '../api/profile'
-import { fetchContent, fetchTree, listRepos } from '../api/repos'
-import { everyPage } from '../api/paging'
+import { fetchContent, fetchTree, getRepo } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { orgKey, sessionKey } from '../state/context.state'
 import { loadProfileReadme, peopleOf } from '../state/profile-readme.state'
 import { refusedSignedOut } from '../state/public.state'
 import { signInHref } from '../state/sign-in.state'
 import { repoRows, sortRepos } from '../state/repo.state'
+import { useRepoList, useStarred } from '../state/repo-list.state'
 import { topLanguages, topTopics } from '../state/repo-about.state'
 import OwnerUsagePanel from './OwnerUsagePanel.vue'
 import type { PersonEntry, ReadmeDoc } from '@avalon-initiative/pyn-common-ui'
@@ -36,9 +35,20 @@ const { name, org } = inject(orgKey)!
 const self = inject(sessionKey)!.user
 const router = useRouter()
 const route = useRoute()
-const repos = ref<RepoDetails[]>([])
-const starred = ref<RepoDetails[] | undefined>()
-const starredError = ref('')
+const PEOPLE_SHOWN = 12
+const orgRepos = useRepoList(name)
+const starredList = useStarred(name)
+const ownRepos = ref<RepoDetails[]>([])
+const repos = computed(() => (org.value ? orgRepos.items.value : ownRepos.value))
+const hasMore = computed(() =>
+  current.value === 'stars' ? !!starredList.next.value : !!orgRepos.next.value,
+)
+const moreBusy = computed(() =>
+  current.value === 'stars' ? starredList.busy.value : orgRepos.busy.value,
+)
+const starred = computed(() => (starredList.loaded.value ? starredList.items.value : undefined))
+// A failed first page; a failed later page leaves the loaded ones showing.
+const starredError = computed(() => (starredList.loaded.value ? '' : starredList.error.value))
 const rows = computed(() => repoRows(repos.value))
 const starredRows = computed(() => starred.value && repoRows(starred.value))
 const languages = computed(() => topLanguages(repos.value))
@@ -65,36 +75,39 @@ watch(
     loaded.value = false
     gated.value = false
     profile.value = null
-    starred.value = undefined
-    starredError.value = ''
+    orgRepos.reset()
+    starredList.reset()
+    ownRepos.value = []
     people.value = []
     readme.value = null
     await attempt(async () => {
       try {
+        let profileRepo: RepoDetails[] = repos.value
         if (org.value) {
-          repos.value = sortRepos(
-            await everyPage(
-              (after) => listRepos(name.value, { after }),
-              (p) => p.repos,
-            ),
-          )
+          await orgRepos.load()
+          if (orgRepos.failure.value) throw orgRepos.failure.value
+          profileRepo = orgRepos.items.value
+          // The profile repository is named like the owner, which may lie past the first page.
+          if (orgRepos.next.value && !profileRepo.some((r) => r.name === name.value))
+            profileRepo = await getRepo({ owner: name.value, name: name.value }).then(
+              (r) => [r],
+              () => [],
+            )
           if (org.value.role)
-            people.value = peopleOf(await listOrgMembers(name.value).catch(() => []))
+            people.value = peopleOf(
+              (
+                await listOrgMembers(name.value, { limit: PEOPLE_SHOWN }).catch(() => ({
+                  members: [],
+                }))
+              ).members,
+            )
         } else {
           profile.value = await getProfile(name.value)
-          repos.value = sortRepos(profile.value.repositories)
-          starred.value = await everyPage(
-            (before) => listStarred(name.value, { before }),
-            (p) => p.repos,
-          ).then(
-            (list) => list.map((s) => s.repo),
-            (e: unknown) => {
-              starredError.value = describeError(e)
-              return undefined
-            },
-          )
+          ownRepos.value = sortRepos(profile.value.repositories)
+          profileRepo = ownRepos.value
+          await starredList.load()
         }
-        readme.value = await loadProfileReadme(name.value, repos.value, readers)
+        readme.value = await loadProfileReadme(name.value, profileRepo, readers)
       } catch (e) {
         if (!self.value && refusedSignedOut(e)) gated.value = true
         else throw e
@@ -120,10 +133,14 @@ watch(
       :username="profile.user"
       :current="current"
       :self="profile.user === self"
-      :stars="starredError ? null : starred?.length"
+      :stars="starredError ? null : (profile.starred_count ?? starred?.length)"
       :starred-repos="starredRows"
       :repos="rows"
+      :repository-count="profile.repository_count"
+      :has-more="hasMore"
+      :busy="moreBusy"
       :orgs="profile.organizations"
+      @more="(l) => l === 'starred' && starredList.more()"
     >
       <template #profile>
         <PynProfileHeader
@@ -168,10 +185,13 @@ watch(
     <PynOrgHome
       v-else-if="!current"
       :repos="rows"
+      :has-more="hasMore"
+      :busy="moreBusy"
       :people="people"
       :people-href="org?.role ? orgPath(name, 'members') : undefined"
       :languages="languages.length ? languages : undefined"
       :topics="topics.length ? topics : undefined"
+      @more="orgRepos.more"
     >
       <template v-if="readme" #readme>
         <PynReadme :readme="readme" :owner="name" :name="name" />
@@ -193,7 +213,14 @@ watch(
         />
       </template>
     </PynOrgHome>
-    <PynRepoList v-else-if="repos.length" boxed :repos="rows">
+    <PynRepoList
+      v-else-if="repos.length"
+      boxed
+      :repos="rows"
+      :has-more="hasMore"
+      :busy="moreBusy"
+      @more="orgRepos.more"
+    >
       <template v-if="mine" #actions>
         <PynViewAction :href="newRepo" primary>New repository</PynViewAction>
       </template>

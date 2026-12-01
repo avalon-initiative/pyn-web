@@ -2,14 +2,14 @@
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
-import { everyPage } from '../api/paging'
 import {
   checkout,
   createBranch,
   fetchContent,
   fetchPolicy,
   fetchTree,
-  listLocks,
+  lockOn,
+  repoLockSummary,
 } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
@@ -47,6 +47,7 @@ const {
   target,
   repo,
   locks,
+  lockCount,
   permissions,
   frozen,
   branches,
@@ -188,16 +189,27 @@ watch([path, branch], () => {
   void poll.run()
 })
 
+// Rereads the one lock on `p` and the count, leaving the rest of the shared list as it was.
+async function syncLock(p: string) {
+  try {
+    const [now, summary] = await Promise.all([
+      lockOn(target.value, p),
+      repoLockSummary(target.value),
+    ])
+    locks.value = [...(locks.value ?? []).filter((l) => l.path !== p), ...(now ? [now] : [])]
+    lockCount.value = summary.live
+  } catch {
+    // The strip catches up on the next visit.
+  }
+}
+
 const lock = () =>
   attempt(async () => {
     try {
       await checkout(target.value, path.value, baseCommit.value, branch.value)
     } finally {
       await poll.run()
-      locks.value = await everyPage(
-        (after) => listLocks(target.value, { after }),
-        (p) => p.locks,
-      ).catch(() => locks.value)
+      await syncLock(path.value)
     }
   })
 

@@ -2,44 +2,37 @@
 import { PynViewHeader, PynWatchedRepos, repoSlug } from '@avalon-initiative/pyn-common-ui'
 import type { RepoRef, WatchLevel } from '@avalon-initiative/pyn-common-ui'
 import { computed, onMounted, ref } from 'vue'
-import { deleteWatch, listWatching, putWatch } from '../api/repos'
-import { everyPage } from '../api/paging'
+import { deleteWatch, putWatch } from '../api/repos'
 import { useAction } from '../state/action.state'
-import { watchedItems, withLevel } from '../state/watching.state'
-import type { WatchedRepo } from '../types/repo.types'
+import { useWatching, watchedItems, withLevel } from '../state/watching.state'
 
-const list = ref<WatchedRepo[]>([])
-const loaded = ref(false)
+const list = useWatching()
+const loaded = list.loaded
 const pending = ref<string | null>(null)
 const { error, attempt } = useAction()
-const rows = computed(() => watchedItems(list.value, pending.value))
+const rows = computed(() => watchedItems(list.items.value, pending.value))
 
 async function change(repo: RepoRef, call: () => Promise<{ level: WatchLevel | null }>) {
   if (pending.value) return
   pending.value = repoSlug(repo)
   await attempt(async () => {
-    list.value = withLevel(list.value, repo, (await call()).level)
+    list.items.value = withLevel(list.items.value, repo, (await call()).level)
   })
   pending.value = null
 }
 
-onMounted(async () => {
-  await attempt(async () => {
-    list.value = await everyPage(
-      (before) => listWatching({ before }),
-      (p) => p.repos,
-    )
-  })
-  loaded.value = true
-})
+onMounted(list.load)
 </script>
 
 <template>
   <PynViewHeader title="Watching" />
   <PynWatchedRepos
     :repos="rows"
-    :loading="!loaded"
-    :error="error || undefined"
+    :loading="!loaded && !list.error.value"
+    :error="error || list.error.value || undefined"
+    :has-more="!!list.next.value"
+    :busy="list.busy.value"
+    @more="list.more"
     @level="(repo, level) => change(repo, () => putWatch(repo, level))"
     @unwatch="(repo) => change(repo, () => deleteWatch(repo))"
   />

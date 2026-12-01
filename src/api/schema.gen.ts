@@ -1030,6 +1030,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/me/locks/summary': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['my_lock_summary']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/me/notices': {
     parameters: {
       query?: never
@@ -2294,6 +2310,23 @@ export interface paths {
     }
     /** Lock changes of the repository after a cursor, oldest first. Waits up to `wait` seconds for one when there is none, or less when the server starts shutting down. A caller with no role sees no holder, actor or reason. */
     get: operations['lock_events']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/locks/summary': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    get: operations['lock_summary']
     put?: never
     post?: never
     delete?: never
@@ -4845,6 +4878,12 @@ export interface components {
      * @enum {string}
      */
     MemberCreation: 'none' | 'private' | 'both'
+    MemberPage: {
+      /** @description Ordered by user name. */
+      members: components['schemas']['Member'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+    }
     /**
      * @description What decides a member's effective role.
      * @enum {string}
@@ -5003,6 +5042,19 @@ export interface components {
       /** @description Pass as `after` to fetch the next page; null on the last page. */
       next_after: string | null
     }
+    /** @description The caller's lock counts, without the list: what `GET /v1/me/locks` lists in all. */
+    MyLockSummary: {
+      /**
+       * Format: int64
+       * @description Of `held`, the leases that end within the hour.
+       */
+      expiring_within_hour: number
+      /**
+       * Format: int64
+       * @description The caller's live locks.
+       */
+      held: number
+    }
     /** @description A message for the account, shown by the web app until dismissed. */
     Notice: {
       /** Format: date-time */
@@ -5045,6 +5097,12 @@ export interface components {
       identity?: components['schemas']['PublicIdentity'] | null
       role: components['schemas']['OrgRole']
       user: string
+    }
+    OrgMemberPage: {
+      /** @description Ordered by user name. */
+      members: components['schemas']['OrgMember'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
     }
     /** @description What an organization shows about itself. */
     OrgProfile: {
@@ -5556,6 +5614,12 @@ export interface components {
        * @description How many repositories are listed.
        */
       repository_count: number
+      /**
+       * Format: int64
+       * @description How many repositories the user starred that the caller may see: what `GET /v1/users/{user}/starred` lists in
+       *     all, 0 when the profile hides its stars from the caller.
+       */
+      starred_count?: number
       user: string
     }
     /** @description A commit of a pull request's range, oldest first. */
@@ -6148,6 +6212,14 @@ export interface components {
       name: string
       /** @description An http or https link of at most 200 bytes, without credentials. */
       url: string
+    }
+    /** @description A repository's lock count, without the list. */
+    RepoLockSummary: {
+      /**
+       * Format: int64
+       * @description Live locks in the repository.
+       */
+      live: number
     }
     RepoPage: {
       /** @description Pass as `after` to fetch the next page; null on the last page. */
@@ -10702,6 +10774,34 @@ export interface operations {
       }
     }
   }
+  my_lock_summary: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description how many locks `GET /v1/me/locks` lists in all, and how many of those leases end within the hour */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MyLockSummary']
+        }
+      }
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   notices: {
     parameters: {
       query?: never
@@ -12219,7 +12319,12 @@ export interface operations {
   }
   org_list_members: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description return members after this user name */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
       header?: never
       path: {
         /** @description the organization's name */
@@ -12235,7 +12340,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['OrgMember'][]
+          'application/json': components['schemas']['OrgMemberPage']
         }
       }
       /** @description not_org_member, or a token without the organization grant */
@@ -15616,8 +15721,10 @@ export interface operations {
   list_locks: {
     parameters: {
       query?: {
-        /** @description `mine`: only the caller's locks (none without a sign-in); `expiring`: only leases ending within the server's `lock.expiring` lead (30 minutes by default); every live lock if omitted */
+        /** @description `mine`: only the caller's locks (none without a sign-in); `expiring`: only leases ending within the server's `lock.expiring` lead (30 minutes by default); `stale`: leases that ran out and are not yet swept, instead of live locks; every live lock if omitted */
         filter?: string
+        /** @description only the lock on this path: a page of at most one lock */
+        path?: string
         /** @description return locks after this path */
         after?: string
         /** @description page size, default 50, max 200 */
@@ -15643,7 +15750,7 @@ export interface operations {
           'application/json': components['schemas']['LockPage']
         }
       }
-      /** @description invalid_request for an unknown filter, or invalid_path for a malformed `after` */
+      /** @description invalid_request for an unknown filter, or invalid_path for a malformed `path` or `after` */
       400: {
         headers: {
           [name: string]: unknown
@@ -15694,6 +15801,31 @@ export interface operations {
       }
     }
   }
+  lock_summary: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the repository's live lock count, without the list */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RepoLockSummary']
+        }
+      }
+    }
+  }
   repo_me: {
     parameters: {
       query?: never
@@ -15729,7 +15861,12 @@ export interface operations {
   }
   repo_list_members: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description return members after this user name */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
       header?: never
       path: {
         /** @description The namespace that owns the repository. */
@@ -15747,7 +15884,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['Member'][]
+          'application/json': components['schemas']['MemberPage']
         }
       }
     }

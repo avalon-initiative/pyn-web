@@ -29,7 +29,7 @@ const source = {
 function stub(info: Record<string, unknown>) {
   const fetchMock = vi.fn((url: string) => {
     if (url === '/v1/repos/acme/game') return json({ ...source, ...info })
-    if (url === '/v1/repos/acme/game/forks')
+    if (url.startsWith('/v1/repos/acme/game/forks'))
       return json({
         repos: [
           { ...source, owner: 'bob', name: 'game', fork_of: { owner: 'acme', name: 'game' } },
@@ -81,7 +81,7 @@ async function show(user: string, info: Record<string, unknown> = {}) {
 }
 
 const forkCalls = (m: ReturnType<typeof stub>) =>
-  m.mock.calls.filter(([u]) => u === '/v1/repos/acme/game/forks')
+  m.mock.calls.filter(([u]) => String(u).startsWith('/v1/repos/acme/game/forks'))
 
 describe('Fork in the repository header', () => {
   afterEach(() => vi.unstubAllGlobals())

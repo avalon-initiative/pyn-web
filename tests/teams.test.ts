@@ -249,10 +249,13 @@ describe('team views', () => {
       if (k.startsWith('GET /v1/orgs/studio/teams/'))
         return json({ code: 'team_not_found', message: 'm' }, 404)
       if (k === 'GET /v1/orgs/studio/members')
-        return json([
-          { user: 'alice', role: 'owner' },
-          { user: 'bob', role: 'member' },
-        ])
+        return json({
+          members: [
+            { user: 'alice', role: 'owner' },
+            { user: 'bob', role: 'member' },
+          ],
+          next_after: null,
+        })
       if (k.startsWith('PUT') || k.startsWith('DELETE'))
         return Promise.resolve(new Response(null, { status: 204 }))
       return undefined
@@ -289,7 +292,8 @@ describe('team views', () => {
     let current = teams[0]
     stub((k) => {
       if (k === 'GET /v1/orgs/studio/teams/artists') return json(current)
-      if (k === 'GET /v1/orgs/studio/members') return json([{ user: 'alice', role: 'owner' }])
+      if (k === 'GET /v1/orgs/studio/members')
+        return json({ members: [{ user: 'alice', role: 'owner' }], next_after: null })
       if (k.startsWith('PUT')) return Promise.resolve(new Response(null, { status: 204 }))
       return undefined
     })
@@ -344,10 +348,13 @@ describe('team views', () => {
     })
     const routes = (k: string) => {
       if (k === 'GET /v1/repos/studio/game/members')
-        return json([
-          { user: 'alice', role: 'admin', source: 'org_owner' },
-          { user: 'bob', role: 'reader', source: 'direct' },
-        ])
+        return json({
+          members: [
+            { user: 'alice', role: 'admin', source: 'org_owner' },
+            { user: 'bob', role: 'reader', source: 'direct' },
+          ],
+          next_after: null,
+        })
       if (k === 'GET /v1/repos/studio/game/roles')
         return json([
           { role: 'reader', permissions: [] },
@@ -404,10 +411,13 @@ describe('team views', () => {
           }
           if (url === '/v1/repos/studio/game/base-role') return json({ role: base })
           if (key === 'GET /v1/repos/studio/game/members')
-            return json([
-              { user: 'bob', role: 'reader', source: 'direct' },
-              ...(base ? [{ user: 'carol', role: base, source: 'base' }] : []),
-            ])
+            return json({
+              members: [
+                { user: 'bob', role: 'reader', source: 'direct' },
+                ...(base ? [{ user: 'carol', role: base, source: 'base' }] : []),
+              ],
+              next_after: null,
+            })
           return routes(key) ?? json([])
         }),
       )

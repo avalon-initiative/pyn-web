@@ -18,6 +18,7 @@ import type {
 } from '@avalon-initiative/pyn-common-ui'
 import type { Schemas } from './schema'
 import { api, call } from './http'
+import { everyPage } from './paging'
 
 const org_ = (org: string) => ({ params: { path: { org } } })
 const rule = (org: string, r: RuleRef) => ({ params: { path: { org, ...r } } })
@@ -36,8 +37,16 @@ export const deleteOrg = (org: string) => call<void>(api.DELETE('/v1/orgs/{org}'
 export const listOrgAudit = (org: string, before?: number) =>
   call<AuditPage>(api.GET('/v1/orgs/{org}/audit', { params: { path: { org }, query: { before } } }))
 
-export const listOrgMembers = (org: string) =>
-  call<OrgMember[]>(api.GET('/v1/orgs/{org}/members', org_(org)))
+export const listOrgMembers = (org: string, query: { after?: string; limit?: number } = {}) =>
+  call<Schemas['OrgMemberPage']>(
+    api.GET('/v1/orgs/{org}/members', { params: { path: { org }, query } }),
+  )
+
+export const allOrgMembers = (org: string): Promise<OrgMember[]> =>
+  everyPage(
+    (after) => listOrgMembers(org, { after }),
+    (p) => p.members,
+  )
 
 export type AddOutcome = { invited: OrgInvitation } | { added: OrgMember }
 

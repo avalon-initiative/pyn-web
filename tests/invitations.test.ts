@@ -86,7 +86,8 @@ describe('OrgMembersView invitations', () => {
     return w
   }
   const route: Handler = (method, url) => {
-    if (url.endsWith('/members') && method === 'GET') return json(orgMembers)
+    if (url.endsWith('/members') && method === 'GET')
+      return json({ members: orgMembers, next_after: null })
     if (url.endsWith('/invitations') && method === 'GET') return json([invitations[0]])
     return undefined
   }

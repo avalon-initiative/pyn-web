@@ -117,7 +117,7 @@ describe('repository rows', () => {
       repos: [described({ languages: [{ name: 'Rust', bytes: 10 }], topics: ['game'] })],
       next_after: null,
     })
-    vi.mocked(orgsApi.listOrgMembers).mockResolvedValue([])
+    vi.mocked(orgsApi.listOrgMembers).mockResolvedValue({ members: [], next_after: null })
     const w = mount(OwnerView, {
       global: {
         plugins: [makeRouter(createMemoryHistory())],
@@ -161,7 +161,7 @@ describe('repository rows', () => {
 
   it('leave the organization rail sections out without data', async () => {
     vi.mocked(reposApi.listRepos).mockResolvedValue({ repos: sampleRepos, next_after: null })
-    vi.mocked(orgsApi.listOrgMembers).mockResolvedValue([])
+    vi.mocked(orgsApi.listOrgMembers).mockResolvedValue({ members: [], next_after: null })
     const w = mount(OwnerView, {
       global: {
         plugins: [makeRouter(createMemoryHistory())],

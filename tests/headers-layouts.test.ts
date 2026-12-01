@@ -65,6 +65,10 @@ function stubServer(o: Options = {}) {
           ],
           next_after: null,
         })
+      if (path === '/v1/repos/acme/game/locks/summary')
+        return o.locks === null
+          ? json({ code: 'x' }, 500)
+          : json({ live: (o.locks ?? summary.locks).length })
       if (path === '/v1/repos/acme/game/locks')
         return o.locks === null
           ? json({ code: 'x' }, 500)
@@ -140,7 +144,7 @@ describe('repository page header', () => {
     expect(shell.props('lockHolders')).toEqual(['jamie', 'bob'])
     expect(w.find('[data-lock-strip]').exists()).toBe(true)
     expect(w.find('[aria-hidden="true"][data-count]').text()).toBe('2')
-    expect(calls.filter((c) => c === '/v1/repos/acme/game/locks')).toHaveLength(1)
+    expect(calls.filter((c) => c === '/v1/repos/acme/game/locks/summary')).toHaveLength(1)
   })
 
   it('shows neither without locks or when the lock request fails', async () => {

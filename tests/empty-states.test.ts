@@ -146,7 +146,7 @@ describe('owner page', () => {
     }) as never
 
   beforeEach(() => {
-    vi.mocked(orgsApi.listOrgMembers).mockResolvedValue([])
+    vi.mocked(orgsApi.listOrgMembers).mockResolvedValue({ members: [], next_after: null })
     vi.mocked(profileApi.listStarred).mockResolvedValue({ repos: [], next_before: null })
   })
 
