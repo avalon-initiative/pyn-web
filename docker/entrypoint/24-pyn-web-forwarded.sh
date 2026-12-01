@@ -1,6 +1,7 @@
 #!/bin/sh
 # Writes the http-level maps that pick the X-Forwarded-Proto and X-Forwarded-Host sent to the API (PYN_BEHIND_PROXY).
 # At the edge the client's own headers are replaced; only behind a trusted proxy are its values kept.
+# Also maps the HSTS header (PYN_HSTS_MAX_AGE), sent only when that scheme is https.
 set -eu
 
 out=${PYN_FORWARDED_OUT:-/etc/nginx/conf.d/pyn-forwarded.conf}
@@ -12,6 +13,13 @@ case "$behind" in
   *)
     echo "pyn-web: PYN_BEHIND_PROXY '$behind' is not true or false, replacing forwarded headers" >&2
     behind=false ;;
+esac
+
+max_age=${PYN_HSTS_MAX_AGE:-31536000}
+case "$max_age" in
+  ''|*[!0-9]*)
+    echo "pyn-web: PYN_HSTS_MAX_AGE '$max_age' is not a number of seconds, using 31536000" >&2
+    max_age=31536000 ;;
 esac
 
 if [ "$behind" = true ]; then
@@ -37,3 +45,10 @@ map $http_host $pyn_host {
 }
 CONF
 fi
+
+cat >> "$out" <<CONF
+map \$pyn_proto \$pyn_hsts {
+    https   "max-age=$max_age";
+    default "";
+}
+CONF

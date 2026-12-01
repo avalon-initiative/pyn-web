@@ -48,6 +48,21 @@ describe('24-pyn-web-forwarded.sh', () => {
     expect(edge(r.conf)).toBe(true)
   })
 
+  it('maps HSTS for https only, with the configured age', () => {
+    const hsts = (conf: string) =>
+      /map \$pyn_proto \$pyn_hsts \{\s+https\s+"max-age=(\d+)";\s+default "";\s+\}/.exec(conf)?.[1]
+    for (const behind of ['false', 'true']) {
+      expect(hsts(run({ PYN_BEHIND_PROXY: behind }).conf)).toBe('31536000')
+      expect(hsts(run({ PYN_BEHIND_PROXY: behind, PYN_HSTS_MAX_AGE: '0' }).conf)).toBe('0')
+    }
+    for (const bad of ['1y', '-1', '1; includeSubDomains', '']) {
+      const r = run({ PYN_HSTS_MAX_AGE: bad })
+      expect(r.status).toBe(0)
+      expect(hsts(r.conf)).toBe('31536000')
+      if (bad) expect(r.stderr).toContain('PYN_HSTS_MAX_AGE')
+    }
+  })
+
   it('fails when the output cannot be written', () => {
     const r = spawnSync('sh', [script], {
       env: { PATH: process.env.PATH ?? '', PYN_FORWARDED_OUT: join(dir, 'no', 'such', 'f.conf') },

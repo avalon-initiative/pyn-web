@@ -16,6 +16,7 @@ ENV PYN_API_URL=http://pyn-core:7878 \
     PYN_FONT_SET=default \
     PYN_SUPPORT=true \
     PYN_BEHIND_PROXY=false \
+    PYN_HSTS_MAX_AGE=31536000 \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
     NGINX_ENVSUBST_FILTER="^(PYN_API_URL|NGINX_LOCAL_RESOLVERS)"
 COPY docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template
