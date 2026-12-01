@@ -2000,6 +2000,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/repos/{owner}/{name}/commits/{commit}/diff': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     *     A commit's changes against its first parent (a root commit's paths all added), shaped and capped as `/diff`.
+     */
+    get: operations['commit_diff']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/repos/{owner}/{name}/compare': {
     parameters: {
       query?: never
@@ -2084,8 +2104,8 @@ export interface paths {
     get?: never
     put?: never
     /**
-     * The negotiation of `/fetch` answered with one pack: the branch heads, then every missing commit after its trees,
-     *     then the blobs at or under 1 MiB of `blobs_at` that `blobs_since` lacks.
+     * The negotiation of `/fetch` answered with one pack: the branch heads (and with `files` the files of `blobs_at`), then
+     *     every missing commit after its trees, then the blobs at or under 1 MiB of `blobs_at` that `blobs_since` lacks.
      */
     post: operations['fetch_packed']
     delete?: never
@@ -2422,6 +2442,26 @@ export interface paths {
     get?: never
     put?: never
     post: operations['missing_objects']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/objects/packed': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Stores the blobs, chunks and assemblies of a pack as they arrive, as `PUT .../objects` would: the part of a
+     *     push that does not fit the request size a client keeps to.
+     */
+    post: operations['store_packed']
     delete?: never
     options?: never
     head?: never
@@ -4013,6 +4053,16 @@ export interface components {
       tree: string
       verification?: components['schemas']['SignatureVerification'] | null
     }
+    /** @description One commit's changes against its first parent, with line hunks. */
+    CommitDiff: {
+      commit: string
+      /** @description Ordered by path. */
+      files: components['schemas']['DiffFile'][]
+      /** @description The first parent the changes are measured from; null for a root commit, whose paths are all added. */
+      parent: string | null
+      /** @description More paths changed than listed. */
+      truncated: boolean
+    }
     /** @description The email recorded on the commits the server makes for the account. Only the account's owner sees this. */
     CommitEmail: {
       /** @description The address commits carry now. */
@@ -5176,21 +5226,38 @@ export interface components {
       repositories: components['schemas']['RepoUsage'][]
       usage: components['schemas']['Usage']
     }
+    /** @description A meta frame after the first of a packed fetch: the next files of `blobs_at`, by path. */
+    PackedFetchFiles: {
+      /** @description Each path with its revision, mode and file mode at `blobs_at`, and its live lock. */
+      files: components['schemas']['FileEntry'][]
+      /** @description Another page of files follows. */
+      more: boolean
+    }
     /** @description The JSON of the first frame of a packed fetch. */
     PackedFetchMeta: {
       /** @description The commit `blobs_at` named; null without one. */
       blobs_at?: string | null
+      /**
+       * @description With `files`: `PackedFetchFiles` frames follow this one, the last with `more` false; false when the server does
+       *     not list them.
+       */
+      files?: boolean
       /** @description Each wanted branch with the head the fetch is pinned to. */
       refs: components['schemas']['FetchRef'][]
     }
     /** @description A packed fetch: the JSON fetch's negotiation, answered with one pack of every missing commit and tree, and blobs. */
     PackedFetchRequest: {
-      /** @description A wanted branch, or a commit id, whose files at or under 1 MiB are sent as blobs; none when omitted. */
+      /**
+       * @description A wanted branch, or a commit id, whose files at or under 1 MiB are sent as blobs; none when omitted.
+       *     `refs/heads/<name>` names only a branch: `branch_not_found` when it is not a wanted one.
+       */
       blobs_at?: string | null
       /** @description A commit whose files the client already has, so their blobs are left out; ignored when the repository lacks it. */
       blobs_since?: string | null
       /** @description The branches to fetch; every branch if empty. */
       branches?: string[]
+      /** @description With `blobs_at`: also list every file of that commit, as `/files` would, in meta frames after the first. */
+      files?: boolean
       /** @description Commits the client already has, normally its branch heads; ids the repository does not know are ignored. */
       haves?: string[]
     }
@@ -5743,6 +5810,18 @@ export interface components {
        */
       review?: number | null
     }
+    PushCounts: {
+      /**
+       * Format: int64
+       * @description Commits the push added to the branch.
+       */
+      commits: number
+      /**
+       * Format: int64
+       * @description Revisions the commits made, deletions included.
+       */
+      revisions: number
+    }
     /** @description One git object of a push: its id and its body (the bytes after git's `<kind> <length>` header), base64. */
     PushObject: {
       data: string
@@ -5762,16 +5841,37 @@ export interface components {
     }
     PushResponse: {
       branch: string
+      counts?: components['schemas']['PushCounts'] | null
       /** @description The push created the branch; omitted when it already existed. */
       created?: boolean
       /** @description The branch's head commit after the push. */
       head: string
+      /**
+       * @description With `revisions=paths`: each path the push changed, at its last revision in the push, by path; `revisions` is
+       *     then empty. Omitted otherwise.
+       */
+      paths?: components['schemas']['PushedPath'][]
       /** @description Live locks that a policy file in the push released because their paths became shared; omitted when there are none. */
       released_locks?: components['schemas']['Lock'][]
       /** @description The revisions the commits made, in commit order, each commit's by path. */
       revisions: components['schemas']['Revision'][]
       /** @description Shared versions on other branches that a policy file in the push stranded; omitted when there are none. */
       stranded?: components['schemas']['StrandedVersion'][]
+    }
+    /**
+     * @description What a push answer lists of the revisions it made.
+     * @enum {string}
+     */
+    PushRevisions: 'all' | 'paths'
+    /** @description A path a push changed, at the last revision the push made of it. */
+    PushedPath: {
+      /** @description The revision removes the path from the branch. */
+      deleted?: boolean
+      /** @description The mode the path's last revision was made under. */
+      mode: components['schemas']['Mode']
+      path: string
+      /** Format: int64 */
+      revision: number
     }
     PutObjectResponse: {
       /** @description The object's git blob id; for a chunk upload, the SHA-256 hex of its bytes. */
@@ -14544,6 +14644,53 @@ export interface operations {
       }
     }
   }
+  commit_diff: {
+    parameters: {
+      query?: {
+        /** @description unchanged lines around each change, 0 to 100, default 3 */
+        context?: number
+      }
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description commit id, or a unique abbreviation of at least 4 hex digits */
+        commit: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CommitDiff']
+        }
+      }
+      /** @description invalid_request for a context over 100, ambiguous_commit */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description commit_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   compare: {
     parameters: {
       query: {
@@ -14776,7 +14923,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description a pack (docs/concepts/commits.md#packed-transfer): a meta frame holding a PackedFetchMeta, tree and commit frames parents first, then blob frames */
+      /** @description a pack (docs/concepts/commits.md#packed-transfer): a meta frame holding a PackedFetchMeta, with `files` meta frames holding PackedFetchFiles, tree and commit frames parents first, then blob frames */
       200: {
         headers: {
           [name: string]: unknown
@@ -15962,6 +16109,79 @@ export interface operations {
       }
       /** @description invalid_request for a malformed hash or more than 10000 hashes */
       400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  store_packed: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    /** @description a pack (docs/concepts/commits.md#packed-transfer) of blob, chunk and assemble frames */
+    requestBody: {
+      content: {
+        'application/x-pyn-pack': number[]
+      }
+    }
+    responses: {
+      /** @description every object of the pack is stored */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description invalid_request for a body that is not a pack, a cut-short or malformed one, or a frame other than blob, chunk or assemble; push_invalid for a frame that does not hash to its id or an assembly that does not give its id; object_missing for a chunk an assembly lacks */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description forbidden without the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description storage_limit_reached */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description object_too_large for a frame over 16 MiB */
+      413: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description uploads_busy: too many uploads by this user or on the server; Retry-After says how many seconds to wait */
+      429: {
         headers: {
           [name: string]: unknown
         }
@@ -17304,6 +17524,8 @@ export interface operations {
       query?: {
         /** @description the branch to push to; the default branch if omitted */
         branch?: string
+        /** @description `all` (the default) lists every revision made in `revisions`; `paths` lists each changed path at its last revision in `paths`, with `counts` */
+        revisions?: components['schemas']['PushRevisions']
       }
       header?: never
       path: {

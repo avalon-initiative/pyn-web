@@ -60,7 +60,9 @@ const owner = computed(() => String(route.params.owner))
 const name = computed(() => String(route.params.name))
 const section = computed(() => {
   const [first, ...rest] = route.path.split('/').slice(3)
-  return first === 'tree' || first === 'blob' ? '' : [first, ...rest].filter(Boolean).join('/')
+  return first === 'tree' || first === 'blob' || first === 'commit'
+    ? ''
+    : [first, ...rest].filter(Boolean).join('/')
 })
 
 const landing = computed(() => route.name === 'files' || route.name === 'tree')

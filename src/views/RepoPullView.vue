@@ -274,7 +274,7 @@ async function loadTab() {
   if (tab.value === 'overview' && !events.value) await forPull(page, loadEvents)
   if (tab.value === 'commits' && !commits.value)
     await forPull(page, async (stale) => {
-      const list = (await pullCommits(t, n)).map(toPullCommit)
+      const list = (await pullCommits(t, n)).map((c) => toPullCommit(c, t))
       if (!stale()) commits.value = list
     })
   if (tab.value === 'files' && !diff.value)

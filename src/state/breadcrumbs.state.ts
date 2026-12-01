@@ -69,6 +69,7 @@ const REPO_PAGES = new Set([
   'locks',
   'branches',
   'history',
+  'commit',
   'policy',
   'settings',
   'settings-members',

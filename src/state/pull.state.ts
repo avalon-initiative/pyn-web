@@ -16,6 +16,7 @@ import type {
   ServerPullSummary,
   ServerPullThread,
 } from '../types/pull.types'
+import { commitPath } from './commit.state'
 import { canWrite } from './freeze.state'
 
 export type PullStatus = 'open' | 'closed'
@@ -55,8 +56,13 @@ export const toPull = (p: ServerPull): PullRequest => ({
   reviews: p.review,
 })
 
-export const toPullCommit = (c: ServerPullCommit): PullCommit => ({
+/** With `repo`, each row links to its commit page. */
+export const toPullCommit = (
+  c: ServerPullCommit,
+  repo?: { owner: string; name: string },
+): PullCommit => ({
   id: c.id,
+  href: repo ? commitPath(repo, c.id) : undefined,
   message: c.message,
   author: c.author,
   committed_at: c.committed_at,
