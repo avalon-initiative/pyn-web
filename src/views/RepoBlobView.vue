@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
 import { everyPage } from '../api/paging'
@@ -18,6 +18,7 @@ import { lockUsage } from '../state/my-locks.state'
 import { useRefName } from '../state/branch.state'
 import { useBranchDialog } from '../state/branch-dialog.state'
 import { useHashScroll } from '../state/hash.state'
+import { REFRESH_MS, useRefresh } from '../state/refresh.state'
 import { toggled } from '../state/file-tree.state'
 import { ruleLine } from '../state/policy.state'
 import {
@@ -97,7 +98,7 @@ const lockLimit = computed(() =>
   ),
 )
 let loadedRevision: number | null = null
-let timer: ReturnType<typeof setInterval> | undefined
+let rulePath: string | null = null
 
 async function bodyFor(p: string, e: TreeEntry, b?: string): Promise<FileBody> {
   if (!e.last_change) return { kind: 'none' }
@@ -127,15 +128,16 @@ async function loadFolder(folder: string, b?: string) {
   return listing
 }
 
-async function refresh() {
+// A tick rereads only the file's folder; the tree panel's other folders load when first shown.
+function refresh() {
   now.value = new Date()
   const p = path.value
   const b = branch.value
   expanded.value = [...new Set([...expanded.value, ...ancestorFolders(p)])]
   const parent = parentOf(p)
-  const others = ['', ...expanded.value].filter((f) => f !== parent)
+  const others = ['', ...expanded.value].filter((f) => f !== parent && !loaded.value[f])
   void Promise.allSettled(others.map((f) => loadFolder(f, b)))
-  await attempt(async () => {
+  return attempt(async () => {
     let found: TreeEntry | undefined
     let commit: string | undefined
     try {
@@ -156,7 +158,10 @@ async function refresh() {
     entry.value = found ?? null
     baseCommit.value = commit
     if (!found) return
-    void loadRule(p)
+    if (rulePath !== p) {
+      rulePath = p
+      void loadRule(p)
+    }
     const revision = found.last_change?.id ?? null
     if (body.value && revision === loadedRevision) return
     const next = await bodyFor(p, found, b)
@@ -165,6 +170,8 @@ async function refresh() {
     loadedRevision = revision
   })
 }
+
+const poll = useRefresh(refresh, { every: REFRESH_MS })
 
 watch(branch, () => {
   loaded.value = {}
@@ -176,8 +183,9 @@ watch([path, branch], () => {
   body.value = null
   missing.value = false
   rule.value = ''
+  rulePath = null
   loadedRevision = null
-  refresh()
+  void poll.run()
 })
 
 const lock = () =>
@@ -185,7 +193,7 @@ const lock = () =>
     try {
       await checkout(target.value, path.value, baseCommit.value, branch.value)
     } finally {
-      await refresh()
+      await poll.run()
       locks.value = await everyPage(
         (after) => listLocks(target.value, { after }),
         (p) => p.locks,
@@ -225,11 +233,7 @@ const dialog = useBranchDialog({
 const selectLines = (r: LineRange) => router.push({ hash: lineHash(r) })
 useHashScroll(() => body.value)
 
-onMounted(() => {
-  refresh()
-  timer = setInterval(refresh, 15_000)
-})
-onUnmounted(() => clearInterval(timer))
+onMounted(() => void poll.run())
 </script>
 
 <template>

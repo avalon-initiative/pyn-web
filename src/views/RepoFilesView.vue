@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '../api/client'
 import { archiveHref, fetchContent, fetchSummary, fetchTree, updateRepo } from '../api/repos'
@@ -11,6 +11,7 @@ import { refreshRepos } from '../state/session-data.state'
 import { paletteKey, repoKey, sessionKey } from '../state/context.state'
 import { useRefName } from '../state/branch.state'
 import { useHashScroll } from '../state/hash.state'
+import { REFRESH_MS, useRefresh } from '../state/refresh.state'
 import {
   fileBody,
   folderParam,
@@ -91,7 +92,6 @@ watch(aboutEditing, (open) => {
   if (open) savingAbout.error.value = ''
 })
 let readmeRevision: number | null = null
-let timer: ReturnType<typeof setInterval> | undefined
 
 /** Reloads the README only when its revision changed; one that is not text shows nothing. */
 async function loadReadme(entries: TreeEntry[], p: string) {
@@ -116,11 +116,11 @@ async function loadReadme(entries: TreeEntry[], p: string) {
   readmeRevision = revision
 }
 
-async function refresh() {
+function refresh() {
   now.value = new Date()
   const p = path.value
   const b = branch.value
-  await attempt(async () => {
+  return attempt(async () => {
     try {
       const [tree, sum] = await Promise.all([
         fetchTree(target.value, p, b),
@@ -145,11 +145,13 @@ async function refresh() {
   })
 }
 
+const poll = useRefresh(refresh, { every: REFRESH_MS })
+
 watch([path, branch], () => {
   listing.value = null
   readme.value = null
   readmeRevision = null
-  refresh()
+  void poll.run()
 })
 
 useHashScroll(() => readme.value)
@@ -170,11 +172,7 @@ function download() {
   a.click()
 }
 
-onMounted(() => {
-  refresh()
-  timer = setInterval(refresh, 15_000)
-})
-onUnmounted(() => clearInterval(timer))
+onMounted(() => void poll.run())
 </script>
 
 <template>
