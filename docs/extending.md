@@ -135,5 +135,8 @@ The server-version warning is compiled in from the package's `min-server.json`; 
 
 Presentation still belongs in `pyn-common-ui`: extra pages use its components and tokens.
 
+Whatever serves the composed build must send the required security headers ([headers.md](headers.md)); the build
+itself carries none. `scripts/check-headers.sh` checks a served build.
+
 `scripts/smoke-package.sh` (`make smoke-package`, part of CI and the release checks) packs the package and builds a
 minimal composing app with one extension page against the tarball, offline; it is the reference setup.
