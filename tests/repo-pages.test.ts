@@ -334,9 +334,9 @@ describe('PynHistory', () => {
     restored_from,
   })
 
-  it('shows revision, path, author and message', () => {
+  it('shows commit, path, author and message', () => {
     const w = mount(PynHistory, { props: { revisions: [rev(3, 'x/y.ts', 1)] } })
-    expect(w.text()).toContain('r3')
+    expect(w.text()).toContain('a'.repeat(10))
     expect(w.text()).toContain('x/y.ts')
     expect(w.text()).toContain('alice')
     expect(w.text()).toContain('m3')
@@ -427,14 +427,15 @@ describe('history view', () => {
     )
     const { w } = await mountView(fn)
     expect(historyUrls(fn)[0]).toBe('/v1/repos/alice/game/history')
-    expect(w.findAll('li')).toHaveLength(2)
+    const paths = () => w.findAll('[aria-label="Changed paths"] li')
+    expect(paths()).toHaveLength(2)
     await w
       .findAll('button')
       .find((b) => b.text() === 'Load more')!
       .trigger('click')
     await flushPromises()
     expect(historyUrls(fn)[1]).toBe('/v1/repos/alice/game/history?before=c1')
-    expect(w.findAll('li').map((li) => li.find('code').text())).toEqual(['r3', 'r2', 'r1'])
+    expect(paths()).toHaveLength(3)
     expect(w.text()).not.toContain('Load more')
   })
 

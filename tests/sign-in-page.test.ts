@@ -1,4 +1,4 @@
-import { PynSignIn, PynTopBar } from '@avalon-initiative/pyn-common-ui'
+import { PynLogo, PynSignIn, PynTopBar } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
@@ -56,7 +56,7 @@ afterEach(() => {
 
 async function open(path: string, server?: Server) {
   serve(server)
-  document.title = 'pyn'
+  document.title = 'PYN'
   const router = makeRouter(createMemoryHistory())
   await router.push(path)
   await router.isReady()
@@ -158,7 +158,8 @@ describe('sign-in page', () => {
     const { w, router } = await open('/')
     expect(router.currentRoute.value.path).toBe('/login')
     expect(w.findComponent(PynSignIn).exists()).toBe(true)
-    expect(document.title).toBe('Sign in · pyn')
+    expect(w.findComponent(PynSignIn).findComponent(PynLogo).exists()).toBe(true)
+    expect(document.title).toBe('Sign in · PYN')
     expect(document.activeElement?.getAttribute('autocomplete')).toBe('username')
   })
 
@@ -170,13 +171,13 @@ describe('sign-in page', () => {
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/_/locks')
     expect(w.findComponent(PynSignIn).exists()).toBe(false)
-    expect(document.title).toBe('pyn')
+    expect(document.title).toBe('PYN')
   })
 
   it('goes home after sign-in when return_to points elsewhere', async () => {
     const { w, router } = await open('/login?return_to=%2F%2Fevil.example')
     expect(w.findComponent(PynSignIn).props('returnTo')).toBe('/')
-    expect(document.title).toBe('Sign in · pyn')
+    expect(document.title).toBe('Sign in · PYN')
     w.findComponent(PynSignIn).vm.$emit('signIn', { username: 'wendy', password: 'pw' })
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/')
@@ -201,12 +202,12 @@ describe('sign-in page', () => {
     const page = w.findComponent(PynSignIn)
     expect(page.props('initialView')).toBe('register')
     expect(w.find('h1').text()).toBe('Create an account')
-    expect(document.title).toBe('Create an account · pyn')
+    expect(document.title).toBe('Create an account · PYN')
     page.vm.$emit('update:view', 'sign-in')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.return_to).toBe('/ann/a')
-    expect(document.title).toBe('Sign in · pyn')
+    expect(document.title).toBe('Sign in · PYN')
     w.findComponent(PynSignIn).vm.$emit('update:view', 'register')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('signup')

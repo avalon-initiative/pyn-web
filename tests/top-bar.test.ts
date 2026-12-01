@@ -221,6 +221,7 @@ describe('signed-out bar', () => {
     const { w } = await openApp('/_/people')
     const bar = w.findComponent(PynTopBar)
     expect(bar.props('signedOut')).toBe(true)
+    expect(bar.find('a[aria-label="PYN home"] img').exists()).toBe(true)
     expect(bar.find('a[data-sign-in]').exists()).toBe(true)
     expect(bar.find('input').exists()).toBe(true)
     expect(bar.find('[aria-label="Account menu"]').exists()).toBe(false)

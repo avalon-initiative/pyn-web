@@ -129,7 +129,7 @@ describe('AdminWebhooksView', () => {
     detail(w).vm.$emit('filter', 'failed')
     await flushPromises()
     expect(sent.at(-1)!.url).toBe('/v1/admin/webhooks/1/deliveries?status=failed')
-    detail(w).vm.$emit('load-more')
+    detail(w).vm.$emit('more')
     await flushPromises()
     expect(sent.at(-1)!.url).toBe('/v1/admin/webhooks/1/deliveries?status=failed&before=5')
     expect(detail(w).props('deliveries')).toHaveLength(2)
