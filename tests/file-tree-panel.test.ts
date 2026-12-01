@@ -6,6 +6,7 @@ import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { toggled } from '../src/state/file-tree.state'
 import { repoKey, sessionKey } from '../src/state/context.state'
+import { REFRESH_MS } from '../src/state/refresh.state'
 import RepoBlobView from '../src/views/RepoBlobView.vue'
 
 const rev = (path: string) => ({
@@ -39,6 +40,7 @@ const listings: Record<string, unknown[]> = {
   'src/deep': [file('src/deep/b.ts')],
   docs: [file('docs/c.md')],
 }
+const mounted: { unmount: () => void }[] = []
 const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)))
 
 async function open(url: string, permissions = ['read', 'checkin']) {
@@ -79,11 +81,16 @@ async function open(url: string, permissions = ['read', 'checkin']) {
       },
     },
   })
+  mounted.push(w)
   await flushPromises()
   return { w, calls, router, selectBranch, reloadBranches }
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  mounted.splice(0).forEach((w) => w.unmount())
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('file tree helpers', () => {
   it('lists the folders above a path and toggles one', () => {
@@ -156,5 +163,48 @@ describe('file view tree panel', () => {
   it('does not offer branch creation without the checkin permission', async () => {
     const { w } = await open('/acme/game/blob/README.md', ['read'])
     expect(w.findComponent(PynFileView).props('creatable')).toBe(false)
+  })
+})
+
+describe('file view refresh', () => {
+  const trees = (calls: { url: string }[]) =>
+    calls
+      .filter((c) => c.url.includes('/tree'))
+      .map((c) => new URL(c.url, 'http://x').searchParams.get('path') ?? '')
+  const policies = (calls: { url: string }[]) => calls.filter((c) => c.url.includes('/policy'))
+
+  it('rereads only the open file folder on a tick and the policy only on a path change', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const { w, calls, router } = await open('/acme/game/blob/src/deep/b.ts')
+    w.findComponent(PynFileView).vm.$emit('toggleFolder', 'docs')
+    await flushPromises()
+    expect(policies(calls)).toHaveLength(1)
+    calls.length = 0
+    await vi.advanceTimersByTimeAsync(REFRESH_MS)
+    await flushPromises()
+    expect(trees(calls)).toEqual(['src/deep'])
+    expect(policies(calls)).toHaveLength(0)
+    calls.length = 0
+    await router.push('/acme/game/blob/src/a.ts')
+    await flushPromises()
+    expect(trees(calls)).toEqual(['src'])
+    expect(policies(calls)).toHaveLength(1)
+  })
+
+  it('makes no request while the tab is hidden', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const { calls } = await open('/acme/game/blob/src/a.ts')
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+    try {
+      document.dispatchEvent(new Event('visibilitychange'))
+      calls.length = 0
+      await vi.advanceTimersByTimeAsync(4 * REFRESH_MS)
+      expect(calls).toHaveLength(0)
+    } finally {
+      delete (document as { visibilityState?: unknown }).visibilityState
+    }
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(trees(calls)).toEqual(['src'])
   })
 })

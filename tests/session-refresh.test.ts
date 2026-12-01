@@ -21,6 +21,7 @@ import {
   sessionRepos,
 } from '../src/state/session-data.state'
 import { useAccessSessions } from '../src/state/admin-access-sessions.state'
+import { FOCUS_GAP_MS } from '../src/state/refresh.state'
 import { invitations, orgs } from './fixtures/org-data'
 import InvitationsView from '../src/views/InvitationsView.vue'
 import NewOrgView from '../src/views/NewOrgView.vue'
@@ -124,20 +125,25 @@ describe('session-level lists', () => {
     expect(pendingInvitations.value).toBe(invitations.length)
   })
 
-  it('refreshes every list on window focus', async () => {
+  it('refreshes every list on window focus at most once per gap', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
     await openApp()
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(snapshot()).toEqual([1, 1, 1, 1])
+    vi.setSystemTime(Date.now() + FOCUS_GAP_MS)
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(snapshot()).toEqual([2, 2, 2, 2])
   })
 
   it('refreshes the access sessions on the fast timer and the rest on the slow one', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     await openApp()
-    vi.advanceTimersByTime(SESSION_FAST_MS)
+    await vi.advanceTimersByTimeAsync(SESSION_FAST_MS)
     await flushPromises()
     expect(snapshot()).toEqual([2, 1, 1, 1])
-    vi.advanceTimersByTime(SESSION_SLOW_MS - SESSION_FAST_MS)
+    await vi.advanceTimersByTimeAsync(SESSION_SLOW_MS - SESSION_FAST_MS)
     await flushPromises()
     expect(snapshot()).toEqual([6, 2, 2, 2])
   })
@@ -153,6 +159,8 @@ describe('session-level lists', () => {
     expect(sessionRepos.value).toEqual([])
     expect(pendingInvitations.value).toBe(0)
     const before = snapshot()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + FOCUS_GAP_MS)
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(snapshot()).toEqual(before)

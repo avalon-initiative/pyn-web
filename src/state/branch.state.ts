@@ -1,12 +1,11 @@
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
 import type { BranchOption, RefKind } from '@avalon-initiative/pyn-common-ui'
 import type { Branch, ReadRef } from '../types/repo.types'
 import { ApiError, describeError } from '../api/client'
-
-const REFRESH_MS = 15_000
+import { REFRESH_MS, useRefresh } from './refresh.state'
 
 const first = (v: LocationQuery[string] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined
 
@@ -63,17 +62,19 @@ export function useBranches(
   )
   const has = (name: string) => branches.value.some((b) => b.name === name)
 
-  async function load() {
+  async function load(): Promise<boolean> {
     const t = target.value
     try {
       const list = await read(t)
-      if (t !== target.value) return
+      if (t !== target.value) return true
       branches.value = list
       loaded.value = true
       error.value = ''
+      return true
     } catch (e) {
-      if (t !== target.value) return
+      if (t !== target.value) return true
       error.value = describeError(e)
+      return false
     } finally {
       if (t === target.value) loading.value = false
     }
@@ -87,18 +88,17 @@ export function useBranches(
     return router.push({ query })
   }
 
+  const poll = useRefresh(load, { every: REFRESH_MS })
   watch(
     target,
     () => {
       branches.value = []
       loaded.value = false
       loading.value = true
-      load()
+      void poll.run()
     },
     { immediate: true },
   )
-  const timer = setInterval(load, REFRESH_MS)
-  onUnmounted(() => clearInterval(timer))
 
   return {
     branches,
@@ -110,6 +110,6 @@ export function useBranches(
     loading,
     error,
     select,
-    reload: load,
+    reload: poll.run,
   }
 }
