@@ -4,6 +4,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
+import { FOCUS_GAP_MS } from '../src/state/refresh.state'
 import { repo as repoInfo, rootListing, summary } from './fixtures/landing-data'
 
 const json = (body: unknown, status = 200) =>
@@ -92,6 +93,7 @@ const sentence = (w: { find: (s: string) => { text: () => string } }) => w.find(
 
 afterEach(() => {
   mounted.splice(0).forEach((w) => w.unmount())
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -182,7 +184,8 @@ describe('branch comparison', () => {
     expect(gone.w.text()).toContain('no branch, tag or commit named gone')
   })
 
-  it('refetches on a branch change and on focus, not on a route change', async () => {
+  it('refetches on a branch change and on throttled focus, not on a route change', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
     const { router, calls } = await open('/acme/game?branch=feature')
     await router.push('/acme/game/history?branch=feature')
     await flushPromises()
@@ -191,9 +194,14 @@ describe('branch comparison', () => {
     expect(compares(calls)).toHaveLength(1)
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
+    expect(compares(calls)).toHaveLength(1)
+    vi.setSystemTime(Date.now() + FOCUS_GAP_MS)
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
     expect(compares(calls)).toHaveLength(2)
     await router.push('/acme/game')
     await flushPromises()
+    vi.setSystemTime(Date.now() + FOCUS_GAP_MS)
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(compares(calls)).toHaveLength(2)

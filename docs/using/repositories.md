@@ -19,7 +19,7 @@ someone holds a lock, a yellow strip under the tabs names them, with a link to t
 - **Branch picker** at the top left switches branch or tag; next to it, links to all branches and tags.
 - **Go to file** opens the command palette to jump to a file.
 - **Code** gives the address to clone with (`pyn clone …`) and a ZIP download of the branch.
-- The listing shows each file or folder with its last change. The page refreshes itself every 15 seconds.
+- The listing shows each file or folder with its last change. The page refreshes itself every 15 seconds while its tab is showing, pauses in a background tab, refreshes once when you come back, and waits longer after a failed refresh.
 - The side panel shows the description, topics, counts of exclusive and shared files, the lease length, and
   **Locked files** with who holds each one.
 - A `README` in the folder is rendered below the listing.

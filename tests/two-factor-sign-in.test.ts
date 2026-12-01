@@ -12,6 +12,12 @@ import { makeRouter } from '../src/router'
 import { freshPrompt } from '../src/state/fresh.state'
 import { onEnrolmentRequired, twoFactorDue } from '../src/state/two-factor.state'
 
+const reloadAt = vi.hoisted(() => vi.fn())
+vi.mock('../src/state/sign-out.state', async (orig) => ({
+  ...(await orig<typeof import('../src/state/sign-out.state')>()),
+  reloadAt,
+}))
+
 const reply = (status: number, body: unknown) =>
   new Response(body === null ? null : JSON.stringify(body), { status })
 type Routes = Record<string, (body: string) => Response>
@@ -258,21 +264,17 @@ describe('sign-in options fetched before setup', () => {
     expect(w.findComponent(PynSignIn).props('passkeys')).toBe(true)
   })
 
-  it('reloads the options after signing out', async () => {
-    vi.stubGlobal('PublicKeyCredential', {})
-    vi.stubGlobal('navigator', { credentials: { get: vi.fn() } })
-    let calls = 0
+  it('loads the sign-in page afresh after signing out, so its options are read again', async () => {
     serve({
       ...base,
-      'GET /v1/sign-in-options': () =>
-        ++calls === 1 ? unset() : reply(200, { password: true, passkeys: true }),
+      'GET /v1/sign-in-options': () => unset(),
       'GET /v1/session': () => reply(200, session),
       'DELETE /v1/session': () => reply(204, null),
     })
     const { w } = await open()
     w.findComponent(PynTopBar).vm.$emit('sign-out')
     await flushPromises()
-    expect(w.findComponent(PynSignIn).props('passkeys')).toBe(true)
+    expect(reloadAt).toHaveBeenCalledWith('/login')
   })
 })
 
