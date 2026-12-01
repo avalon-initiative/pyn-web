@@ -95,7 +95,11 @@ const FRIENDLY: Record<string, string> = {
   review_not_found: 'That review no longer exists. Reload to see where the reviews stand.',
   review_thread_not_found: 'That conversation no longer exists. Reload to see the comments.',
   pull_locks_held:
-    'Someone else holds locks on paths this pull request changes. They must release them, or someone who may force unlocks can merge.',
+    'Someone else holds locks on paths this pull request changes. The merge waits until they release them or someone who may force unlock removes them.',
+  review_required:
+    'Approvals are required for direct changes to the default branch. Open a pull request instead.',
+  policy_changed:
+    "The repository's policy or review state changed while this was checked. Try again.",
   merge_conflict: 'The branches conflict. Resolve the conflicts on the head branch, then merge.',
   merge_stale: 'The branches moved since this page loaded. Review the update, then merge again.',
   tag_not_found: 'That tag does not exist. It may have been deleted.',

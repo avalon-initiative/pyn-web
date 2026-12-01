@@ -104,7 +104,8 @@ export function pullListView(all: PullRequestSummary[], query: string) {
   return { status, counts, rows }
 }
 
-/** What the viewer may do; merge needs checkin, manage the author or checkin, comment a signed-in reader. */
+/** What the viewer may do; merge needs checkin, manage the author or checkin, comment a signed-in reader,
+ * force unlock the force_unlock permission. */
 export function pullAbilities(
   permissions: string[],
   me: string,
@@ -117,7 +118,7 @@ export function pullAbilities(
   return {
     canMerge: canWrite(checkin, frozen),
     canManage: canWrite(checkin || isAuthor, frozen),
-    canOverrideLocks: canWrite(checkin && permissions.includes('force_unlock'), frozen),
+    canForceUnlock: canWrite(permissions.includes('force_unlock'), frozen),
     canComment,
     canApprove: canComment && checkin && !isAuthor,
     approveNote: isAuthor
