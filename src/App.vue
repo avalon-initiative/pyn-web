@@ -62,6 +62,7 @@ import {
   useTopBar,
 } from './state/top-bar.state'
 import { recentItems, setRecentUser } from './state/recent.state'
+import { clearPrivateStorage, reloadAt } from './state/sign-out.state'
 import { useTopBarSearch } from './state/top-bar-search.state'
 import { usePalette } from './state/palette.state'
 import { breadcrumbs } from './state/breadcrumbs.state'
@@ -457,8 +458,8 @@ function dismissNotice() {
 async function leave() {
   await signOut().catch(() => undefined)
   expire()
-  await loadOptions()
-  await router.push(props.home ? '/' : LOGIN_PATH)
+  clearPrivateStorage()
+  reloadAt(router.resolve(props.home ? '/' : LOGIN_PATH).href)
 }
 
 function followLink(e: MouseEvent) {
