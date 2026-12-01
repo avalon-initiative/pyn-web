@@ -57,7 +57,10 @@ function stubServer(
       if (path === '/v1/repos/acme/game') return json({ ...repoInfo, owner: 'acme', name: 'game' })
       if (path === '/v1/repos/acme/game/me') return json({ permissions })
       if (path === '/v1/repos/acme/game/branches')
-        return json([branch('main', true), { ...branch('feature'), ahead: 3, behind: 1 }])
+        return json({
+          branches: [branch('main', true), { ...branch('feature'), ahead: 3, behind: 1 }],
+          next_after: null,
+        })
       if (path === '/v1/repos/acme/game/compare')
         return json({
           base: 'main',

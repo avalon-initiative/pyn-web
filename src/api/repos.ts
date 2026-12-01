@@ -1,4 +1,4 @@
-import type { FileRow, LockInfo, MyLock } from '@avalon-initiative/pyn-common-ui'
+import type { FileRow, LockInfo } from '@avalon-initiative/pyn-common-ui'
 import type { FileHead, FilePage, Me, RenewResponse } from '../types/lock.types'
 import type { CheckinBody, CheckinResult, PolicyPreview } from '../types/policy.types'
 import type { InviteInfo, Member, RoleGrant } from '@avalon-initiative/pyn-common-ui'
@@ -10,16 +10,11 @@ import {
   type RepoSettings,
   type RepoSummary,
 } from '@avalon-initiative/pyn-common-ui'
-import type {
-  ActivePolicy,
-  Branch,
-  RepoDetails,
-  UpdateRepoRequest,
-  WatchedRepo,
-} from '../types/repo.types'
+import type { ActivePolicy, Branch, RepoDetails, UpdateRepoRequest } from '../types/repo.types'
 import type { Registered } from '../types/auth.types'
 import { ApiError } from './client'
 import { api, binaryBody, call } from './http'
+import { everyPage } from './paging'
 import type { Schemas } from './schema'
 
 type Role = Schemas['Role']
@@ -29,10 +24,15 @@ type Repo = { owner: string; name: string }
 const at = (r: Repo) => ({ params: { path: r } })
 const blank = (v: string | null | undefined) => v || undefined
 
-export const listRepos = (owner?: string) =>
-  call<RepoDetails[]>(api.GET('/v1/repos', { params: { query: { owner: blank(owner) } } }))
+type After = { after?: string; limit?: number }
+type Before = { before?: string; limit?: number }
 
-export const exploreRepos = (query: { after?: string; limit?: number } = {}) =>
+export const listRepos = (owner?: string, page: After = {}) =>
+  call<Schemas['RepoPage']>(
+    api.GET('/v1/repos', { params: { query: { owner: blank(owner), ...page } } }),
+  )
+
+export const exploreRepos = (query: After = {}) =>
   call<Schemas['RepoPage']>(api.GET('/v1/explore/repos', { params: { query } }))
 
 export const createRepo = (owner: string, s: RepoSettings, starterPolicy?: boolean) =>
@@ -63,10 +63,13 @@ export const putWatch = (r: Repo, level: Schemas['WatchLevel']) =>
 export const deleteWatch = (r: Repo) =>
   call<Schemas['WatchState']>(api.DELETE('/v1/repos/{owner}/{name}/watch', at(r)))
 
-export const listWatching = () => call<WatchedRepo[]>(api.GET('/v1/me/watching'))
+export const listWatching = (query: Before = {}) =>
+  call<Schemas['WatchedRepoPage']>(api.GET('/v1/me/watching', { params: { query } }))
 
-export const listForks = (r: Repo) =>
-  call<RepoDetails[]>(api.GET('/v1/repos/{owner}/{name}/forks', at(r)))
+export const listForks = (r: Repo, query: After = {}) =>
+  call<Schemas['RepoPage']>(
+    api.GET('/v1/repos/{owner}/{name}/forks', { params: { path: r, query } }),
+  )
 
 export const forkRepo = (r: Repo, body: Schemas['ForkRepoRequest']) =>
   call<RepoDetails>(api.POST('/v1/repos/{owner}/{name}/forks', { ...at(r), body }))
@@ -86,8 +89,10 @@ export const deleteRepo = (r: Repo) => call<void>(api.DELETE('/v1/repos/{owner}/
 
 export const repoMe = (r: Repo) => call<Me>(api.GET('/v1/repos/{owner}/{name}/me', at(r)))
 
-export const listBranches = (r: Repo) =>
-  call<Branch[]>(api.GET('/v1/repos/{owner}/{name}/branches', at(r)))
+export const listBranches = (r: Repo, query: After & { filter?: string } = {}) =>
+  call<Schemas['BranchPage']>(
+    api.GET('/v1/repos/{owner}/{name}/branches', { params: { path: r, query } }),
+  )
 
 export const createBranch = (r: Repo, name: string, start?: string) =>
   call<Branch>(api.POST('/v1/repos/{owner}/{name}/branches', { ...at(r), body: { name, start } }))
@@ -112,18 +117,14 @@ export const fetchPolicy = (r: Repo, paths: string[] = []) =>
     api.GET('/v1/repos/{owner}/{name}/policy', { params: { path: r, query: { path: paths } } }),
   )
 
-export async function fetchFiles(r: Repo): Promise<FileRow[]> {
-  const rows: FileRow[] = []
-  let after: string | undefined
-  do {
-    const page: FilePage = await call(
-      api.GET('/v1/repos/{owner}/{name}/files', { params: { path: r, query: { after } } }),
-    )
-    rows.push(...page.entries)
-    after = page.next_after ?? undefined
-  } while (after)
-  return rows
-}
+export const fetchFiles = (r: Repo): Promise<FileRow[]> =>
+  everyPage(
+    (after) =>
+      call<FilePage>(
+        api.GET('/v1/repos/{owner}/{name}/files', { params: { path: r, query: { after } } }),
+      ),
+    (p) => p.entries,
+  )
 
 export const fetchTree = (r: Repo, path = '', on?: string) =>
   call<Schemas['TreeListing']>(
@@ -216,10 +217,13 @@ export const previewPolicy = (r: Repo, content: string) =>
     api.POST('/v1/repos/{owner}/{name}/policy/preview', { ...at(r), body: { content } }),
   )
 
-export const listLocks = (r: Repo) =>
-  call<LockInfo[]>(api.GET('/v1/repos/{owner}/{name}/locks', at(r)))
+export const listLocks = (r: Repo, query: After & { filter?: string } = {}) =>
+  call<Schemas['LockPage']>(
+    api.GET('/v1/repos/{owner}/{name}/locks', { params: { path: r, query } }),
+  )
 
-export const listMyLocks = () => call<MyLock[]>(api.GET('/v1/me/locks'))
+export const listMyLocks = (query: After = {}) =>
+  call<Schemas['MyLockPage']>(api.GET('/v1/me/locks', { params: { query } }))
 
 /** Locks `path` on `branch` (the default when omitted) for a copy based on `baseCommit`, if any. */
 export const checkout = (r: Repo, path: string, baseCommit?: string | null, branch?: string) =>

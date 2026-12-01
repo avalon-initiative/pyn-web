@@ -43,7 +43,7 @@ async function open(
       if (url.includes('/policy')) return json({ paths: [] })
       if (url.includes('/content')) return Promise.resolve(new Response(new Uint8Array([1])))
       if (url.endsWith('/checkout')) return lockReply()
-      if (url.endsWith('/locks')) return json(shared.live ?? [])
+      if (url.endsWith('/locks')) return json({ locks: shared.live ?? [], next_after: null })
       return json({})
     }),
   )

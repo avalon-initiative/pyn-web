@@ -58,14 +58,17 @@ function stubServer(o: Options = {}) {
       if (path === '/v1/repos/acme/game') return json(o.repo ?? repo)
       if (path === '/v1/repos/acme/game/me') return json({ permissions: ['read', 'lock'] })
       if (path === '/v1/repos/acme/game/branches')
-        return json(
-          o.branches ?? [
+        return json({
+          branches: o.branches ?? [
             branch('main', '2026-10-08T10:00:00Z', true),
             branch('feature', '2026-10-07T10:00:00Z'),
           ],
-        )
+          next_after: null,
+        })
       if (path === '/v1/repos/acme/game/locks')
-        return o.locks === null ? json({ code: 'x' }, 500) : json(o.locks ?? summary.locks)
+        return o.locks === null
+          ? json({ code: 'x' }, 500)
+          : json({ locks: o.locks ?? summary.locks, next_after: null })
       if (path === '/v1/repos/acme/game/compare') return json(o.compare)
       if (path === '/v1/repos/acme/game/tree') return json(rootListing)
       if (path === '/v1/repos/acme/game/summary') return json(summary)

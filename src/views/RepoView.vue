@@ -20,6 +20,7 @@ import {
 import { computed, inject, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
+import { everyPage } from '../api/paging'
 import { getOrg, getOwnerFreeze } from '../api/orgs'
 import {
   compareBranch,
@@ -80,7 +81,12 @@ const ownerAvatar = computed(() => repo.value?.owner_identity?.avatar_url ?? nul
 const gated = ref(false)
 const { error, attempt } = useAction()
 const branch = useRefName()
-const picker = useBranches(target, listBranches)
+const picker = useBranches(target, (t) =>
+  everyPage(
+    (after) => listBranches(t, { after }),
+    (p) => p.branches,
+  ),
+)
 const viewing = useViewing(branch)
 const tagList = useTags(target, listTags)
 const tagsHref = computed(() => repoPath(target.value, 'tags'))
@@ -172,7 +178,10 @@ async function load() {
 async function loadLocks() {
   const t = target.value
   try {
-    const list = await listLocks(t)
+    const list = await everyPage(
+      (after) => listLocks(t, { after }),
+      (p) => p.locks,
+    )
     if (t === target.value && locks.value === null) locks.value = list
   } catch {
     // The count is a convenience: no strip and no badge without it.
@@ -195,7 +204,10 @@ async function loadForks() {
   forks.value = undefined
   if (!repo.value?.fork_count) return void (forks.value = [])
   try {
-    const list = await listForks(t)
+    const list = await everyPage(
+      (after) => listForks(t, { after }),
+      (p) => p.repos,
+    )
     if (t === target.value) forks.value = forkLinks(list)
   } catch {
     // Without the list the menu offers no existing forks.

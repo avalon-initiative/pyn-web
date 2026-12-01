@@ -56,7 +56,10 @@ function stubServer(calls: string[], compare: () => Promise<Response>) {
       if (path === '/v1/repos/acme/game') return json(repo)
       if (path === '/v1/repos/acme/game/me') return json({ permissions: ['read', 'lock'] })
       if (path === '/v1/repos/acme/game/branches')
-        return json([branch('main', true, '2026-10-02T09:00:00Z'), branch('feature')])
+        return json({
+          branches: [branch('main', true, '2026-10-02T09:00:00Z'), branch('feature')],
+          next_after: null,
+        })
       if (path === '/v1/repos/acme/game/compare') return compare()
       if (path === '/v1/repos/acme/game/tree') return json(rootListing)
       if (path === '/v1/repos/acme/game/summary') return json(summary)

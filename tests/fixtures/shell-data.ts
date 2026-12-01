@@ -16,6 +16,7 @@ export const repoExtras = {
   watcher_count: 0,
   watching: null,
   icon_url: null,
+  restriction: null,
 } satisfies Partial<RepoDetails>
 
 export const sampleRepos: RepoDetails[] = [

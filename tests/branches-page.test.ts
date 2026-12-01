@@ -47,7 +47,10 @@ async function open(
       if (method === 'PATCH') return json(branch('feature/y'))
       if (method === 'DELETE') return Promise.resolve(replies.shift()!)
       if (method === 'POST') return opts.postReply?.shift() ?? json(branch('new'))
-      return json(opts.list ?? [branch('main', true), branch('feature/x')])
+      return json({
+        branches: opts.list ?? [branch('main', true), branch('feature/x')],
+        next_after: null,
+      })
     }),
   )
   const reloadBranches = vi.fn(() => Promise.resolve())

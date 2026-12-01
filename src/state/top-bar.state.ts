@@ -3,6 +3,7 @@ import { orgPath } from '@avalon-initiative/pyn-common-ui'
 import type { BellEntry, NavItem, OrgInfo, OwnerOption } from '@avalon-initiative/pyn-common-ui'
 import { acceptInvitation, declineInvitation } from '../api/orgs'
 import { listMyLocks } from '../api/repos'
+import { everyPage } from '../api/paging'
 import { dismissNotice, listNotices } from '../api/two-factor'
 import type { Notice } from '../types/two-factor.types'
 import { myInvitations } from './invitations.state'
@@ -44,7 +45,10 @@ export const bellEntries = computed<BellEntry[]>(() =>
 
 async function refreshLocks(now: number) {
   try {
-    const locks = await listMyLocks()
+    const locks = await everyPage(
+      (after) => listMyLocks({ after }),
+      (p) => p.locks,
+    )
     locksHeld.value = locks.length
     locksExpiring.value = locks.some((l) => Date.parse(l.expires_at) - now < HOUR_MS)
   } catch {

@@ -4,6 +4,7 @@ import type { BranchListItem, BranchView } from '@avalon-initiative/pyn-common-u
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { createBranch, deleteBranch, listBranches, renameBranch } from '../api/repos'
+import { everyPage } from '../api/paging'
 import { useAction } from '../state/action.state'
 import { useBranchDialog } from '../state/branch-dialog.state'
 import { repoKey, sessionKey } from '../state/context.state'
@@ -32,7 +33,10 @@ async function load() {
   const t = target.value
   loading.value = true
   await attempt(async () => {
-    const list = await listBranches(t)
+    const list = await everyPage(
+      (after) => listBranches(t, { after }),
+      (p) => p.branches,
+    )
     if (mine === seq) branches.value = list
   })
   if (mine === seq) loading.value = false

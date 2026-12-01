@@ -4,6 +4,7 @@ import type { RenameForm } from '@avalon-initiative/pyn-common-ui'
 import { inject, onMounted, ref } from 'vue'
 import { fetchMe } from '../api/admin'
 import { listRepos } from '../api/repos'
+import { everyPage } from '../api/paging'
 import { restoreSession } from '../api/auth'
 import { renameAccount } from '../api/username'
 import { useAction } from '../state/action.state'
@@ -19,7 +20,10 @@ const { busy, error, attempt } = useAction(true, (e) => describeNameError(e, typ
 
 async function load() {
   hasPassword.value = (await fetchMe().catch(() => null))?.has_password !== false
-  const own = await listRepos(session.user.value).catch(() => [])
+  const own = await everyPage(
+    (after) => listRepos(session.user.value, { after }),
+    (p) => p.repos,
+  ).catch(() => [])
   repositories.value = own.map(repoSlug)
 }
 

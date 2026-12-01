@@ -48,8 +48,9 @@ function stub() {
       if (path === '/v1/setup') return Response.json({ initialised: true, access_mode: 'public' })
       if (path === '/v1/session') return refuse(401, 'unauthenticated')
       if (path === '/v1/repos/ann/a') return Response.json(repo)
-      if (path.endsWith('/locks')) return Response.json([bare(fileEntry.path), bare('b.umap')])
-      if (path.endsWith('/branches')) return Response.json([])
+      if (path.endsWith('/locks'))
+        return Response.json({ locks: [bare(fileEntry.path), bare('b.umap')], next_after: null })
+      if (path.endsWith('/branches')) return Response.json({ branches: [], next_after: null })
       if (path.endsWith('/summary')) return Response.json(summary)
       if (path.endsWith('/tree')) {
         const folder = new URL(url, 'http://x').searchParams.get('path') ?? ''

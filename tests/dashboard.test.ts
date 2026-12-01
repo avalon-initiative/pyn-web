@@ -53,9 +53,9 @@ type Answers = Record<string, () => Response>
 const calls: string[] = []
 function stub(over: Answers = {}) {
   const answers: Answers = {
-    'GET /v1/repos': () => json(sampleRepos),
+    'GET /v1/repos': () => json({ repos: sampleRepos, next_after: null }),
     'GET /v1/me/orgs': () => json(orgs),
-    'GET /v1/me/locks': () => json([LOCK]),
+    'GET /v1/me/locks': () => json({ locks: [LOCK], next_after: null }),
     'GET /v1/announcements?limit=4': () => json({ announcements: [NOTE], next_before: null }),
     'GET /v1/me/activity?limit=10': () => json({ entries: [act(9)], next_before: null }),
     ...over,
@@ -228,7 +228,10 @@ describe('dashboard panels', () => {
   })
 
   it('shows the first-run state for an account with no repositories and no organizations', async () => {
-    stub({ 'GET /v1/repos': () => json([]), 'GET /v1/me/orgs': () => json([]) })
+    stub({
+      'GET /v1/repos': () => json({ repos: [], next_after: null }),
+      'GET /v1/me/orgs': () => json([]),
+    })
     const w = await mountDashboard()
     expect(w.findComponent(PynDashboardFirstRun).exists()).toBe(true)
     expect(w.findComponent(PynDashboardLocks).exists()).toBe(false)
@@ -244,7 +247,9 @@ describe('dashboard panels', () => {
     let down = true
     stub({
       'GET /v1/me/locks': () =>
-        down ? json({ code: 'oops', message: 'down' }, 500) : json([LOCK]),
+        down
+          ? json({ code: 'oops', message: 'down' }, 500)
+          : json({ locks: [LOCK], next_after: null }),
     })
     const w = await mountDashboard()
     const [held, expiring] = w.findAllComponents(PynDashboardLocks)

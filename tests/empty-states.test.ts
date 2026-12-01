@@ -52,7 +52,7 @@ beforeEach(() => vi.resetAllMocks())
 
 describe('repository list', () => {
   it('offers to create one when the person is in none', async () => {
-    vi.mocked(reposApi.listRepos).mockResolvedValue([])
+    vi.mocked(reposApi.listRepos).mockResolvedValue({ repos: [], next_after: null })
     const w = mount(ReposView, options())
     await flushPromises()
     expect(action(w).props('primaryLabel')).toBe('Create a repository')
@@ -62,7 +62,7 @@ describe('repository list', () => {
   })
 
   it('lists repositories when there are some', async () => {
-    vi.mocked(reposApi.listRepos).mockResolvedValue(sampleRepos)
+    vi.mocked(reposApi.listRepos).mockResolvedValue({ repos: sampleRepos, next_after: null })
     const w = mount(ReposView, options())
     await flushPromises()
     expect(action(w).exists()).toBe(false)
@@ -80,7 +80,7 @@ describe('repository list', () => {
         role: 'writer' as const,
       },
     ]
-    vi.mocked(reposApi.listRepos).mockResolvedValue(mixed)
+    vi.mocked(reposApi.listRepos).mockResolvedValue({ repos: mixed, next_after: null })
     const w = mount(ReposView, options())
     await flushPromises()
     const nav = w.findComponent(PynSubNav)
@@ -147,7 +147,7 @@ describe('owner page', () => {
 
   beforeEach(() => {
     vi.mocked(orgsApi.listOrgMembers).mockResolvedValue([])
-    vi.mocked(profileApi.listStarred).mockResolvedValue([])
+    vi.mocked(profileApi.listStarred).mockResolvedValue({ repos: [], next_before: null })
   })
 
   it('offers the owner of an empty profile a way to create a repository', async () => {
@@ -167,7 +167,7 @@ describe('owner page', () => {
   })
 
   it('treats an organization by the viewer role', async () => {
-    vi.mocked(reposApi.listRepos).mockResolvedValue([])
+    vi.mocked(reposApi.listRepos).mockResolvedValue({ repos: [], next_after: null })
     const owner = mount(OwnerView, options(ctx('studio', orgs[0])))
     await flushPromises()
     expect(action(owner).props('primaryLabel')).toBe('Create a repository')
@@ -178,7 +178,7 @@ describe('owner page', () => {
   })
 
   it('lists repositories when there are some', async () => {
-    vi.mocked(reposApi.listRepos).mockResolvedValue(sampleRepos)
+    vi.mocked(reposApi.listRepos).mockResolvedValue({ repos: sampleRepos, next_after: null })
     const w = mount(OwnerView, options(ctx('studio', orgs[0])))
     await flushPromises()
     expect(action(w).props('title')).toBe('Pinned repositories')
@@ -188,7 +188,7 @@ describe('owner page', () => {
 
 describe('my locks', () => {
   it('says nothing is held and how locks are taken', async () => {
-    vi.mocked(reposApi.listMyLocks).mockResolvedValue([])
+    vi.mocked(reposApi.listMyLocks).mockResolvedValue({ locks: [], next_after: null })
     const w = mount(MyLocksView, options())
     await flushPromises()
     expect(action(w).props('title')).toBe('You hold no locks')
@@ -197,16 +197,19 @@ describe('my locks', () => {
   })
 
   it('lists held locks', async () => {
-    vi.mocked(reposApi.listMyLocks).mockResolvedValue([
-      {
-        ...sampleRepos[0],
-        owner: 'alice',
-        name: 'castle-quest',
-        path: 'hero.png',
-        acquired_at: '2026-10-01T09:00:00Z',
-        expires_at: '2099-10-01T09:00:00Z',
-      } as never,
-    ])
+    vi.mocked(reposApi.listMyLocks).mockResolvedValue({
+      locks: [
+        {
+          ...sampleRepos[0],
+          owner: 'alice',
+          name: 'castle-quest',
+          path: 'hero.png',
+          acquired_at: '2026-10-01T09:00:00Z',
+          expires_at: '2099-10-01T09:00:00Z',
+        } as never,
+      ],
+      next_after: null,
+    })
     const w = mount(MyLocksView, options())
     await flushPromises()
     expect(action(w).exists()).toBe(false)

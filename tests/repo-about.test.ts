@@ -96,7 +96,7 @@ describe('repository rows', () => {
       topics: ['game'],
       updated_at: '2026-11-20T09:00:00Z',
     })
-    vi.mocked(reposApi.listRepos).mockResolvedValue([repo])
+    vi.mocked(reposApi.listRepos).mockResolvedValue({ repos: [repo], next_after: null })
     const w = mount(ReposView, {
       global: { plugins: [makeRouter(createMemoryHistory())], provide: session },
     })
@@ -113,9 +113,10 @@ describe('repository rows', () => {
   })
 
   it('fill the organization rail with top languages and topics', async () => {
-    vi.mocked(reposApi.listRepos).mockResolvedValue([
-      described({ languages: [{ name: 'Rust', bytes: 10 }], topics: ['game'] }),
-    ])
+    vi.mocked(reposApi.listRepos).mockResolvedValue({
+      repos: [described({ languages: [{ name: 'Rust', bytes: 10 }], topics: ['game'] })],
+      next_after: null,
+    })
     vi.mocked(orgsApi.listOrgMembers).mockResolvedValue([])
     const w = mount(OwnerView, {
       global: {
@@ -159,7 +160,7 @@ describe('repository rows', () => {
   })
 
   it('leave the organization rail sections out without data', async () => {
-    vi.mocked(reposApi.listRepos).mockResolvedValue(sampleRepos)
+    vi.mocked(reposApi.listRepos).mockResolvedValue({ repos: sampleRepos, next_after: null })
     vi.mocked(orgsApi.listOrgMembers).mockResolvedValue([])
     const w = mount(OwnerView, {
       global: {

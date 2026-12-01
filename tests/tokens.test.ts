@@ -41,8 +41,10 @@ describe('TokensView', () => {
         if (path.startsWith('/v1/tokens/') && method === 'DELETE')
           return Promise.resolve(new Response(null, { status: 204 }))
         if (path === '/v1/me/orgs') return json([{ name: 'acme', role: 'owner' }])
-        if (path === '/v1/repos?owner=ann') return json([repo('ann', 'game')])
-        if (path === '/v1/repos?owner=acme') return json([repo('acme', 'tools')])
+        if (path === '/v1/repos?owner=ann')
+          return json({ repos: [repo('ann', 'game')], next_after: null })
+        if (path === '/v1/repos?owner=acme')
+          return json({ repos: [repo('acme', 'tools')], next_after: null })
         return json({ error: 'unexpected' }, 404)
       }),
     )

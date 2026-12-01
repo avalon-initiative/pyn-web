@@ -247,7 +247,7 @@ function stubServer(calls: string[] = []) {
       if (path === '/v1/repos/acme/game/me')
         return json({ permissions: ['read', 'checkin', 'lock'] })
       if (path === '/v1/repos/acme/game/branches')
-        return json([branch('main', true), branch('feature')])
+        return json({ branches: [branch('main', true), branch('feature')], next_after: null })
       if (path === '/v1/repos/acme/game/tags') return json([tag('v1'), tag('v2')])
       if (path === '/v1/repos/acme/game/tree') return json({ ...rootListing, ref: at })
       if (path === '/v1/repos/acme/game/summary') return json({ ...summary, ref: at })

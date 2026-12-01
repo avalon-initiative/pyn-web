@@ -20,6 +20,7 @@ import { describeError } from '../api/client'
 import { getProfile, listStarred } from '../api/profile'
 import type { PublicProfile } from '../api/profile'
 import { fetchContent, fetchTree, listRepos } from '../api/repos'
+import { everyPage } from '../api/paging'
 import { useAction } from '../state/action.state'
 import { orgKey, sessionKey } from '../state/context.state'
 import { loadProfileReadme, peopleOf } from '../state/profile-readme.state'
@@ -71,13 +72,21 @@ watch(
     await attempt(async () => {
       try {
         if (org.value) {
-          repos.value = sortRepos(await listRepos(name.value))
+          repos.value = sortRepos(
+            await everyPage(
+              (after) => listRepos(name.value, { after }),
+              (p) => p.repos,
+            ),
+          )
           if (org.value.role)
             people.value = peopleOf(await listOrgMembers(name.value).catch(() => []))
         } else {
           profile.value = await getProfile(name.value)
           repos.value = sortRepos(profile.value.repositories)
-          starred.value = await listStarred(name.value).then(
+          starred.value = await everyPage(
+            (before) => listStarred(name.value, { before }),
+            (p) => p.repos,
+          ).then(
             (list) => list.map((s) => s.repo),
             (e: unknown) => {
               starredError.value = describeError(e)

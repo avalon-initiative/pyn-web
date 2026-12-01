@@ -3,6 +3,7 @@ import { PynViewHeader, PynWatchedRepos, repoSlug } from '@avalon-initiative/pyn
 import type { RepoRef, WatchLevel } from '@avalon-initiative/pyn-common-ui'
 import { computed, onMounted, ref } from 'vue'
 import { deleteWatch, listWatching, putWatch } from '../api/repos'
+import { everyPage } from '../api/paging'
 import { useAction } from '../state/action.state'
 import { watchedItems, withLevel } from '../state/watching.state'
 import type { WatchedRepo } from '../types/repo.types'
@@ -24,7 +25,10 @@ async function change(repo: RepoRef, call: () => Promise<{ level: WatchLevel | n
 
 onMounted(async () => {
   await attempt(async () => {
-    list.value = await listWatching()
+    list.value = await everyPage(
+      (before) => listWatching({ before }),
+      (p) => p.repos,
+    )
   })
   loaded.value = true
 })

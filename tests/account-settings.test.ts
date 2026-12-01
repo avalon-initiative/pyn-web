@@ -283,7 +283,10 @@ describe('commit email', () => {
 
 describe('UsernameView', () => {
   it('passes the account state and refreshes the session after a rename', async () => {
-    vi.mocked(repos.listRepos).mockResolvedValue([{ owner: 'root', name: 'game' } as never])
+    vi.mocked(repos.listRepos).mockResolvedValue({
+      repos: [{ owner: 'root', name: 'game' } as never],
+      next_after: null,
+    })
     vi.mocked(username.renameAccount).mockResolvedValue({
       old_name: 'root',
       new_name: 'boss',
@@ -303,7 +306,7 @@ describe('UsernameView', () => {
   })
 
   it('previews the stored form of the typed name', async () => {
-    vi.mocked(repos.listRepos).mockResolvedValue([])
+    vi.mocked(repos.listRepos).mockResolvedValue({ repos: [], next_after: null })
     const w = mountView(UsernameView)
     await flushPromises()
     const c = w.findComponent(PynUsernameChange)
@@ -313,7 +316,7 @@ describe('UsernameView', () => {
   })
 
   it('shows a refusal', async () => {
-    vi.mocked(repos.listRepos).mockResolvedValue([])
+    vi.mocked(repos.listRepos).mockResolvedValue({ repos: [], next_after: null })
     vi.mocked(username.renameAccount).mockRejectedValue(new ApiError(409, 'user_exists', 'taken'))
     const w = mountView(UsernameView)
     await flushPromises()
