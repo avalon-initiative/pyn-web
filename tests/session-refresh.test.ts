@@ -28,6 +28,11 @@ import NewRepoView from '../src/views/NewRepoView.vue'
 import OrgMembersView from '../src/views/OrgMembersView.vue'
 import RepoGeneralView from '../src/views/RepoGeneralView.vue'
 
+vi.mock('../src/state/sign-out.state', async (orig) => ({
+  ...(await orig<typeof import('../src/state/sign-out.state')>()),
+  reloadAt: vi.fn(),
+}))
+
 const repo = { id: 'r', owner: 'alice', name: 'game', max_locks_per_user: 0 }
 const session0 = {
   id: 'a1',
