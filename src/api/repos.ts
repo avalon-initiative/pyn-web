@@ -2,7 +2,14 @@ import type { FileRow, LockInfo } from '@avalon-initiative/pyn-common-ui'
 import type { FileHead, FilePage, Me, RenewResponse } from '../types/lock.types'
 import type { CheckinBody, CheckinResult, PolicyPreview } from '../types/policy.types'
 import type { InviteInfo, Member, RoleGrant } from '@avalon-initiative/pyn-common-ui'
-import type { AuditPage, BranchComparison, HistoryPage, HistoryQuery } from '../types/repo.types'
+import type {
+  AuditPage,
+  BranchComparison,
+  CommitDiff,
+  HistoryPage,
+  HistoryQuery,
+  ServerCommit,
+} from '../types/repo.types'
 import {
   type AuditFilter,
   type FetchedContent,
@@ -274,6 +281,14 @@ export const historyAuthors = (r: Repo, on?: string) =>
       params: { path: r, query: { ref: blank(on) } },
     }),
   )
+
+const atCommit = (r: Repo, commit: string) => ({ params: { path: { ...r, commit } } })
+
+export const getCommit = (r: Repo, commit: string) =>
+  call<ServerCommit>(api.GET('/v1/repos/{owner}/{name}/commits/{commit}', atCommit(r, commit)))
+
+export const commitDiff = (r: Repo, commit: string) =>
+  call<CommitDiff>(api.GET('/v1/repos/{owner}/{name}/commits/{commit}/diff', atCommit(r, commit)))
 
 export const listAudit = (r: Repo, f: Partial<AuditFilter>, before?: number) =>
   call<AuditPage>(

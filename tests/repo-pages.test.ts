@@ -476,6 +476,9 @@ describe('history view', () => {
     expect(history.props('range')).toBe('all')
     const browse = history.props('browseHref')!
     expect(browse({ id: 1, path: 'a.ts' } as never)).toBe(`/alice/game?branch=${'f'.repeat(40)}`)
+    expect(history.props('commitHref')!('f'.repeat(40))).toBe(
+      `/alice/game/commit/${'f'.repeat(40)}`,
+    )
     history.vm.$emit('selectBranch', 'feature', 'branch')
     expect(select).toHaveBeenCalledWith('feature', 'branch')
 

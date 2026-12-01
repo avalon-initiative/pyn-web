@@ -31,6 +31,7 @@ import NewRepoView from './views/NewRepoView.vue'
 import RepoBlobView from './views/RepoBlobView.vue'
 import RepoAuditView from './views/RepoAuditView.vue'
 import RepoBranchesView from './views/RepoBranchesView.vue'
+import RepoCommitView from './views/RepoCommitView.vue'
 import RepoFilesView from './views/RepoFilesView.vue'
 import RepoForkView from './views/RepoForkView.vue'
 import RepoHistoryView from './views/RepoHistoryView.vue'
@@ -202,6 +203,12 @@ export const routes: RouteRecordRaw[] = [
       },
       { path: 'locks', name: 'locks', component: RepoLocksView, meta: { public: true } },
       { path: 'history', name: 'history', component: RepoHistoryView, meta: { public: true } },
+      {
+        path: 'commit/:hash([0-9a-fA-F]{4,64})',
+        name: 'commit',
+        component: RepoCommitView,
+        meta: { public: true, wide: true },
+      },
       { path: 'branches', name: 'branches', component: RepoBranchesView },
       { path: 'tags', name: 'tags', component: RepoTagsView, meta: { public: true } },
       { path: 'pulls', name: 'pulls', component: RepoPullsView, meta: { public: true } },

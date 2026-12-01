@@ -876,6 +876,7 @@ describe('pull request page', () => {
     const page = w.findComponent(PynPullRequestPage)
     expect(page.props('tab')).toBe('commits')
     expect(page.props('commits')).toHaveLength(1)
+    expect(page.props('commits')![0]!.href).toBe(`/acme/game/commit/${'c'.repeat(40)}`)
   })
 
   it('shows the checks tab without a request of its own', async () => {

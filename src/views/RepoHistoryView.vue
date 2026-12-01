@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { createBranch, fetchHistory, historyAuthors } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { useRefName } from '../state/branch.state'
+import { commitPath } from '../state/commit.state'
 import { useBranchDialog } from '../state/branch-dialog.state'
 import { repoKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
@@ -137,6 +138,8 @@ function browseHref(row: Revision) {
   return blobPath(target.value, path.value, rev.commit)
 }
 
+const commitHref = (commit: string) => commitPath(target.value, commit)
+
 const users = computed(() =>
   path.value || !authors.value ? undefined : authorOptions(authors.value, author.value),
 )
@@ -167,6 +170,7 @@ onMounted(() => {
     :tags-href="tagsHref"
     :current-kind="viewing?.kind.value"
     :browse-href="browseHref"
+    :commit-href="commitHref"
     :new-branch-button="creatable"
     :branches-href="branches?.length ? repoPath(target, 'branches') : undefined"
     :filter="filter"
