@@ -24,6 +24,7 @@ import type {
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '../api/client'
+import { everyPage } from '../api/paging'
 import {
   closePull,
   commentPull,
@@ -203,14 +204,14 @@ const loadPull = () =>
 async function loadEvents(stale: () => boolean) {
   const t = target.value
   const n = number.value
-  const out: PullEvent[] = []
-  let after: string | undefined
-  for (;;) {
-    const batch = await pullEvents(t, n, after)
-    out.push(...batch.map(toPullEvent))
-    if (batch.length < 100) break
-    after = batch.at(-1)!.id
-  }
+  // A full page continues after its last event id.
+  const out = await everyPage(
+    async (after) => {
+      const batch = await pullEvents(t, n, after)
+      return { batch, next_after: batch.length < 100 ? null : batch.at(-1)!.id }
+    },
+    (p) => p.batch.map(toPullEvent),
+  )
   if (!stale()) events.value = out
 }
 

@@ -478,6 +478,26 @@ describe('pull request page', () => {
     ])
   })
 
+  it('follows full event pages and stops when the last id repeats', async () => {
+    const full = Array.from({ length: 100 }, (_, i) => ({
+      id: String(i),
+      kind: 'comment',
+      actor: who('al'),
+      at: '2026-11-01T11:00:00Z',
+      body: 'x',
+    }))
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u) => (u.includes('/events?') ? full : undefined)),
+    )
+    expect(calls.map((c) => c.url).filter((u) => u.includes('/events?'))).toEqual([
+      '/v1/repos/acme/game/pulls/7/events?limit=100',
+      '/v1/repos/acme/game/pulls/7/events?after=99&limit=100',
+    ])
+    expect(w.findComponent(PynPullRequestPage).props('events')).toHaveLength(200)
+  })
+
   it('lists comments in the account order, oldest first by default', async () => {
     resetPreferences()
     const first = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()))
