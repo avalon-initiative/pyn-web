@@ -8,6 +8,7 @@ import {
 import { computed, inject, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
+import { everyPage } from '../api/paging'
 import {
   checkin,
   checkout,
@@ -55,7 +56,10 @@ async function save() {
   holder.value = ''
   if (await ed.save(SAVE_MESSAGE)) return
   if (ed.conflict.value?.kind !== 'lock_held') return
-  const lock = await listLocks(target.value)
+  const lock = await everyPage(
+    (after) => listLocks(target.value, { after }),
+    (p) => p.locks,
+  )
     .then((all) => all.find((l) => l.path === POLICY_PATH))
     .catch(() => undefined)
   holder.value = lock?.owner ?? ''

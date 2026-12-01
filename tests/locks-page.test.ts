@@ -28,7 +28,11 @@ describe('repository locks page', () => {
       'fetch',
       vi.fn((u: string, init?: RequestInit) => {
         calls.push({ url: u, method: init?.method, body: init?.body as string | undefined })
-        return json(init?.method === 'POST' ? {} : [lock('a.umap', 'alice'), lock('b.umap', 'bob')])
+        return json(
+          init?.method === 'POST'
+            ? {}
+            : { locks: [lock('a.umap', 'alice'), lock('b.umap', 'bob')], next_after: null },
+        )
       }),
     )
     const router = makeRouter(createMemoryHistory())
@@ -86,7 +90,11 @@ describe('repository locks page', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((u: string, init?: RequestInit) => {
-        if (init?.method !== 'POST') return json([lock('a.umap', 'alice'), lock('c.umap', 'alice')])
+        if (init?.method !== 'POST')
+          return json({
+            locks: [lock('a.umap', 'alice'), lock('c.umap', 'alice')],
+            next_after: null,
+          })
         const path = JSON.parse(init.body as string).path
         calls.push(path)
         return path === 'c.umap'
@@ -133,7 +141,11 @@ describe('renewing on the repository locks page', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((u: string, init?: RequestInit) => {
-        if (init?.method !== 'POST') return json([lock('a.umap', 'alice'), lock('b.umap', 'alice')])
+        if (init?.method !== 'POST')
+          return json({
+            locks: [lock('a.umap', 'alice'), lock('b.umap', 'alice')],
+            next_after: null,
+          })
         posts.push({ url: u, body: JSON.parse(init.body as string) })
         return renew()
       }),
@@ -200,7 +212,7 @@ describe('personal locks page', () => {
       vi.fn((u: string, init?: RequestInit) => {
         calls.push({ url: u, body: init?.body as string | undefined })
         if (init?.method === 'POST') return json({})
-        return json([{ ...lock('hero.png', 'acme'), name: 'game' }])
+        return json({ locks: [{ ...lock('hero.png', 'acme'), name: 'game' }], next_after: null })
       }),
     )
     const router = makeRouter(createMemoryHistory())
@@ -238,10 +250,13 @@ describe('personal locks page', () => {
           posts.push(`${u} ${init.body}`)
           return json({})
         }
-        return json([
-          { ...lock('a.png', 'acme'), name: 'game' },
-          { ...lock('b.png', 'acme'), name: 'game' },
-        ])
+        return json({
+          locks: [
+            { ...lock('a.png', 'acme'), name: 'game' },
+            { ...lock('b.png', 'acme'), name: 'game' },
+          ],
+          next_after: null,
+        })
       }),
     )
     const router = makeRouter(createMemoryHistory())
@@ -269,10 +284,13 @@ describe('personal locks page', () => {
       'fetch',
       vi.fn((u: string, init?: RequestInit) => {
         if (init?.method !== 'POST')
-          return json([
-            { ...lock('a.png', 'acme'), name: 'game' },
-            { ...lock('b.png', 'acme'), name: 'game' },
-          ])
+          return json({
+            locks: [
+              { ...lock('a.png', 'acme'), name: 'game' },
+              { ...lock('b.png', 'acme'), name: 'game' },
+            ],
+            next_after: null,
+          })
         const body = JSON.parse(init.body as string)
         posts.push({ url: u, body })
         return body.paths[0] === 'b.png'

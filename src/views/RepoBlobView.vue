@@ -2,6 +2,7 @@
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
+import { everyPage } from '../api/paging'
 import {
   checkout,
   createBranch,
@@ -185,7 +186,10 @@ const lock = () =>
       await checkout(target.value, path.value, baseCommit.value, branch.value)
     } finally {
       await refresh()
-      locks.value = await listLocks(target.value).catch(() => locks.value)
+      locks.value = await everyPage(
+        (after) => listLocks(target.value, { after }),
+        (p) => p.locks,
+      ).catch(() => locks.value)
     }
   })
 

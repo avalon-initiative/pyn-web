@@ -309,6 +309,22 @@ export interface paths {
     patch: operations['set_owner_limits']
     trace?: never
   }
+  '/v1/admin/repos/{owner}/{name}/restriction': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['repo_restriction']
+    put: operations['restrict_repo']
+    post?: never
+    delete: operations['lift_repo_restriction']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/admin/repositories': {
     parameters: {
       query?: never
@@ -1638,6 +1654,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/owners/{owner}/force-unlock': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post: operations['owner_force_unlock']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/owners/{owner}/freeze': {
     parameters: {
       query?: never
@@ -1662,6 +1694,22 @@ export interface paths {
       cookie?: never
     }
     get: operations['owner_limits']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/owners/{owner}/locks': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['owner_locks']
     put?: never
     post?: never
     delete?: never
@@ -3801,6 +3849,12 @@ export interface components {
       /** @description `changes` is incomplete: more paths changed than listed, or more commits than `max_commits`. */
       truncated: boolean
     }
+    BranchPage: {
+      /** @description The default branch first, then by name. */
+      branches: components['schemas']['Branch'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+    }
     /**
      * @description What the server's periodic TLS handshake against its own public address (`PYN_PUBLIC_URL`) saw.
      *     Only public certificate facts and the configured host are reported.
@@ -4326,10 +4380,17 @@ export interface components {
       code: string
       message: string
       /**
+       * @description What the account can pass the second step with; present only with `second_factor_required`, which comes only
+       *     after a right password. Empty when none is usable here (a passkey-only account on a server without passkeys).
+       */
+      methods?: components['schemas']['SecondFactorMethod'][] | null
+      /**
        * Format: int64
        * @description The number of the open pull request with the same branches; present only with `pull_request_exists`.
        */
       pull_request?: number | null
+      /** @description The administrator's reason; present only with `repo_disabled` and `repo_read_only`. */
+      reason?: string | null
     }
     /**
      * @description The body of one webhook delivery. `type` and `data` go together: see the payload schemas named
@@ -4648,6 +4709,12 @@ export interface components {
       repo: string
       repo_id: string
     }
+    LockPage: {
+      /** @description Ordered by path. */
+      locks: components['schemas']['Lock'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+    }
     /** @description `lock.released`: the holder released the lock, or a check-in consumed it. */
     LockReleasedData: {
       /** @description The administrator who acted as `holder` in an access session; absent otherwise. */
@@ -4709,6 +4776,8 @@ export interface components {
     MailerKind: 'none' | 'log' | 'smtp'
     /** @description The caller and what they may do in one repository. */
     Me: {
+      /** @description Whether the server's delete rule lets this caller, with this credential, delete the repository. */
+      can_delete: boolean
       permissions: string[]
       user: string
       /** @description The id of `user`. */
@@ -4878,6 +4947,12 @@ export interface components {
       owner: string
       path: string
     }
+    MyLockPage: {
+      /** @description Ordered by repository (`owner/name`), then path. */
+      locks: components['schemas']['MyLock'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+    }
     /** @description A message for the account, shown by the web app until dismissed. */
     Notice: {
       /** Format: date-time */
@@ -4964,6 +5039,36 @@ export interface components {
       /** @description The deleted organization's id, never issued again. */
       org_id: string
     }
+    /**
+     * @description Selects the locks to remove in the owner's repositories where the caller holds a role, as the list's filters do. At
+     *     least one of `holder`, `repo`, `older_than_minutes`, `expiring_within_minutes` or `expiring` is required.
+     */
+    OwnerForceUnlockRequest: {
+      /** @description Only leases ending within the server's `lock.expiring` lead; not with `expiring_within_minutes`. */
+      expiring?: boolean
+      /**
+       * Format: int32
+       * @description Only leases ending within this many minutes.
+       */
+      expiring_within_minutes?: number | null
+      /** @description Only locks this account holds. */
+      holder?: string | null
+      /**
+       * Format: int32
+       * @description Only locks held at least this many minutes.
+       */
+      older_than_minutes?: number | null
+      /** @description Why the locks are removed; required and recorded in each repository's audit log. */
+      reason: string
+      /** @description Only this repository of the owner. */
+      repo?: string | null
+    }
+    OwnerForceUnlockResult: {
+      /** @description The selected locks left in place, by repository then path; the others were still removed. */
+      refused: components['schemas']['OwnerLockRefusal'][]
+      /** @description The locks removed, by repository then path, each as it was. */
+      released: components['schemas']['OwnerLock'][]
+    }
     /** @description Whether an owner is frozen: every write under it is refused with `owner_frozen` while reads continue. */
     OwnerFreeze: {
       frozen: boolean
@@ -5024,6 +5129,35 @@ export interface components {
     OwnerLimitsEntry: {
       limits: components['schemas']['OwnerLimits']
       owner: string
+    }
+    /**
+     * @description A live lock in one of the owner's repositories. In a public repository where the caller has no role, `lock`
+     *     carries only its path.
+     */
+    OwnerLock: {
+      lock: components['schemas']['Lock']
+      /** @description The repository's name. */
+      name: string
+      /** @description The repository's owner. */
+      owner: string
+    }
+    OwnerLockPage: {
+      /** @description Ordered by repository (`owner/name`), then path. */
+      locks: components['schemas']['OwnerLock'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+    }
+    /** @description A selected lock left in place. */
+    OwnerLockRefusal: {
+      /**
+       * @description `forbidden` (no `force_unlock` in that repository, or a token without `locks` admin) or `not_locked` (released
+       *     or lapsed before it was reached).
+       */
+      code: string
+      message: string
+      name: string
+      owner: string
+      path: string
     }
     /** @description `owner.unfrozen`: writes under the owner work again. */
     OwnerUnfrozenData: {
@@ -5884,6 +6018,7 @@ export interface components {
       /** @description The id of `owner`, a user or an organization. */
       owner_id: string
       owner_identity?: components['schemas']['PublicIdentity'] | null
+      restriction: components['schemas']['RepoRestriction'] | null
       role?: components['schemas']['Role'] | null
       /**
        * Format: int64
@@ -5931,6 +6066,26 @@ export interface components {
     RepoRef: {
       name: string
       owner: string
+    }
+    /** @description An administrator's restriction on one repository. */
+    RepoRestriction: {
+      mode: components['schemas']['RepoRestrictionMode']
+      /** @description Shown to everyone who can see the repository. */
+      reason: string
+      /** Format: date-time */
+      restricted_at: string
+    }
+    /**
+     * @description What an administrator's restriction leaves open: `disabled` refuses every read and write, `read_only` every write.
+     * @enum {string}
+     */
+    RepoRestrictionMode: 'disabled' | 'read_only'
+    /** @description A repository and the administrator's restriction on it, if any. */
+    RepoRestrictionState: {
+      repo_id: string
+      /** @description `owner/name`. */
+      repository: string
+      restriction: components['schemas']['RepoRestriction'] | null
     }
     /** @description A repository's own storage cap. */
     RepoStorageCap: {
@@ -6107,6 +6262,12 @@ export interface components {
        */
       revision: number
     }
+    /** @description Restricts a repository, or replaces the mode, reason and time of a restriction already in force. */
+    RestrictRepoRequest: {
+      mode: components['schemas']['RepoRestrictionMode']
+      /** @description Shown to everyone who can see the repository: 1 to 512 bytes. */
+      reason: string
+    }
     Revision: {
       author: string
       /**
@@ -6185,6 +6346,11 @@ export interface components {
       /** Format: int64 */
       secret_id: number
     }
+    /**
+     * @description A way to pass a password sign-in's second step.
+     * @enum {string}
+     */
+    SecondFactorMethod: 'totp' | 'passkey' | 'recovery'
     /** @description The server's access mode, as read and as changed by an administrator. */
     ServerAccess: {
       access_mode: components['schemas']['AccessMode']
@@ -6427,6 +6593,12 @@ export interface components {
       /** Format: date-time */
       starred_at: string
     }
+    StarredRepoPage: {
+      /** @description Pass as `before` to fetch the next, older page; null on the last page. */
+      next_before: string | null
+      /** @description Newest star first. */
+      repos: components['schemas']['StarredRepo'][]
+    }
     /** @description Starts an access session on the account named in the path. */
     StartAccessSessionRequest: {
       /** @description Required for `other`, at most 500 characters. The account sees them. */
@@ -6593,6 +6765,11 @@ export interface components {
       kind: components['schemas']['TreeEntryKind']
       last_change?: components['schemas']['Revision'] | null
       lock?: components['schemas']['Lock'] | null
+      /**
+       * Format: int64
+       * @description Live locks at any depth under a folder, 0 when read at a tag or commit; always absent for files.
+       */
+      locked_count?: number | null
       mode: components['schemas']['TreeMode']
       /** @description The last path segment. */
       name: string
@@ -6846,6 +7023,12 @@ export interface components {
        * @description When the level was last set.
        */
       updated_at: string
+    }
+    WatchedRepoPage: {
+      /** @description Pass as `before` to fetch the next, older page; null on the last page. */
+      next_before: string | null
+      /** @description Most recently changed first. */
+      repos: components['schemas']['WatchedRepo'][]
     }
     Webhook: {
       /** Format: date-time */
@@ -7979,6 +8162,148 @@ export interface operations {
         }
       }
       /** @description user_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  repo_restriction: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description restriction is null while the repository is not restricted */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RepoRestrictionState']
+        }
+      }
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_freeze */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description repo_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  restrict_repo: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RestrictRepoRequest']
+      }
+    }
+    responses: {
+      /** @description disabled: every read and write of the repository is refused with repo_disabled; read_only: every write with repo_read_only. Restricting a restricted repository replaces the mode, reason and time */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RepoRestrictionState']
+        }
+      }
+      /** @description invalid_request: the reason is empty or over 512 bytes */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_freeze */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description repo_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  lift_repo_restriction: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the repository works again; lifting from a repository that is not restricted changes nothing */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RepoRestrictionState']
+        }
+      }
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_freeze */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description repo_not_found */
       404: {
         headers: {
           [name: string]: unknown
@@ -9535,7 +9860,7 @@ export interface operations {
           'application/json': components['schemas']['CreatedToken']
         }
       }
-      /** @description unauthenticated; or, after a right password, second_factor_required (the account has a second factor and no code was sent) or second_factor_invalid */
+      /** @description unauthenticated; or, after a right password, second_factor_required (the account has a second factor and no code was sent; `methods` lists what it can pass the step with) or second_factor_invalid */
       401: {
         headers: {
           [name: string]: unknown
@@ -10237,7 +10562,12 @@ export interface operations {
   }
   my_locks: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description return locks after this `owner/name/path` */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
       header?: never
       path?: never
       cookie?: never
@@ -10250,7 +10580,16 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['MyLock'][]
+          'application/json': components['schemas']['MyLockPage']
+        }
+      }
+      /** @description invalid_request: a malformed `after` */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
         }
       }
       401: {
@@ -11128,7 +11467,12 @@ export interface operations {
   }
   list_watching: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description the previous page's `next_before`; omit for the first page */
+        before?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
       header?: never
       path?: never
       cookie?: never
@@ -11141,7 +11485,16 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['WatchedRepo'][]
+          'application/json': components['schemas']['WatchedRepoPage']
+        }
+      }
+      /** @description invalid_request: a malformed `before` */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
         }
       }
       401: {
@@ -12825,6 +13178,50 @@ export interface operations {
       }
     }
   }
+  owner_force_unlock: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description a user or organization name */
+        owner: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OwnerForceUnlockRequest']
+      }
+    }
+    responses: {
+      /** @description each selected lock in a repository where the caller holds a role, removed on its own and recorded in that repository's audit log with the reason, or refused; a refusal leaves the others removed */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OwnerForceUnlockResult']
+        }
+      }
+      /** @description invalid_request: no reason, no filter, or both `expiring` and `expiring_within_minutes` */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   owner_freeze: {
     parameters: {
       query?: never
@@ -12898,6 +13295,61 @@ export interface operations {
       }
       /** @description user_not_found, for an administrator or a service credential only */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  owner_locks: {
+    parameters: {
+      query?: {
+        /** @description only locks this account holds */
+        holder?: string
+        /** @description only this repository of the owner */
+        repo?: string
+        /** @description only locks held at least this many minutes */
+        older_than_minutes?: number
+        /** @description only leases ending within this many minutes */
+        expiring_within_minutes?: number
+        /** @description only leases ending within the server's lock.expiring lead (PYN_LOCK_EXPIRING_MINUTES, 30 minutes when that is 0); not with expiring_within_minutes */
+        expiring?: boolean
+        /** @description locks after this `owner/name/path` */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description a user or organization name */
+        owner: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description live locks in the owner's repositories the caller can read and the credential covers; in a public repository where the caller has no role only the path, and none at all under a holder or time filter */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OwnerLockPage']
+        }
+      }
+      /** @description invalid_request: a malformed `after`, or both `expiring` and `expiring_within_minutes` */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: {
         headers: {
           [name: string]: unknown
         }
@@ -13096,6 +13548,10 @@ export interface operations {
       query?: {
         /** @description only this owner's repositories */
         owner?: string
+        /** @description return repositories after this `owner/name` */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
       }
       header?: never
       path?: never
@@ -13109,7 +13565,16 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['RepoInfo'][]
+          'application/json': components['schemas']['RepoPage']
+        }
+      }
+      /** @description invalid_request: a malformed `after` */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
         }
       }
       401: {
@@ -13534,6 +13999,10 @@ export interface operations {
       query?: {
         /** @description `yours`, `active` or `stale`: keep only those branches; every branch if omitted */
         filter?: string
+        /** @description return branches after this branch name */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
       }
       header?: never
       path: {
@@ -13552,7 +14021,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['Branch'][]
+          'application/json': components['schemas']['BranchPage']
         }
       }
       /** @description invalid_request for an unknown filter */
@@ -14436,7 +14905,12 @@ export interface operations {
   }
   list_forks: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description return forks after this `owner/name` */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
       header?: never
       path: {
         /** @description The namespace that owns the repository. */
@@ -14454,7 +14928,16 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['RepoInfo'][]
+          'application/json': components['schemas']['RepoPage']
+        }
+      }
+      /** @description invalid_request: a malformed `after` */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
         }
       }
       /** @description repo_not_found */
@@ -14985,7 +15468,14 @@ export interface operations {
   }
   list_locks: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description `mine`: only the caller's locks (none without a sign-in); `expiring`: only leases ending within the server's `lock.expiring` lead (30 minutes by default); every live lock if omitted */
+        filter?: string
+        /** @description return locks after this path */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
       header?: never
       path: {
         /** @description The namespace that owns the repository. */
@@ -14997,12 +15487,22 @@ export interface operations {
     }
     requestBody?: never
     responses: {
+      /** @description live locks ordered by path */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['Lock'][]
+          'application/json': components['schemas']['LockPage']
+        }
+      }
+      /** @description invalid_request for an unknown filter, or invalid_path for a malformed `after` */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
         }
       }
     }
@@ -18169,7 +18669,7 @@ export interface operations {
           'application/json': components['schemas']['SessionInfo']
         }
       }
-      /** @description unauthenticated; or, after a right password, second_factor_required (the account has a second factor and no code was sent) or second_factor_invalid */
+      /** @description unauthenticated; or, after a right password, second_factor_required (the account has a second factor and no code was sent; `methods` lists what it can pass the step with) or second_factor_invalid */
       401: {
         headers: {
           [name: string]: unknown
@@ -18691,7 +19191,12 @@ export interface operations {
   }
   list_starred: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description the previous page's `next_before`; omit for the first page */
+        before?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
       header?: never
       path: {
         /** @description the account's name */
@@ -18707,7 +19212,16 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['StarredRepo'][]
+          'application/json': components['schemas']['StarredRepoPage']
+        }
+      }
+      /** @description invalid_request: a malformed `before` */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
         }
       }
       /** @description credentials were sent but are not valid */

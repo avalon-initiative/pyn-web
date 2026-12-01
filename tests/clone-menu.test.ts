@@ -47,14 +47,17 @@ function stubServer(permissions: string[], org: unknown = null) {
           activity: [],
         })
       if (url === '/v1/repos/acme/game/branches')
-        return json([
-          { name: 'main', default: true, updated_at: '2026-10-02T00:00:00Z' },
-          { name: 'dev', default: false, updated_at: '2026-10-03T00:00:00Z' },
-          { name: 'old', default: false, updated_at: '2026-09-01T00:00:00Z' },
-          { name: 'b4', default: false, updated_at: '2026-08-01T00:00:00Z' },
-          { name: 'b5', default: false, updated_at: '2026-07-01T00:00:00Z' },
-          { name: 'b6', default: false, updated_at: '2026-06-01T00:00:00Z' },
-        ])
+        return json({
+          branches: [
+            { name: 'main', default: true, updated_at: '2026-10-02T00:00:00Z' },
+            { name: 'dev', default: false, updated_at: '2026-10-03T00:00:00Z' },
+            { name: 'old', default: false, updated_at: '2026-09-01T00:00:00Z' },
+            { name: 'b4', default: false, updated_at: '2026-08-01T00:00:00Z' },
+            { name: 'b5', default: false, updated_at: '2026-07-01T00:00:00Z' },
+            { name: 'b6', default: false, updated_at: '2026-06-01T00:00:00Z' },
+          ],
+          next_after: null,
+        })
       return json({ code: 'not_found', message: 'x' }, 404)
     }),
   )

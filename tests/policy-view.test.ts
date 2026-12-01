@@ -173,9 +173,10 @@ describe('RepoPolicyView', () => {
 
   it('names the holder on lock_held', async () => {
     vi.mocked(repos.checkin).mockRejectedValue(new ApiError(409, 'lock_held', 'held'))
-    vi.mocked(repos.listLocks).mockResolvedValue([
-      { path: POLICY_PATH, owner: 'bob', acquired_at: '', expires_at: '' },
-    ])
+    vi.mocked(repos.listLocks).mockResolvedValue({
+      locks: [{ path: POLICY_PATH, owner: 'bob', acquired_at: '', expires_at: '' }],
+      next_after: null,
+    })
     const w = await edited()
     await saved(w)
     expect(notice(w).props()).toMatchObject({ kind: 'lock_held', holder: 'bob' })

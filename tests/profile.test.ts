@@ -35,7 +35,9 @@ function stub() {
     vi.fn(async (url: string) => {
       calls.push(url)
       if (url === '/v1/users/ada') return new Response(JSON.stringify(profile))
-      if (url.endsWith('/starred')) return new Response('[]')
+      if (url.endsWith('/starred')) return Response.json({ repos: [], next_before: null })
+      if (url.startsWith('/v1/repos?'))
+        return Response.json({ repos: profile.repositories, next_after: null })
       return new Response(JSON.stringify(profile.repositories))
     }),
   )

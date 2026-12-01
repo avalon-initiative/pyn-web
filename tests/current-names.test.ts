@@ -173,15 +173,18 @@ describe('current author names', () => {
   it('locks and members show the holder identity', async () => {
     const locks = await view(
       RepoLocksView,
-      [
-        {
-          path: 'a.umap',
-          owner: 'alice',
-          identity,
-          acquired_at: '2026-10-08T10:00:00Z',
-          expires_at: '2026-10-08T18:00:00Z',
-        },
-      ],
+      {
+        locks: [
+          {
+            path: 'a.umap',
+            owner: 'alice',
+            identity,
+            acquired_at: '2026-10-08T10:00:00Z',
+            expires_at: '2026-10-08T18:00:00Z',
+          },
+        ],
+        next_after: null,
+      },
       '/alice/game/locks',
     )
     expect(locks.text()).toContain('Alicia Rivera')

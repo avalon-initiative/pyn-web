@@ -43,7 +43,7 @@ function stubServer(permissions: string[], org: unknown = null, visibility = 'pr
       if (url === '/v1/setup') return json({ initialised: true })
       if (url === '/v1/me') return json({ user: 'bob', admin: false })
       if (url === '/v1/server') return json({ version: '0', revision: 'x' })
-      if (url === '/v1/repos') return json(listed)
+      if (url === '/v1/repos') return json({ repos: listed, next_after: null })
       if (url === '/v1/repos/acme/game') return json({ ...repo, visibility })
       if (url === '/v1/repos/acme/game/me') return json({ permissions })
       if (url === '/v1/orgs/acme') return org ? json(org) : json({ code: 'org_not_found' }, 404)

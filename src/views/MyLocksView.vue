@@ -3,6 +3,7 @@ import { PynEmptyState, PynLocksPage, lockRowFromMine } from '@avalon-initiative
 import type { LockListItem, MyLock } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted, ref } from 'vue'
 import { listMyLocks, releaseLock, renewLocks } from '../api/repos'
+import { everyPage } from '../api/paging'
 import { useAction } from '../state/action.state'
 import { sessionKey } from '../state/context.state'
 import { LOCKS_HINT } from '../state/empty.state'
@@ -27,7 +28,10 @@ const rows = computed<LockListItem[]>(() =>
 )
 
 const refresh = async () => {
-  locks.value = await listMyLocks()
+  locks.value = await everyPage(
+    (after) => listMyLocks({ after }),
+    (p) => p.locks,
+  )
 }
 
 const held = (row: LockListItem) =>

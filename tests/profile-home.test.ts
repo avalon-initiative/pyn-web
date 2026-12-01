@@ -67,7 +67,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('profile tabs', () => {
   const urls = {
     '/v1/users/ada': profile,
-    '/v1/users/ada/starred': starred,
+    '/v1/users/ada/starred': { repos: starred, next_before: null },
     '/v1/repos/ada/ada/tree': { path: '', entries: [] },
   }
 
@@ -105,7 +105,7 @@ describe('profile README', () => {
   it('shows the README of the repository named like the account', async () => {
     stub({
       '/v1/users/ada': profile,
-      '/v1/users/ada/starred': [],
+      '/v1/users/ada/starred': { repos: [], next_before: null },
       '/v1/repos/ada/ada/tree': {
         path: '',
         entries: [{ name: 'README.md', path: 'README.md', kind: 'file', last_change: { id: 3 } }],
@@ -119,7 +119,7 @@ describe('profile README', () => {
   it('shows none without a profile repository', async () => {
     stub({
       '/v1/users/ada': { ...profile, repositories: [repo('ada', 'engine')] },
-      '/v1/users/ada/starred': [],
+      '/v1/users/ada/starred': { repos: [], next_before: null },
     })
     const w = view('bob', 'owner')
     await flushPromises()
@@ -141,7 +141,7 @@ describe('profile README', () => {
 describe('organization home', () => {
   const studio = { id: 'o1', name: 'studio', created_at: '2026-01-01T00:00:00Z', role: 'member' }
   const urls = {
-    '/v1/repos': [repo('studio', 'game')],
+    '/v1/repos': { repos: [repo('studio', 'game')], next_after: null },
     '/v1/orgs/studio/members': [
       { user: 'ada', role: 'owner', identity: { user: 'ada', display_name: 'Ada' } },
       { user: 'bob', role: 'member' },

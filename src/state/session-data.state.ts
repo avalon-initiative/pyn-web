@@ -3,6 +3,7 @@ import { sortOrgs } from '@avalon-initiative/pyn-common-ui'
 import type { OrgInfo } from '@avalon-initiative/pyn-common-ui'
 import { listMyInvitations, listMyOrgs } from '../api/orgs'
 import { listRepos } from '../api/repos'
+import { everyPage } from '../api/paging'
 import { clearOwnAccessSessions, refreshOwnAccessSessions } from './access-session.state'
 import { myInvitations } from './invitations.state'
 import { resetPreferences } from './preferences.state'
@@ -18,7 +19,12 @@ export const sessionOrgs = ref<OrgInfo[]>([])
 
 export async function refreshRepos() {
   try {
-    sessionRepos.value = sortRepos(await listRepos())
+    sessionRepos.value = sortRepos(
+      await everyPage(
+        (after) => listRepos(undefined, { after }),
+        (p) => p.repos,
+      ),
+    )
   } catch {
     // keep the last list
   }

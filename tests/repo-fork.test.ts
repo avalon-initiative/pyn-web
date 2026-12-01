@@ -30,23 +30,27 @@ function stub(info: Record<string, unknown>) {
   const fetchMock = vi.fn((url: string) => {
     if (url === '/v1/repos/acme/game') return json({ ...source, ...info })
     if (url === '/v1/repos/acme/game/forks')
-      return json([
-        { ...source, owner: 'bob', name: 'game', fork_of: { owner: 'acme', name: 'game' } },
-        {
-          ...source,
-          owner: 'studio',
-          name: 'game',
-          fork_of: { owner: 'acme', name: 'game' },
-          icon_url: '/v1/repos/studio/game/icon?v=1',
-          owner_identity: { user: 'studio', avatar_url: '/v1/orgs/studio/avatar?v=2' },
-        },
-      ])
+      return json({
+        repos: [
+          { ...source, owner: 'bob', name: 'game', fork_of: { owner: 'acme', name: 'game' } },
+          {
+            ...source,
+            owner: 'studio',
+            name: 'game',
+            fork_of: { owner: 'acme', name: 'game' },
+            icon_url: '/v1/repos/studio/game/icon?v=1',
+            owner_identity: { user: 'studio', avatar_url: '/v1/orgs/studio/avatar?v=2' },
+          },
+        ],
+        next_after: null,
+      })
     if (url === '/v1/repos/acme/game/me') return json({ permissions: ['read'] })
     if (url === '/v1/me/orgs') return json([])
     if (url.startsWith('/v1/owners/')) return json({ frozen: false })
     if (url.startsWith('/v1/orgs/')) return json({ code: 'org_not_found' }, 404)
-    if (url.endsWith('/branches')) return json([{ name: 'main', default: true }])
-    if (url.endsWith('/locks')) return json([])
+    if (url.endsWith('/branches'))
+      return json({ branches: [{ name: 'main', default: true }], next_after: null })
+    if (url.endsWith('/locks')) return json({ locks: [], next_after: null })
     return json({})
   })
   vi.stubGlobal('fetch', fetchMock)

@@ -29,7 +29,7 @@ const watched: WatchedRepo[] = [
 
 function stub(watch: (url: string, method: string) => Promise<Response>, list = watched) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-    if (url === '/v1/me/watching') return json(list)
+    if (url === '/v1/me/watching') return json({ repos: list, next_before: null })
     if (url.endsWith('/watch')) return watch(url, init?.method ?? 'GET')
     return json({})
   })

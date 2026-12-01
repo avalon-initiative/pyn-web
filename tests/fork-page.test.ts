@@ -50,7 +50,7 @@ describe('create-fork page', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     vi.mocked(orgsApi.listMyOrgs).mockResolvedValue(orgs)
-    vi.mocked(reposApi.listRepos).mockResolvedValue([])
+    vi.mocked(reposApi.listRepos).mockResolvedValue({ repos: [], next_after: null })
     vi.mocked(reposApi.getRepo).mockRejectedValue(new ApiError(404, 'repo_not_found', 'not found'))
   })
 

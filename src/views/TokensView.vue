@@ -3,6 +3,7 @@ import { ownerChoices, PynTokens } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted, ref } from 'vue'
 import { listMyOrgs } from '../api/orgs'
 import { listRepos } from '../api/repos'
+import { everyPage } from '../api/paging'
 import { createToken, listTokens, revokeToken } from '../api/tokens'
 import { useAction } from '../state/action.state'
 import { sessionKey } from '../state/context.state'
@@ -24,7 +25,12 @@ const owners = computed(() =>
 
 const loadRepos = (owner: string) =>
   attempt(async () => {
-    repos.value = (await listRepos(owner)).map((r) => `${r.owner}/${r.name}`)
+    repos.value = (
+      await everyPage(
+        (after) => listRepos(owner, { after }),
+        (p) => p.repos,
+      )
+    ).map((r) => `${r.owner}/${r.name}`)
   })
 
 const load = () =>

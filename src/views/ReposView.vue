@@ -12,6 +12,7 @@ import {
 import { computed, inject, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { listRepos } from '../api/repos'
+import { everyPage } from '../api/paging'
 import { useAction } from '../state/action.state'
 import { sessionKey } from '../state/context.state'
 import { inRepoView, repoRows, repoView, repoViewNav, sortRepos } from '../state/repo.state'
@@ -28,7 +29,12 @@ const { error, attempt } = useAction()
 
 onMounted(async () => {
   await attempt(async () => {
-    repos.value = sortRepos(await listRepos())
+    repos.value = sortRepos(
+      await everyPage(
+        (after) => listRepos(undefined, { after }),
+        (p) => p.repos,
+      ),
+    )
   })
   loaded.value = true
 })
