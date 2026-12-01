@@ -120,6 +120,7 @@ const dismiss = useAction()
 const reviewers = useAction()
 const threadAction = useAction()
 const threadsLoad = useAction()
+const moreEvents = useAction()
 const draft = ref('')
 const pending = ref<PullLineComment[]>([])
 const composing = ref<DiffLineRef | null>(null)
@@ -144,6 +145,7 @@ const actions = [
   reviewers,
   threadAction,
   threadsLoad,
+  moreEvents,
 ]
 const abilities = computed(() =>
   pullAbilities(permissions.value, me.value, server.value?.author.user, frozen.value),
@@ -200,18 +202,42 @@ const loadPull = () =>
     if (!stale()) server.value = p
   })
 
+const EVENTS_PAGE = 100
+// The next page starts after this id; null once a page came back short.
+const eventsAfter = ref<string | null>(null)
+// Events from the server; those after it were posted here and move behind each loaded page.
+let served = 0
+let eventLoads = 0
+
+const nextAfter = (batch: { id: string }[]) =>
+  batch.length < EVENTS_PAGE ? null : (batch.at(-1)?.id ?? null)
+
 async function loadEvents(stale: () => boolean) {
-  const t = target.value
-  const n = number.value
-  const out: PullEvent[] = []
-  let after: string | undefined
-  for (;;) {
-    const batch = await pullEvents(t, n, after)
-    out.push(...batch.map(toPullEvent))
-    if (batch.length < 100) break
-    after = batch.at(-1)!.id
-  }
-  if (!stale()) events.value = out
+  const mine = ++eventLoads
+  const batch = await pullEvents(target.value, number.value, undefined, EVENTS_PAGE)
+  if (stale() || mine !== eventLoads) return
+  events.value = batch.map(toPullEvent)
+  served = batch.length
+  eventsAfter.value = nextAfter(batch)
+}
+
+function loadMoreEvents() {
+  const after = eventsAfter.value
+  if (!after || moreEvents.busy.value) return
+  return forPull(moreEvents, async (stale) => {
+    const mine = eventLoads
+    const batch = await pullEvents(target.value, number.value, after, EVENTS_PAGE)
+    if (stale() || mine !== eventLoads || !events.value) return
+    const shown = new Set(events.value.slice(0, served).map((e) => e.id))
+    const fresh = batch.map(toPullEvent).filter((e) => !shown.has(e.id))
+    const ids = new Set(fresh.map((e) => e.id))
+    const posted = events.value.slice(served).filter((e) => !ids.has(e.id))
+    events.value = [...events.value.slice(0, served), ...fresh, ...posted]
+    served += fresh.length
+    // A cursor that does not move would ask for the same page forever.
+    const next = nextAfter(batch)
+    eventsAfter.value = next === after ? null : next
+  })
 }
 
 // Only the latest load lands: a refresh can start one while an older one is in flight.
@@ -516,6 +542,9 @@ const pageError = computed(() => page.error.value || undefined)
   <template v-else>
     <PynViewError v-if="pageError">{{ pageError }}</PynViewError>
     <PynViewError v-if="manage.error.value">{{ manage.error.value }}</PynViewError>
+    <PynViewError v-if="tab === 'overview' && moreEvents.error.value">{{
+      moreEvents.error.value
+    }}</PynViewError>
     <PynViewError v-if="tab === 'files' && expand.error.value">{{
       expand.error.value
     }}</PynViewError>
@@ -539,6 +568,8 @@ const pageError = computed(() => page.error.value || undefined)
       :me="me || undefined"
       :commits="commits ?? []"
       :events="events ?? []"
+      :has-more-events="!!events && eventsAfter !== null"
+      :events-busy="moreEvents.busy.value"
       :order="commentOrder"
       :files="files ?? []"
       :viewed="viewed"
@@ -573,6 +604,7 @@ const pageError = computed(() => page.error.value || undefined)
       @edit-title="titleAction.error.value = ''"
       @save-title="(title) => save(titleAction, { title })"
       @save-body="(body) => save(bodyAction, { body })"
+      @more-events="loadMoreEvents"
       @reopen="onState(reopenPull)"
       @expand="onExpand"
       @update:viewed="setViewed"

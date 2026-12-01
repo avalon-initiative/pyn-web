@@ -24,6 +24,22 @@ describe('everyPage', () => {
     expect(await everyPage(page, (p) => p.items)).toEqual(['new', 'old'])
   })
 
+  it('stops when the server repeats a cursor', async () => {
+    const page = vi.fn(async (after?: string) =>
+      after === 'b' ? { items: [3], next_after: 'b' } : { items: [1], next_after: 'b' },
+    )
+    expect(await everyPage(page, (p) => p.items)).toEqual([1, 3])
+    expect(page).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops when the cursors cycle', async () => {
+    const page = vi.fn(async (after?: string) => ({
+      items: [after ?? '-'],
+      next_after: after === 'a' ? 'b' : 'a',
+    }))
+    expect(await everyPage(page, (p) => p.items)).toEqual(['-', 'a', 'b'])
+  })
+
   it('sends the cursor of each page to the server', async () => {
     const pages = [
       { branches: [{ name: 'main' }], next_after: 'main' },
