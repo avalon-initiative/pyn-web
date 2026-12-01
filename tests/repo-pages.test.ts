@@ -123,6 +123,10 @@ describe('error text', () => {
     expect(describeError(new ApiError(400, 'invalid_repo_name', 'x'))).toContain('1 to 100 letters')
     expect(describeError(new ApiError(403, 'not_namespace_owner', 'x'))).toContain('owner')
     expect(describeError(new ApiError(409, 'lock_held', 'held by bob'))).toBe('held by bob')
+    expect(describeError(new ApiError(409, 'review_required', 'x'))).toContain(
+      'Approvals are required',
+    )
+    expect(describeError(new ApiError(409, 'policy_changed', 'x'))).toContain('Try again')
   })
 })
 

@@ -45,7 +45,7 @@ import {
   unresolveThread,
   updatePull,
 } from '../api/pulls'
-import { listMembers, listRoles } from '../api/repos'
+import { forceUnlock, listMembers, listRoles } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { commentOrder, ensurePreferences } from '../state/preferences.state'
@@ -110,6 +110,7 @@ const page = useAction()
 const filesAction = useAction()
 const expand = useAction()
 const merge = useAction()
+const unlock = useAction()
 const manage = useAction()
 const ready = useAction()
 const titleAction = useAction()
@@ -135,6 +136,7 @@ const actions = [
   filesAction,
   expand,
   merge,
+  unlock,
   manage,
   ready,
   titleAction,
@@ -471,6 +473,20 @@ const onMerge = (m: PullMergeMethod) =>
     }
   })
 
+// Each lock is released in turn; the pull request reloads even when one fails, so the list shows what is left.
+const onForceUnlock = (paths: string[], reason: string) =>
+  forPull(unlock, async (stale) => {
+    merge.error.value = ''
+    try {
+      for (const path of paths) {
+        if (stale()) return
+        await forceUnlock(target.value, path, reason)
+      }
+    } finally {
+      if (!stale()) await loadPull()
+    }
+  })
+
 const onState = (action: typeof reopenPull) => {
   if (manage.busy.value) return
   return forPull(manage, async (stale) => {
@@ -582,7 +598,9 @@ const pageError = computed(() => page.error.value || undefined)
       :body-error="bodyAction.error.value || undefined"
       :can-merge="abilities.canMerge"
       :can-mark-ready="abilities.canManage"
-      :can-override-locks="abilities.canOverrideLocks"
+      :can-force-unlock="abilities.canForceUnlock"
+      :unlock-busy="unlock.busy.value"
+      :unlock-error="unlock.error.value || undefined"
       :can-manage="abilities.canManage"
       :merging="merge.busy.value || ready.busy.value"
       :merge-error="merge.error.value || ready.error.value || undefined"
@@ -600,6 +618,8 @@ const pageError = computed(() => page.error.value || undefined)
       :reviewers-busy="reviewers.busy.value"
       :reviewers-error="reviewers.error.value || undefined"
       @merge="onMerge"
+      @force-unlock="onForceUnlock([$event.path], $event.reason)"
+      @force-unlock-all="onForceUnlock($event.paths, $event.reason)"
       @ready="markReady"
       @edit-title="titleAction.error.value = ''"
       @save-title="(title) => save(titleAction, { title })"

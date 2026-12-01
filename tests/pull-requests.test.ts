@@ -188,7 +188,7 @@ describe('pull request abilities', () => {
     expect(pullAbilities(['read'], 'bob', 'bob', false)).toMatchObject({
       canMerge: false,
       canManage: true,
-      canOverrideLocks: false,
+      canForceUnlock: false,
       canComment: true,
     })
     expect(pullAbilities(['read', 'checkin'], 'al', 'bob', false).canMerge).toBe(true)
@@ -196,7 +196,7 @@ describe('pull request abilities', () => {
     expect(pullAbilities(['read', 'checkin'], 'bob', 'bob', true)).toMatchObject({
       canMerge: false,
       canManage: false,
-      canOverrideLocks: false,
+      canForceUnlock: false,
       canComment: false,
       canApprove: false,
       canDismiss: false,
@@ -204,11 +204,12 @@ describe('pull request abilities', () => {
     })
   })
 
-  it('lets checkin with force_unlock merge over locks, and only a signed-in reader comment', () => {
-    expect(pullAbilities(['read', 'checkin', 'force_unlock'], 'al', 'bob', false)).toMatchObject({
-      canOverrideLocks: true,
+  it('lets force_unlock force unlock without checkin, and only a signed-in reader comment', () => {
+    expect(pullAbilities(['read', 'force_unlock'], 'al', 'bob', false)).toMatchObject({
+      canForceUnlock: true,
+      canMerge: false,
     })
-    expect(pullAbilities(['read', 'force_unlock'], 'al', 'bob', false).canOverrideLocks).toBe(false)
+    expect(pullAbilities(['read', 'force_unlock'], 'al', 'bob', true).canForceUnlock).toBe(false)
     expect(pullAbilities(['read'], '', 'bob', false).canComment).toBe(false)
   })
 })
@@ -574,7 +575,7 @@ describe('pull request page', () => {
     expect(page.props('canMerge')).toBe(false)
     expect(page.props('canManage')).toBe(false)
     expect(page.props('editable')).toBe(false)
-    expect(page.props('canOverrideLocks')).toBe(false)
+    expect(page.props('canForceUnlock')).toBe(false)
   })
 
   it('shows a draft in the notices and marks it ready from the merge box', async () => {
@@ -604,11 +605,73 @@ describe('pull request page', () => {
     expect(w.text()).not.toContain('This pull request is a draft')
   })
 
-  it('lets a checkin with force_unlock merge over locks', async () => {
+  it('offers force unlock to force_unlock', async () => {
     const { w } = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()), {
       permissions: ['read', 'checkin', 'force_unlock'],
     })
-    expect(w.findComponent(PynPullRequestPage).props('canOverrideLocks')).toBe(true)
+    expect(w.findComponent(PynPullRequestPage).props('canForceUnlock')).toBe(true)
+  })
+
+  const unlocks = (calls: { url: string; body?: unknown }[]) =>
+    calls.filter((c) => c.url === '/v1/repos/acme/game/force-unlock').map((c) => c.body)
+  const pullLoads = (calls: { url: string }[]) =>
+    calls.filter((c) => c.url === '/v1/repos/acme/game/pulls/7').length
+
+  it('force unlocks one lock, then reloads the pull request', async () => {
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u) => (u.endsWith('/force-unlock') ? {} : undefined)),
+      { permissions: ['read', 'checkin', 'force_unlock'] },
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    page.vm.$emit('forceUnlock', { path: 'a.uasset', reason: 'left' })
+    await flushPromises()
+    expect(unlocks(calls)).toEqual([{ path: 'a.uasset', reason: 'left' }])
+    expect(pullLoads(calls)).toBe(2)
+    expect(page.props('unlockBusy')).toBe(false)
+    expect(page.props('unlockError')).toBeUndefined()
+    expect(page.props('mergeError')).toBeUndefined()
+  })
+
+  it('force unlocks every lock with one reason', async () => {
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u) => (u.endsWith('/force-unlock') ? {} : undefined)),
+      { permissions: ['read', 'checkin', 'force_unlock'] },
+    )
+    w.findComponent(PynPullRequestPage).vm.$emit('forceUnlockAll', {
+      paths: ['a.uasset', 'b.umap'],
+      reason: 'stuck',
+    })
+    await flushPromises()
+    expect(unlocks(calls)).toEqual([
+      { path: 'a.uasset', reason: 'stuck' },
+      { path: 'b.umap', reason: 'stuck' },
+    ])
+    expect(pullLoads(calls)).toBe(2)
+  })
+
+  it('shows a refused force unlock and reloads what is left', async () => {
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u) =>
+        u.endsWith('/force-unlock')
+          ? new Response(JSON.stringify({ code: 'forbidden', message: 'missing permission' }), {
+              status: 403,
+            })
+          : undefined,
+      ),
+      { permissions: ['read', 'checkin', 'force_unlock'] },
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    page.vm.$emit('forceUnlockAll', { paths: ['a.uasset', 'b.umap'], reason: 'stuck' })
+    await flushPromises()
+    expect(unlocks(calls)).toHaveLength(1)
+    expect(page.props('unlockError')).toBeTruthy()
+    expect(pullLoads(calls)).toBe(2)
   })
 
   it('saves the title and the description', async () => {
