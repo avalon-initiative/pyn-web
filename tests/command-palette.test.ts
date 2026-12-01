@@ -33,9 +33,9 @@ function server(url: string) {
       people: [{ identity: { user: 'zed', display_name: 'Zed Z' } }],
       next_after: null,
     })
-  if (
-    ['/v1/me/locks', '/v1/me/invitations', '/v1/me/notices', '/v1/me/access-sessions'].includes(url)
-  )
+  if (url === '/v1/me/locks/summary') return json({ held: 0, expiring_within_hour: 0 })
+  if (url === '/v1/me/locks') return json({ locks: [], next_after: null })
+  if (['/v1/me/invitations', '/v1/me/notices', '/v1/me/access-sessions'].includes(url))
     return json([])
   return json({ code: 'not_found', message: 'x' }, 404)
 }

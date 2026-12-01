@@ -224,13 +224,22 @@ export const previewPolicy = (r: Repo, content: string) =>
     api.POST('/v1/repos/{owner}/{name}/policy/preview', { ...at(r), body: { content } }),
   )
 
-export const listLocks = (r: Repo, query: After & { filter?: string } = {}) =>
+export const listLocks = (r: Repo, query: After & { filter?: string; path?: string } = {}) =>
   call<Schemas['LockPage']>(
     api.GET('/v1/repos/{owner}/{name}/locks', { params: { path: r, query } }),
   )
 
 export const listMyLocks = (query: After = {}) =>
   call<Schemas['MyLockPage']>(api.GET('/v1/me/locks', { params: { query } }))
+
+export const myLockSummary = () => call<Schemas['MyLockSummary']>(api.GET('/v1/me/locks/summary'))
+
+export const repoLockSummary = (r: Repo) =>
+  call<Schemas['RepoLockSummary']>(api.GET('/v1/repos/{owner}/{name}/locks/summary', at(r)))
+
+/** The live lock on `path`, or null when it is not locked. */
+export const lockOn = async (r: Repo, path: string) =>
+  (await listLocks(r, { path, limit: 1 })).locks[0] ?? null
 
 /** Locks `path` on `branch` (the default when omitted) for a copy based on `baseCommit`, if any. */
 export const checkout = (r: Repo, path: string, baseCommit?: string | null, branch?: string) =>
@@ -300,8 +309,16 @@ export const listAudit = (r: Repo, f: Partial<AuditFilter>, before?: number) =>
     }),
   )
 
-export const listMembers = (r: Repo) =>
-  call<Member[]>(api.GET('/v1/repos/{owner}/{name}/members', at(r)))
+export const listMembers = (r: Repo, query: After = {}) =>
+  call<Schemas['MemberPage']>(
+    api.GET('/v1/repos/{owner}/{name}/members', { params: { path: r, query } }),
+  )
+
+export const allMembers = (r: Repo): Promise<Member[]> =>
+  everyPage(
+    (after) => listMembers(r, { after }),
+    (p) => p.members,
+  )
 
 export const setMember = (r: Repo, user: string, role: string) =>
   call<void>(

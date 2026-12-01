@@ -45,7 +45,7 @@ import {
   unresolveThread,
   updatePull,
 } from '../api/pulls'
-import { forceUnlock, listMembers, listRoles } from '../api/repos'
+import { forceUnlock, allMembers, listRoles } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { commentOrder, ensurePreferences } from '../state/preferences.state'
@@ -256,7 +256,7 @@ async function loadCandidates(stale: () => boolean) {
   if (!p || !permissions.value.includes('manage_users') || !abilities.value.canRequestReviewers)
     return
   try {
-    const [members, roles] = await Promise.all([listMembers(target.value), listRoles(target.value)])
+    const [members, roles] = await Promise.all([allMembers(target.value), listRoles(target.value)])
     if (!stale()) candidates.value = reviewerCandidates(members, roles, p.author.user)
   } catch {
     // The menu still withdraws open requests without the list.

@@ -127,7 +127,7 @@ describe('gated controls', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init: RequestInit) =>
-        init.method === 'POST' ? answer.clone() : json([]),
+        init.method === 'POST' ? answer.clone() : json({ locks: [], next_after: null }),
       ),
     )
     return mount(RepoLocksView, {

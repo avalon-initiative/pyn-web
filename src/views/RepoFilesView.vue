@@ -33,6 +33,7 @@ const {
   repo,
   permissions,
   locks,
+  lockCount,
   branches,
   branchesLoading,
   branchesError,
@@ -131,6 +132,7 @@ function refresh() {
       listing.value = tree
       summary.value = sum
       locks.value = sum.locks
+      lockCount.value = sum.locks.length
       missing.value = false
       await loadReadme(tree.entries, p)
     } catch (e) {

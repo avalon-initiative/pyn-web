@@ -23,7 +23,7 @@ import {
   createInvite,
   getBaseRole,
   listInvites,
-  listMembers,
+  allMembers,
   listRoles,
   revokeInvite,
   setBaseRole,
@@ -65,7 +65,7 @@ const showTeams = computed(() => org.value !== null && manage.value)
 const isOwner = computed(() => isRepoOwner(target.value.owner, user.value, org.value))
 
 async function load() {
-  members.value = await listMembers(target.value)
+  members.value = await allMembers(target.value)
   roles.value = (await listRoles(target.value)).map((g) => g.role)
   invites.value = await listInvites(target.value)
   if (!showTeams.value) return

@@ -271,7 +271,7 @@ describe('OrgMembersView', () => {
           return Promise.resolve(
             new Response(JSON.stringify({ code: 'last_org_owner', message: 'm' }), { status: 409 }),
           )
-        const body = url.endsWith('/invitations') ? [] : orgMembers
+        const body = url.endsWith('/invitations') ? [] : { members: orgMembers, next_after: null }
         return Promise.resolve(new Response(JSON.stringify(body)))
       }),
     )
@@ -361,7 +361,8 @@ describe('OrgPolicyView', () => {
         calls.push(`${init?.method ?? 'GET'} ${url}`)
         if (url.endsWith('/repo-policy'))
           return Promise.resolve(new Response(JSON.stringify(repoPolicy)))
-        return Promise.resolve(new Response(JSON.stringify([])))
+        const body = url.endsWith('/members') ? { members: [], next_after: null } : []
+        return Promise.resolve(new Response(JSON.stringify(body)))
       }),
     )
     const w = mount(OrgPolicyView, {

@@ -14,7 +14,7 @@ import {
   addOrgMember,
   cancelOrgInvitation,
   listOrgInvitations,
-  listOrgMembers,
+  allOrgMembers,
   removeOrgMember,
   setOrgRole,
 } from '../api/orgs'
@@ -38,7 +38,7 @@ const owner = computed(() => isOrgOwner(org.value))
 const canManage = computed(() => canWrite(owner.value, frozen.value))
 
 const load = async () => {
-  members.value = await listOrgMembers(name.value)
+  members.value = await allOrgMembers(name.value)
   if (owner.value) invitations.value = await listOrgInvitations(name.value)
 }
 

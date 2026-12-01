@@ -10,7 +10,7 @@ import NotFoundView from './NotFoundView.vue'
 import { computed, inject, onMounted, ref } from 'vue'
 import {
   getRepoPolicy,
-  listOrgMembers,
+  allOrgMembers,
   removeCreationRule,
   setCreationRule,
   setMemberCreation,
@@ -30,7 +30,7 @@ const load = async () => {
   const [p, t, m] = await Promise.all([
     getRepoPolicy(name.value),
     listTeams(name.value),
-    listOrgMembers(name.value),
+    allOrgMembers(name.value),
   ])
   policy.value = p
   teams.value = t.map((x) => x.slug)

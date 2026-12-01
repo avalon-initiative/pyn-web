@@ -40,10 +40,22 @@ function server(url: string) {
   if (url === '/v1/repos') return json({ repos: sampleRepos, next_after: null })
   if (url === '/v1/me/orgs') return json(orgs)
   if (url === '/v1/me/access-sessions') return json([])
-  if (['/v1/me/locks', '/v1/me/invitations', '/v1/me/notices'].includes(url) && broken)
+  if (
+    ['/v1/me/locks', '/v1/me/locks/summary', '/v1/me/invitations', '/v1/me/notices'].includes(
+      url,
+    ) &&
+    broken
+  )
     return json({ code: 'internal', message: 'x' }, 500)
   if (url.startsWith('/v1/users?')) return json({ people: found, next_after: null })
   if (url === '/v1/me/locks') return json({ locks: locks, next_after: null })
+  if (url === '/v1/me/locks/summary')
+    return json({
+      held: locks.length,
+      expiring_within_hour: locks.filter(
+        (l) => Date.parse((l as { expires_at: string }).expires_at) - Date.now() < 3_600_000,
+      ).length,
+    })
   if (url === '/v1/me/invitations') return json(pending)
   if (url === '/v1/me/notices') return json(notices)
   if (url.endsWith('/release')) {
@@ -196,8 +208,10 @@ describe('top bar data', () => {
 
   it('fetches the counts once per sign-in, not on route changes', async () => {
     const { router } = await openApp('/_/people')
-    const n = () => calls.filter((c) => c === 'GET /v1/me/locks' || c === 'GET /v1/me/notices')
+    const n = () =>
+      calls.filter((c) => c === 'GET /v1/me/locks/summary' || c === 'GET /v1/me/notices')
     expect(n()).toHaveLength(2)
+    expect(calls).not.toContain('GET /v1/me/locks')
     await router.push('/_/people')
     await router.push('/_/orgs')
     await flushPromises()

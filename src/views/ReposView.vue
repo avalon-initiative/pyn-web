@@ -11,33 +11,21 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { listRepos } from '../api/repos'
-import { everyPage } from '../api/paging'
-import { useAction } from '../state/action.state'
 import { sessionKey } from '../state/context.state'
-import { inRepoView, repoRows, repoView, repoViewNav, sortRepos } from '../state/repo.state'
-import type { RepoDetails } from '../types/repo.types'
+import { useRepoList } from '../state/repo-list.state'
+import { inRepoView, repoRows, repoView, repoViewNav } from '../state/repo.state'
 
 const user = inject(sessionKey)!.user
 const route = useRoute()
 const view = computed(() => repoView(route.query.view))
 const nav = repoViewNav()
-const repos = ref<RepoDetails[]>([])
+const list = useRepoList(ref(undefined))
+const repos = list.items
 const rows = computed(() => repoRows(inRepoView(repos.value, view.value, user.value)))
-const loaded = ref(false)
-const { error, attempt } = useAction()
+const loaded = list.loaded
+const error = list.error
 
-onMounted(async () => {
-  await attempt(async () => {
-    repos.value = sortRepos(
-      await everyPage(
-        (after) => listRepos(undefined, { after }),
-        (p) => p.repos,
-      ),
-    )
-  })
-  loaded.value = true
-})
+onMounted(list.load)
 </script>
 
 <template>
@@ -49,10 +37,18 @@ onMounted(async () => {
     <template #side>
       <PynSubNav :groups="nav" :current="view" label="Repository views" />
     </template>
-    <PynViewError v-if="error">{{ error }}</PynViewError>
+    <PynViewError v-if="error && !loaded">{{ error }}</PynViewError>
     <PynLoading v-else-if="!loaded" />
     <template v-else>
-      <PynRepoList v-if="repos.length" :repos="rows" empty="No repositories match this view." />
+      <PynViewError v-if="error">{{ error }}</PynViewError>
+      <PynRepoList
+        v-if="repos.length"
+        :repos="rows"
+        empty="No repositories match this view."
+        :has-more="!!list.next.value"
+        :busy="list.busy.value"
+        @more="list.more"
+      />
       <PynEmptyState
         v-else
         title="You are not in any repository yet"

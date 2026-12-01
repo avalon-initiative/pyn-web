@@ -2,16 +2,13 @@ import { computed, ref } from 'vue'
 import { orgPath } from '@avalon-initiative/pyn-common-ui'
 import type { BellEntry, NavItem, OrgInfo, OwnerOption } from '@avalon-initiative/pyn-common-ui'
 import { acceptInvitation, declineInvitation } from '../api/orgs'
-import { listMyLocks } from '../api/repos'
-import { everyPage } from '../api/paging'
+import { myLockSummary } from '../api/repos'
 import { dismissNotice, listNotices } from '../api/two-factor'
 import type { Notice } from '../types/two-factor.types'
 import { myInvitations } from './invitations.state'
 import { refreshInvitations, refreshOrgs, refreshRepos } from './session-data.state'
 import { SECURITY_PATH } from './two-factor.state'
 import type { AccountMenuItem } from '../types/extension.types'
-
-const HOUR_MS = 3_600_000
 
 const locksHeld = ref(0)
 const locksExpiring = ref(false)
@@ -43,14 +40,11 @@ export const bellEntries = computed<BellEntry[]>(() =>
   ].sort((a, b) => b.at.localeCompare(a.at)),
 )
 
-async function refreshLocks(now: number) {
+async function refreshLocks() {
   try {
-    const locks = await everyPage(
-      (after) => listMyLocks({ after }),
-      (p) => p.locks,
-    )
-    locksHeld.value = locks.length
-    locksExpiring.value = locks.some((l) => Date.parse(l.expires_at) - now < HOUR_MS)
+    const summary = await myLockSummary()
+    locksHeld.value = summary.held
+    locksExpiring.value = summary.expiring_within_hour > 0
   } catch {
     locksHeld.value = 0
     locksExpiring.value = false
@@ -66,7 +60,7 @@ async function refreshNotices() {
 }
 
 /** Loads the lock and notice counts; invitations come from the session refresh. */
-export const loadTopBar = () => Promise.all([refreshLocks(Date.now()), refreshNotices()])
+export const loadTopBar = () => Promise.all([refreshLocks(), refreshNotices()])
 
 /** Reloads every count; call it after an action that changes them. */
 export const refreshTopBar = () => Promise.all([loadTopBar(), refreshInvitations()])
