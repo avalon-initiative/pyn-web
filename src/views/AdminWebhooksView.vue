@@ -216,7 +216,7 @@ onMounted(() => {
         @rotate-secret="rotate"
         @retire-secret="(secretId) => retire(selected!.id, secretId)"
         @filter="filter"
-        @load-more="loadDeliveries(selected!.id, true)"
+        @more="loadDeliveries(selected!.id, true)"
         @redeliver="(deliveryId) => redeliver(selected!.id, deliveryId)"
       />
     </PynDrawer>

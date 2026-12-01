@@ -22,7 +22,7 @@ onMounted(() => search(''))
   <PynPeopleList
     v-else-if="loaded"
     :people="people"
-    :more="!!next"
+    :has-more="!!next"
     :busy="busy"
     :empty="query ? `No one matches “${query}”.` : 'No one to show yet.'"
     @more="more"
