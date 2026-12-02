@@ -213,6 +213,12 @@ out="$(meta v1.2.3)"
 out="$(meta v1.2.3-first-stable)"
 [[ "$(sed -n '/^image_tags<</,/^EOF$/p' <<<"$out" | grep -c '^img:')" == 1 ]] && grep -qx "img:v1.2.3" <<<"$out"; expect "meta titled tag pushes the plain version only" $?
 bash scripts/release-meta.sh nonsense >/dev/null 2>&1; expect "meta rejects a bad tag" $([[ $? -ne 0 ]] && echo 0 || echo 1)
+out="$(bash scripts/release-meta.sh v1.2.3 img --latest)"
+[[ "$(sed -n '/^image_tags<</,/^EOF$/p' <<<"$out" | grep -c '^img:')" == 2 ]] && grep -qx "img:v1.2.3" <<<"$out" && grep -qx "img:latest" <<<"$out"; expect "meta --latest adds latest next to the version" $?
+out="$(bash scripts/release-meta.sh v1.2.3-first-stable img --latest)"
+grep -qx "img:v1.2.3" <<<"$out" && grep -qx "img:latest" <<<"$out" && ! grep -q "first-stable" <<<"$out"; expect "meta --latest on a titled tag keeps the title out of the image tags" $?
+out="$(bash scripts/release-meta.sh v1.2.3 img --latest=false)"
+[[ "$(sed -n '/^image_tags<</,/^EOF$/p' <<<"$out" | grep -c '^img:')" == 1 ]] && ! grep -qx "img:latest" <<<"$out"; expect "meta --latest=false (a backport) leaves latest alone" $?
 
 # release-latest: --latest only for the highest X.Y.Z among existing release tags
 latest() { GITHUB_REPOSITORY=o/r bash scripts/release-latest.sh "$1" 2>/dev/null; }

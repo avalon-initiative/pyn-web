@@ -94,7 +94,7 @@ notes alone (`scripts/release-body.sh`). `make release` opens the pull request w
 before merging.
 
 `scripts/release-meta.sh` derives the image tag from the tag: `v1.0.0` and `v1.0.0-first-stable` both give `v1.0.0`. The
-image carries only the plain `:v<X.Y.Z>` (no title, no `latest`); the title lives in the git tag and the GitHub Release.
+image carries the plain `:v<X.Y.Z>` (never the title), and the moving `:latest` when the release is the newest by version (`scripts/release-latest.sh`, the same rule as the GitHub Release; a backport leaves `latest` alone). Version tags never move. The title lives in the git tag and the GitHub Release.
 Because the image tag would be overwritten, `make release` refuses a version for which any `v<X.Y.Z>` or `v<X.Y.Z>-*` tag
 exists, locally or on origin.
 
