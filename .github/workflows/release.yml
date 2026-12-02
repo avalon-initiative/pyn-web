@@ -45,7 +45,11 @@ jobs:
 
       - name: Derive image tags
         id: meta
-        run: bash scripts/release-meta.sh "${GITHUB_REF_NAME}" "${IMAGE}" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest="$(bash scripts/release-latest.sh "${GITHUB_REF_NAME}")"
+          bash scripts/release-meta.sh "${GITHUB_REF_NAME}" "${IMAGE}" "${latest}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v7
         with:
