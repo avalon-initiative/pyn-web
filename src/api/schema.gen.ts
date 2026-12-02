@@ -341,6 +341,86 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/admin/resource-owners': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['list_resource_owners']
+    put?: never
+    post: operations['create_resource_owner']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/admin/resource-owners/{name}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['get_resource_owner']
+    put?: never
+    post?: never
+    delete: operations['delete_resource_owner']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/admin/resource-owners/{name}/limits': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch: operations['set_resource_owner_limits']
+    trace?: never
+  }
+  '/v1/admin/resource-owners/{name}/members/{owner}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put: operations['add_resource_owner_member']
+    post?: never
+    delete: operations['remove_resource_owner_member']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/admin/resource-owners/{name}/usage': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['resource_owner_usage']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/admin/service-credentials': {
     parameters: {
       query?: never
@@ -4204,6 +4284,11 @@ export interface components {
       topics?: string[] | null
       visibility?: components['schemas']['Visibility'] | null
     }
+    /** @description Creates an empty resource owner with no limit. */
+    CreateResourceOwnerRequest: {
+      /** @description 2 to 64 letters, digits, `-` or `_`; stored lowercase. */
+      name: string
+    }
     CreateServerInvitationRequest: {
       /** @description Where to send the code; used only when a mailer is configured, and stored only to tell invitations apart. */
       email?: string | null
@@ -4688,6 +4773,11 @@ export interface components {
        * @description Members an organization may have; always null for a user.
        */
       members: number | null
+      /**
+       * Format: int64
+       * @description Organizations a user may own; always null for an organization.
+       */
+      owned_orgs: number | null
       /**
        * Format: int64
        * @description Repositories the owner may have.
@@ -5225,6 +5315,7 @@ export interface components {
       own: components['schemas']['Limits']
       /** @description The id of the user or organization these limits belong to. */
       owner_id: string
+      resource_owner: components['schemas']['ResourceOwner'] | null
     }
     /** @description `owner.limits_changed`: an owner's own limits were set; `limits` is the result, null meaning the server default. */
     OwnerLimitsChangedData: {
@@ -5282,6 +5373,7 @@ export interface components {
       owner_id: string
       /** @description Largest first, then by address. */
       repositories: components['schemas']['RepoUsage'][]
+      resource_owner_usage: components['schemas']['Usage'] | null
       usage: components['schemas']['Usage']
     }
     /** @description A meta frame after the first of a packed fetch: the next files of `blobs_at`, by path. */
@@ -6416,6 +6508,47 @@ export interface components {
     ResendVerificationRequest: {
       email: string
     }
+    /** @description A named group of owners that share one storage budget. An owner in no group is in one of its own. */
+    ResourceOwner: {
+      /** Format: date-time */
+      created_at: string
+      /** @description Stable across renames. */
+      id: string
+      /** @description Lowercase, unique. */
+      name: string
+      /**
+       * Format: int64
+       * @description Bytes of distinct content the members may store together; null is unlimited.
+       */
+      storage_bytes: number | null
+    }
+    /** @description A resource owner with its members, ordered by name. */
+    ResourceOwnerDetail: {
+      members: components['schemas']['ResourceOwnerMember'][]
+      resource_owner: components['schemas']['ResourceOwner']
+    }
+    /** @description Every resource owner, ordered by name. */
+    ResourceOwnerListing: {
+      resource_owners: components['schemas']['ResourceOwner'][]
+    }
+    /** @description A member of a resource owner. */
+    ResourceOwnerMember: {
+      kind: components['schemas']['OwnerKind']
+      owner: string
+    }
+    /** @description What one member of a resource owner uses. */
+    ResourceOwnerMemberUsage: {
+      kind: components['schemas']['OwnerKind']
+      owner: string
+      usage: components['schemas']['Usage']
+    }
+    /** @description What a resource owner's members use together, counted like each owner's own usage, and each member's share. */
+    ResourceOwnerUsage: {
+      members: components['schemas']['ResourceOwnerMemberUsage'][]
+      resource_owner: components['schemas']['ResourceOwner']
+      /** @description The sum over the members; `members` is always null here. */
+      usage: components['schemas']['Usage']
+    }
     RestoreRequest: {
       /**
        * Format: int64
@@ -6627,6 +6760,11 @@ export interface components {
        * @description Organizations only; a user has no member limit.
        */
       members?: number | null
+      /**
+       * Format: int64
+       * @description Users only; an organization has no owned-organization limit.
+       */
+      owned_orgs?: number | null
       /** Format: int64 */
       repositories?: number | null
       /** Format: int64 */
@@ -6650,6 +6788,11 @@ export interface components {
     SetRepoStorageCapRequest: {
       /** Format: int64 */
       storage_bytes: number | null
+    }
+    /** @description Fields left out stay as they are; a number sets the limit and `null` removes it. */
+    SetResourceOwnerLimitsRequest: {
+      /** Format: int64 */
+      storage_bytes?: number | null
     }
     SetRoleRequest: {
       permissions: string[]
@@ -7119,6 +7262,11 @@ export interface components {
        * @description Organization members; null for a user.
        */
       members: number | null
+      /**
+       * Format: int64
+       * @description Organizations the user owns; null for an organization.
+       */
+      owned_orgs: number | null
       /** Format: int64 */
       repositories: number
       /**
@@ -8315,7 +8463,7 @@ export interface operations {
           'application/json': components['schemas']['OwnerLimits']
         }
       }
-      /** @description invalid_request: a value out of range, or a member limit on a user */
+      /** @description invalid_request: a value out of range, or a member limit on a user or an owned-organization limit on an organization */
       400: {
         headers: {
           [name: string]: unknown
@@ -8522,6 +8670,354 @@ export interface operations {
       }
       /** @description server_admin_required */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  list_resource_owners: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description every resource owner, ordered by name */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceOwnerListing']
+        }
+      }
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_limits */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  create_resource_owner: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateResourceOwnerRequest']
+      }
+    }
+    responses: {
+      /** @description created empty, with no limit */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceOwner']
+        }
+      }
+      /** @description invalid_request: a bad name */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_limits */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description resource_owner_exists */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  get_resource_owner: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description a resource owner name */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the resource owner and its members */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceOwnerDetail']
+        }
+      }
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_limits */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description resource_owner_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  delete_resource_owner: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description a resource owner name */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description deleted */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_limits */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description resource_owner_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description resource_owner_not_empty: move its members out first */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  set_resource_owner_limits: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description a resource owner name */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetResourceOwnerLimitsRequest']
+      }
+    }
+    responses: {
+      /** @description lowering the limit below current use deletes nothing; it only stops growth */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceOwner']
+        }
+      }
+      /** @description invalid_request: a value out of range */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_limits */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description resource_owner_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  add_resource_owner_member: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description a resource owner name */
+        name: string
+        /** @description a user or organization name */
+        owner: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the owner is in the resource owner, out of the one it was in; nothing is deleted if that takes the group past its limit */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceOwner']
+        }
+      }
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_limits */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description resource_owner_not_found or user_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  remove_resource_owner_member: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description a resource owner name */
+        name: string
+        /** @description a user or organization name */
+        owner: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the owner is back in a group of its own; an owner that was not a member is left as it is */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_limits */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description resource_owner_not_found or user_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  resource_owner_usage: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description a resource owner name */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the members' use together and each member's */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceOwnerUsage']
+        }
+      }
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_limits */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description resource_owner_not_found */
+      404: {
         headers: {
           [name: string]: unknown
         }
