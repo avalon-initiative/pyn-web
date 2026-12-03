@@ -10065,7 +10065,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_webhooks */
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_webhooks; or fresh_check_required when url or event_types are sent */
       403: {
         headers: {
           [name: string]: unknown
@@ -10206,7 +10206,7 @@ export interface operations {
           'application/json': components['schemas']['RotatedWebhookSecret']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_webhooks */
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_webhooks; or fresh_check_required */
       403: {
         headers: {
           [name: string]: unknown
@@ -10256,7 +10256,7 @@ export interface operations {
         }
         content?: never
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_webhooks */
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_webhooks; or fresh_check_required */
       403: {
         headers: {
           [name: string]: unknown
@@ -15046,7 +15046,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description lock_required, lock_held or stale_base; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again); nothing was checked in */
+      /** @description path_collision when the write adds another spelling of a path the branch has; lock_required, lock_held or stale_base; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again); nothing was checked in */
       409: {
         headers: {
           [name: string]: unknown
@@ -15110,7 +15110,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description lock_required, lock_held or stale_base; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
+      /** @description path_collision when the write adds another spelling of a path the branch has; lock_required, lock_held or stale_base; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
       409: {
         headers: {
           [name: string]: unknown
@@ -16176,6 +16176,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description invite_limit_reached: the server caps open and used codes per account */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   revoke_invite: {
@@ -16541,7 +16550,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description merge_conflict when a conflict has no resolution (nothing is written), merge_stale when the target moved, not_fast_forward, lock_required, lock_held or stale_base for a resolution on an exclusive path, lock_held when the merge moves an exclusive path someone else holds (force_unlock does not override it: remove the lock first); review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
+      /** @description path_collision when the write adds another spelling of a path the branch has; merge_conflict when a conflict has no resolution (nothing is written), merge_stale when the target moved, not_fast_forward, lock_required, lock_held or stale_base for a resolution on an exclusive path, lock_held when the merge moves an exclusive path someone else holds (force_unlock does not override it: remove the lock first); review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
       409: {
         headers: {
           [name: string]: unknown
@@ -16851,7 +16860,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description storage_limit_reached */
+      /** @description path_collision when the write adds another spelling of a path the branch has; storage_limit_reached */
       409: {
         headers: {
           [name: string]: unknown
@@ -17525,7 +17534,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description pull_request_not_open, pull_request_draft, pull_changes_requested or pull_approvals_required when the review rule is not met (`review.blocked_by` on the pull request says which), merge_conflict, merge_stale, not_fast_forward, or pull_locks_held when others hold locks on changed paths, whatever the caller's permissions (lock_held when one is taken while the merge is written); policy_changed when a policy commit, a review rule change or a review landed while the merge was checked. The merge takes the head the review rule was judged at, even if the branch moves meanwhile */
+      /** @description path_collision when the write adds another spelling of a path the branch has; pull_request_not_open, pull_request_draft, pull_changes_requested or pull_approvals_required when the review rule is not met (`review.blocked_by` on the pull request says which), merge_conflict, merge_stale, not_fast_forward, or pull_locks_held when others hold locks on changed paths, whatever the caller's permissions (lock_held when one is taken while the merge is written); policy_changed when a policy commit, a review rule change or a review landed while the merge was checked. The merge takes the head the review rule was judged at, even if the branch moves meanwhile */
       409: {
         headers: {
           [name: string]: unknown
@@ -18179,7 +18188,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description branch_exists when a new branch name clashes with an existing branch; not_fast_forward when the pushed history does not contain the branch's head, or its first commit is not on the branch (or a racing push won); merge_conflict when a merge commit leaves a diverged exclusive path unresolved; lock_required or lock_held for an exclusive path the pusher does not hold a live lock on, or that a merge commit or a move onto known commits takes while someone else holds it; stale_base; storage_limit_reached; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
+      /** @description path_collision when the write adds another spelling of a path the branch has; branch_exists when a new branch name clashes with an existing branch; not_fast_forward when the pushed history does not contain the branch's head, or its first commit is not on the branch (or a racing push won); merge_conflict when a merge commit leaves a diverged exclusive path unresolved; lock_required or lock_held for an exclusive path the pusher does not hold a live lock on, or that a merge commit or a move onto known commits takes while someone else holds it; stale_base; storage_limit_reached; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
       409: {
         headers: {
           [name: string]: unknown
@@ -18267,7 +18276,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description as for /push: branch_exists, not_fast_forward, merge_conflict, lock_required, lock_held, stale_base, storage_limit_reached, review_required, policy_changed */
+      /** @description path_collision when the write adds another spelling of a path the branch has; as for /push: branch_exists, not_fast_forward, merge_conflict, lock_required, lock_held, stale_base, storage_limit_reached, review_required, policy_changed */
       409: {
         headers: {
           [name: string]: unknown
@@ -18448,7 +18457,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description lock_required, lock_held, stale_base or confirmation_required; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
+      /** @description path_collision when the write adds another spelling of a path the branch has; lock_required, lock_held, stale_base or confirmation_required; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
       409: {
         headers: {
           [name: string]: unknown

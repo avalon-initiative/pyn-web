@@ -3,6 +3,7 @@ import type { RouteLocationNormalized, RouteRecordRaw, RouterHistory } from 'vue
 import { trackPrevious } from './state/navigation.state'
 import { scrollToHash } from './state/hash.state'
 import { passwordChangeGuard } from './state/password-change.state'
+import { linkCheckGuard } from './state/identity-link.state'
 import AdminAccessView from './views/AdminAccessView.vue'
 import AdminAnnouncementsView from './views/AdminAnnouncementsView.vue'
 import AdminAccessSessionsView from './views/AdminAccessSessionsView.vue'
@@ -156,6 +157,8 @@ export const routes: RouteRecordRaw[] = [
   {
     path: `/${ownerParam}`,
     component: OrgView,
+    // "sign-in" matches an owner name, so the server's callback address lands here.
+    beforeEnter: linkCheckGuard,
     children: [
       { path: '', name: 'owner', component: OwnerView, meta: { public: true } },
       {
