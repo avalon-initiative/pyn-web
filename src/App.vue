@@ -92,6 +92,7 @@ import {
   PynAccessSessionBanner,
   PynAccountPendingDeletion,
   PynCommandPalette,
+  PynDialog,
   PynShell,
   PynSideRail,
   PynShortcutsHelp,
@@ -255,6 +256,7 @@ const expire = () => {
   resetSecurityNotice()
   challenge.value = null
   deletion.value = null
+  freshPrompt.value?.settle(false)
   user.value = ''
   admin.value = false
   passwordChangeRequired.value = false
@@ -407,6 +409,7 @@ const cancelFresh = () => {
 }
 
 watch(freshPrompt, async (prompt) => {
+  error.value = ''
   freshPasskeys.value = false
   if (!prompt) return
   const status = await fetchTwoFactor().catch(() => null)
@@ -672,25 +675,25 @@ watch(
           v-bind="securityNotice"
           @dismiss="dismissSecurityNotice"
         />
-        <PynSecondFactor
-          v-if="freshPrompt"
-          :recovery-hint="recoveryHint"
-          :help-hint="helpHint"
-          :passkeys="freshPasskeys"
-          :busy="busy"
-          :error="error"
-          @submit="submitFresh"
-          @passkey="freshWithPasskey"
-          @cancel="cancelFresh"
-        />
-        <template v-else>
-          <PynViewNotice v-if="serverOutdated" tone="warning" title="Server update recommended">
-            This app needs pyn server {{ minServerVersion }} or newer; this server is
-            {{ serverBuild?.version }}. Some pages may not work until it is updated.
-          </PynViewNotice>
-          <PynAccessSessionBanner :sessions="ownAccessSessions" />
-          <RouterView />
-        </template>
+        <PynViewNotice v-if="serverOutdated" tone="warning" title="Server update recommended">
+          This app needs pyn server {{ minServerVersion }} or newer; this server is
+          {{ serverBuild?.version }}. Some pages may not work until it is updated.
+        </PynViewNotice>
+        <PynAccessSessionBanner :sessions="ownAccessSessions" />
+        <RouterView />
+        <!-- Over the page, which stays mounted: the repeated action writes its result there. -->
+        <PynDialog :open="!!freshPrompt" title="Confirm it is you" @close="cancelFresh">
+          <PynSecondFactor
+            :recovery-hint="recoveryHint"
+            :help-hint="helpHint"
+            :passkeys="freshPasskeys"
+            :busy="busy"
+            :error="error"
+            @submit="submitFresh"
+            @passkey="freshWithPasskey"
+            @cancel="cancelFresh"
+          />
+        </PynDialog>
         <PynCommandPalette
           :open="palette.open.value"
           :items="palette.items.value"

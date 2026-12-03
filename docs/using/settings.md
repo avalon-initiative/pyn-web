@@ -27,6 +27,9 @@ side:
 - **Security**: two-factor authentication with an authenticator app, recovery codes, and passkeys.
 - **Delete account**: deletes your account after a recovery window; signing in before it ends lets you restore it.
 
+With two-factor authentication on, sensitive actions (such as creating a token, linking an account or adding an email
+address) ask for a code or passkey first, then carry on. Closing that dialog leaves everything unchanged.
+
 Your profile page (**Profile** in the account menu) lists your repositories and stars, and your storage usage for
 you alone.
 
