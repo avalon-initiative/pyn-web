@@ -3548,6 +3548,11 @@ export interface components {
       has_password?: boolean | null
       /** @description Stable, never reused: the name can be recycled after a delete, the id cannot. */
       id: string
+      /**
+       * @description True while an administrator-set one-time password stands: every other route answers `403
+       *     password_change_required` until `PUT /v1/me/password` replaces it.
+       */
+      password_change_required?: boolean
       /** @description The account's profile; the email address is never part of it. */
       profile?: components['schemas']['Profile']
       two_factor_required?: components['schemas']['TwoFactorRequired'] | null
@@ -3918,7 +3923,7 @@ export interface components {
       password?: string | null
     }
     BeginPasskeySignInRequest: {
-      /** @description Offer this account's passkeys to the browser. Without it the browser picks a discoverable passkey. */
+      /** @description Accepted and ignored: the browser always picks a discoverable passkey, so nothing is said about the name. */
       username?: string | null
     }
     BeginTotpRequest: {
@@ -4317,7 +4322,10 @@ export interface components {
        * @description Requests per minute this credential may make, at least 1. Omit to use the server default.
        */
       rate_limit_per_minute?: number | null
-      /** @description At least one of `manage_accounts`, `manage_organizations`, `manage_limits`, `manage_webhooks`, `manage_freeze`. */
+      /**
+       * @description At least one of `manage_accounts`, `manage_organizations`, `manage_limits`, `manage_webhooks`, `manage_freeze`,
+       *     `delete_accounts`.
+       */
       scopes: string[]
     }
     CreateTagRequest: {
@@ -5151,7 +5159,10 @@ export interface components {
       created_at: string
       detail: string
       id: string
-      /** @description `two_factor_reset`: an administrator reset the account's second factors. */
+      /**
+       * @description `two_factor_reset`: an administrator reset the account's second factors.
+       *     `passkey_clone_suspected`: a passkey was refused as a possible copy. `identity_linked`: a provider identity was linked.
+       */
       kind: string
     }
     /** @description Where to send the browser to link the provider to the signed-in account. */
@@ -6736,7 +6747,7 @@ export interface components {
       expires_at: string
       /**
        * @description True when an administrator set the password and the person must replace it (`PUT /v1/me/password`).
-       *     Advisory: the server does not refuse other requests until it is changed.
+       *     Until then the server refuses other routes with `403 password_change_required`.
        */
       password_change_required?: boolean
       user: string
@@ -8013,7 +8024,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_accounts */
+      /** @description server_admin_required; service_credential_not_allowed for a service credential */
       403: {
         headers: {
           [name: string]: unknown
@@ -8084,7 +8095,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required: also for any service credential or narrower token */
+      /** @description server_admin_required: also for any service credential or narrower token; or fresh_check_required */
       403: {
         headers: {
           [name: string]: unknown
@@ -9087,7 +9098,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required: a service credential cannot create credentials */
+      /** @description server_admin_required: a service credential cannot create credentials; or fresh_check_required */
       403: {
         headers: {
           [name: string]: unknown
@@ -9126,7 +9137,7 @@ export interface operations {
         }
         content?: never
       }
-      /** @description server_admin_required */
+      /** @description server_admin_required; or fresh_check_required */
       403: {
         headers: {
           [name: string]: unknown
@@ -9164,7 +9175,7 @@ export interface operations {
           'application/json': components['schemas']['AdminSettings']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_accounts */
+      /** @description server_admin_required; service_credential_not_allowed for a service credential */
       403: {
         headers: {
           [name: string]: unknown
@@ -9394,7 +9405,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or access_session_not_allowed for an access session; account_inactive for an account that is not active */
+      /** @description server_admin_required, or access_session_not_allowed for an access session; account_inactive for an account that is not active; or fresh_check_required */
       403: {
         headers: {
           [name: string]: unknown
@@ -9444,7 +9455,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required: also for any service credential */
+      /** @description server_admin_required: also for any service credential; or fresh_check_required */
       403: {
         headers: {
           [name: string]: unknown
@@ -9485,7 +9496,7 @@ export interface operations {
           'application/json': components['schemas']['AccountInfo']
         }
       }
-      /** @description server_admin_required: also for any service credential */
+      /** @description server_admin_required: also for any service credential; or fresh_check_required */
       403: {
         headers: {
           [name: string]: unknown
@@ -9543,7 +9554,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_accounts */
+      /** @description server_admin_required (also a service credential acting on an administrator), or service_scope_required for a service credential without manage_accounts */
       403: {
         headers: {
           [name: string]: unknown
@@ -9596,7 +9607,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_accounts */
+      /** @description server_admin_required (also a service credential acting on an administrator), or service_scope_required for a service credential without delete_accounts */
       403: {
         headers: {
           [name: string]: unknown
@@ -9659,7 +9670,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_accounts */
+      /** @description server_admin_required (also a service credential acting on an administrator), or service_scope_required for a service credential without manage_accounts */
       403: {
         headers: {
           [name: string]: unknown
@@ -9717,7 +9728,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_accounts */
+      /** @description server_admin_required (also a service credential acting on an administrator), or service_scope_required for a service credential without manage_accounts */
       403: {
         headers: {
           [name: string]: unknown
@@ -9902,7 +9913,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_webhooks */
+      /** @description server_admin_required, or service_scope_required for a service credential without manage_webhooks; or fresh_check_required */
       403: {
         headers: {
           [name: string]: unknown
@@ -10396,7 +10407,7 @@ export interface operations {
   list_keys: {
     parameters: {
       query?: {
-        /** @description another user's keys; needs manage_users */
+        /** @description another user's keys; server administrators only */
         user?: string
       }
       header?: never
@@ -10902,6 +10913,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description fresh_check_required: the account has a second factor */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
       /** @description email_unavailable (held by or pending for another account, never says whose), or email_refused */
       409: {
         headers: {
@@ -10977,6 +10997,15 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description fresh_check_required: the account has a second factor */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
       }
       /** @description email_not_found */
       404: {
@@ -11081,6 +11110,15 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description fresh_check_required: the account has a second factor */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
       }
       /** @description external_identity_not_found */
       404: {
@@ -12307,6 +12345,15 @@ export interface operations {
         }
       }
       401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description fresh_check_required: the account has a second factor; the callback checks again */
+      403: {
         headers: {
           [name: string]: unknown
         }
@@ -16422,6 +16469,15 @@ export interface operations {
       }
       /** @description user_not_found: the account must already exist, it is never created here */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description last_admin: the owner of a personal repository always holds admin and cannot be given a lesser role */
+      409: {
         headers: {
           [name: string]: unknown
         }
