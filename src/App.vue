@@ -24,6 +24,7 @@ import {
 import { fetchMe } from './api/admin'
 import { fetchDeletionStatus, restoreAccount } from './api/account-deletion'
 import type { AccountDeletionStatus } from './api/account-deletion'
+import { ApiError, describeError } from './api/client'
 import { fetchServerBuild } from './api/server'
 import { webRevision, webVersion } from './state/version.state'
 import { minServerVersion, serverTooOld } from './state/server-compat.state'
@@ -42,6 +43,25 @@ import { passwordChangeRequired } from './state/password-change.state'
 import { onPendingDeletion } from './state/pending.state'
 import { ownProfile } from './state/own-profile.state'
 import { ownAccessSessions } from './state/access-session.state'
+import { leaveAccessSession } from './api/access-sessions'
+import {
+  accessEnded,
+  acting,
+  announceAccessChange,
+  checkAccessSession,
+  clearActing,
+  closedPath,
+  closedToSession,
+  isActing,
+  onAccessChange,
+  onStaleIdentity,
+  setLeaving,
+  startActing,
+} from './state/acting.state'
+import { startRefresh } from './state/refresh.state'
+import { useAction } from './state/action.state'
+import { toActiveSession } from './types/access-session.types'
+import type { AccountMe } from './types/admin.types'
 import { canonicalName, describeNameError, nameProblem, useNameCheck } from './state/name.state'
 import { rememberedUser, rememberUser } from './state/remember.state'
 import { internalPath } from './state/links.state'
@@ -91,6 +111,8 @@ import SiteFooterView from './views/SiteFooterView.vue'
 import type { AccountMenuItem, InviteAction, PublicPage } from './types/extension.types'
 import {
   PynAccessSessionBanner,
+  PynAccessSessionEnded,
+  PynActingAsBanner,
   PynAccountPendingDeletion,
   PynCommandPalette,
   PynDialog,
@@ -207,7 +229,11 @@ const accountHrefs = computed(() => ({
   watching: WATCHING_PATH,
 }))
 const owners = computed(() => topBarOwners(user.value, sessionOrgs.value))
-const extras = computed(() => topBarExtras(props.navItems, props.accountMenuItems))
+const extras = computed(() => {
+  const all = topBarExtras(props.navItems, props.accountMenuItems)
+  return acting.value ? all.filter((i) => i.href && !closedPath(i.href)) : all
+})
+const closed = computed(() => isActing() && closedToSession(route))
 const { locksHeld, locksExpiring, bellEntries } = useTopBar()
 const topSearch = useTopBarSearch(sessionRepos, sessionOrgs)
 const bell = bellActions((path) => router.push(path))
@@ -237,12 +263,28 @@ function setTheme(choice: ThemeChoice) {
   saveTheme(choice)
 }
 
+/** Loads the page again, so it shows whoever the browser now is. */
+const reload = () => reloadAt(window.location.href)
+const verifyIdentity = () => checkAccessSession(fetchMe, reload)
+
+function startRefreshes() {
+  // Catches a tab that missed another tab's announcement.
+  const identity = startRefresh(verifyIdentity, { focus: true, focusGap: 5_000 })
+  const stop = startSessionRefresh()
+  return () => {
+    identity.stop()
+    stop()
+  }
+}
+
 let stopRefresh = () => {}
-watch(user, (name) => {
-  setRecentUser(name ?? '')
+watch([user, accessEnded], ([name, ended], [before]) => {
+  // A visit to someone's account leaves nothing in this browser's recent list.
+  setRecentUser(isActing() ? '' : (name ?? ''))
+  if (name === before && !ended) return
   stopRefresh()
-  if (name) {
-    stopRefresh = startSessionRefresh()
+  if (name && !ended) {
+    stopRefresh = startRefreshes()
     void loadTopBar()
   } else {
     stopRefresh = () => {}
@@ -262,6 +304,7 @@ const expire = () => {
   admin.value = false
   passwordChangeRequired.value = false
   ownProfile.value = {}
+  clearActing()
 }
 provide(paletteKey, { show: palette.show })
 provide(sessionKey, {
@@ -276,11 +319,19 @@ provide(sessionKey, {
 
 /** Reads the admin flag before the user is set, so admin pages do not flash as not found. */
 async function begin(name: string, mustChangePassword?: boolean) {
+  const seen = await fetchMe().catch(() => null)
+  if (seen?.access_session) return beginActing(seen, seen.access_session)
+  if (accessEnded.value) return
   if (mustChangePassword !== undefined) passwordChangeRequired.value = mustChangePassword
-  const status = await fetchDeletionStatus().catch(() => null)
+  const status = await fetchDeletionStatus().catch((e) => {
+    // The browser holds an access session that can no longer even say so: leaving it is the way out.
+    if (e instanceof ApiError && e.code === 'access_session_not_allowed') accessEnded.value = true
+    return null
+  })
+  if (accessEnded.value) return
   recoveryDays.value = status?.window_days
   deletion.value = status?.pending ? status : null
-  const me = deletion.value ? null : await fetchMe().catch(() => null)
+  const me = deletion.value ? null : seen
   admin.value = me?.admin === true
   twoFactorDue.value = me?.two_factor_required ?? null
   ownProfile.value = me?.profile ?? {}
@@ -288,6 +339,35 @@ async function begin(name: string, mustChangePassword?: boolean) {
   setupUsername.value = ''
   if (!deletion.value) void loadSecurityNotice()
   if (passwordChangeRequired.value) await router.push({ name: 'password' })
+}
+
+/** Shows the account acted as; none of its security or settings reads are open to the session. */
+function beginActing(me: AccountMe, session: NonNullable<AccountMe['access_session']>) {
+  startActing(me.user, toActiveSession(session), session.csrf_token)
+  admin.value = false
+  twoFactorDue.value = null
+  passwordChangeRequired.value = false
+  deletion.value = null
+  ownProfile.value = me.profile ?? {}
+  user.value = me.user
+}
+
+const leaving = useAction()
+/** Returns to the administrator's own account; the buttons stay busy until the page has loaded. */
+async function leaveAccess() {
+  leaving.busy.value = true
+  leaving.error.value = ''
+  setLeaving(true)
+  try {
+    await leaveAccessSession()
+  } catch (e) {
+    setLeaving(false)
+    leaving.error.value = describeError(e)
+    leaving.busy.value = false
+    return
+  }
+  announceAccessChange()
+  reloadAt(router.resolve('/_/admin/access-sessions').href)
 }
 
 const beginSession = (s: Session) => begin(s.user, s.password_change_required === true)
@@ -468,7 +548,9 @@ function forget(path: string) {
 }
 
 async function leave() {
+  const wasActing = isActing()
   await signOut().catch(() => undefined)
+  if (wasActing) announceAccessChange()
   forget(props.home ? '/' : LOGIN_PATH)
 }
 
@@ -485,7 +567,11 @@ onPendingDeletion(async () => {
     if (status?.pending) deletion.value = status
   }
 })
+onAccessChange(reload)
+onStaleIdentity(() => void verifyIdentity().catch(() => undefined))
 onUnmounted(() => {
+  onAccessChange(null)
+  onStaleIdentity(null)
   onPendingDeletion(null)
   onEnrolmentRequired(null)
 })
@@ -509,7 +595,7 @@ onMounted(async () => {
 watch(
   [ready, setup, sessionView, () => route.fullPath],
   () => {
-    if (!ready.value || setup.value) return
+    if (!ready.value || setup.value || accessEnded.value) return
     const to = sessionRedirect(route, sessionView.value)
     if (to) void router.replace(to)
   },
@@ -528,7 +614,15 @@ watch(
   <!-- Delegated link navigation: Enter on a link fires click too, so no key handler is needed. -->
   <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
   <div @click="followLink">
-    <main v-if="ready && setup">
+    <main v-if="ready && accessEnded">
+      <PynAccessSessionEnded
+        :user="acting?.user"
+        :busy="leaving.busy.value"
+        :error="leaving.error.value"
+        @leave="leaveAccess"
+      />
+    </main>
+    <main v-else-if="ready && setup">
       <PynSetup
         :server-name="setup.server_name ?? undefined"
         :public-url="setup.public_url"
@@ -627,9 +721,21 @@ watch(
     </main>
     <template v-else-if="user && !isSignInRoute(route)">
       <PynShell :breadcrumbs="trail" :wide="wide" :flush="flush">
-        <template v-if="banner" #banner><component :is="banner" /></template>
+        <template v-if="banner || acting" #banner>
+          <PynActingAsBanner
+            v-if="acting"
+            :user="acting.user"
+            :session="acting.session"
+            :busy="leaving.busy.value"
+            :error="leaving.error.value"
+            @end="leaveAccess"
+            @expired="accessEnded = true"
+          />
+          <component :is="banner" v-if="banner" />
+        </template>
         <template v-if="onDashboard" #side>
           <PynSideRail
+            :hide-account="!!acting"
             :account="user"
             :display-name="ownProfile.display_name"
             :avatar-url="ownProfile.avatar_url"
@@ -649,6 +755,7 @@ watch(
             :repos="slugs"
             :theme="theme"
             :admin="admin"
+            :hide-settings="!!acting"
             :extra-account="extras"
             :extra-links="exploreLinks"
             :owners="owners"
@@ -692,7 +799,11 @@ watch(
           {{ serverBuild?.version }}. Some pages may not work until it is updated.
         </PynViewNotice>
         <PynAccessSessionBanner :sessions="ownAccessSessions" />
-        <RouterView />
+        <PynViewNotice v-if="closed" tone="info" title="Not available in an access session">
+          Account settings, organization administration, server administration and creating
+          repositories or organizations stay closed while acting as another account.
+        </PynViewNotice>
+        <RouterView v-else />
         <!-- Over the page, which stays mounted: the repeated action writes its result there. -->
         <PynDialog :open="!!freshPrompt" title="Confirm it is you" @close="cancelFresh">
           <PynSecondFactor

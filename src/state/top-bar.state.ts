@@ -5,6 +5,7 @@ import { acceptInvitation, declineInvitation } from '../api/orgs'
 import { myLockSummary } from '../api/repos'
 import { dismissNotice, listNotices } from '../api/two-factor'
 import type { Notice } from '../types/two-factor.types'
+import { isActing } from './acting.state'
 import { myInvitations } from './invitations.state'
 import { refreshInvitations, refreshOrgs, refreshRepos } from './session-data.state'
 import { SECURITY_PATH } from './two-factor.state'
@@ -52,6 +53,7 @@ async function refreshLocks() {
 }
 
 async function refreshNotices() {
+  if (isActing()) return
   try {
     notices.value = await listNotices()
   } catch {

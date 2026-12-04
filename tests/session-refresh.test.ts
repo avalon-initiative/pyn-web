@@ -264,11 +264,9 @@ describe('mutations refresh the list they change', () => {
     expect(count('/v1/me/orgs')).toBe(1)
   })
 
-  it('starting and ending an access session refreshes the banner list', async () => {
-    const s = useAccessSessions()
-    await s.start('bob', { reason: 'help', minutes: 15 } as never)
-    expect(count('/v1/me/access-sessions')).toBe(1)
+  it('ending an access session refreshes the banner list', async () => {
+    const s = useAccessSessions(() => {})
     await s.end('abc')
-    expect(count('/v1/me/access-sessions')).toBe(2)
+    expect(count('/v1/me/access-sessions')).toBe(1)
   })
 })

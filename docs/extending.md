@@ -12,6 +12,9 @@ invite link to the standard app. There is
 no runtime loading: nothing is fetched from an address, and the extras are compiled into the consumer's own web build
 (decision pyn#816). With nothing registered the app is exactly the standard one.
 
+While an administrator [acts as an account](using/settings.md#acting-as-an-account), added nav and account-menu entries
+are left out and pages under the reserved prefix do not open; the added banner shows below the session banner.
+
 ## Entry point
 
 ```ts

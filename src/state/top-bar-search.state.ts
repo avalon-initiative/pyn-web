@@ -2,6 +2,7 @@ import { onUnmounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import { repoPath } from '@avalon-initiative/pyn-common-ui'
 import type { OrgInfo, RepoInfo, SearchResult } from '@avalon-initiative/pyn-common-ui'
+import { isActing } from './acting.state'
 import { listPeople } from '../api/people'
 import { PEOPLE_SEARCH_MAX } from './people.state'
 
@@ -61,7 +62,7 @@ export function useTopBarSearch(repos: Ref<RepoInfo[]>, orgs: Ref<OrgInfo[]>) {
     const mine = ++seq
     const q = value.trim().slice(0, PEOPLE_SEARCH_MAX)
     results.value = topBarSearchResults(q, repos.value, orgs.value, [])
-    if (!q) return
+    if (!q || isActing()) return
     timer = setTimeout(async () => {
       try {
         const page = await listPeople({ q, limit: SEARCH_RESULTS_MAX })

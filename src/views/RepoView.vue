@@ -48,7 +48,8 @@ import { useRepoStar } from '../state/repo-star.state'
 import { useRepoWatch } from '../state/repo-watch.state'
 import { canFork, forkButton, forkLinks, forkOf } from '../state/repo-fork.state'
 import { withPolicyTabs } from '../state/repo-tabs.state'
-import { isRepoOwner, readerPermissions } from '../state/repo-access.state'
+import { isRepoOwner, readerPermissions, sessionPermissions } from '../state/repo-access.state'
+import { isActing } from '../state/acting.state'
 import { lockHolders, railBranches } from '../state/repo-rail.state'
 import { useTags } from '../state/tags.state'
 import type { LockInfo, OrgInfo, RepoFact } from '@avalon-initiative/pyn-common-ui'
@@ -72,7 +73,7 @@ const section = computed(() => {
 const landing = computed(() => route.name === 'files' || route.name === 'tree')
 const signedOut = computed(() => !user.value)
 const { freeze, frozen } = useOwnerFreeze(owner, (o) =>
-  signedOut.value ? Promise.reject(new Error('signed out')) : getOwnerFreeze(o),
+  signedOut.value || isActing() ? Promise.reject(new Error('not open')) : getOwnerFreeze(o),
 )
 const target = computed(() => ({ owner: owner.value, name: name.value }))
 const repo = ref<RepoDetails | null>(null)
@@ -113,7 +114,9 @@ const watching = useRepoWatch(() => signedOut.value, requestSignIn, {
   put: (level) => putWatch(target.value, level),
   remove: () => deleteWatch(target.value),
 })
+// Watching, starring and forking are the account's own, closed to an access session.
 const social = computed(() => {
+  if (isActing()) return undefined
   const s = { watch: watching.button.value, star: star.button.value }
   const r = repo.value
   if (r) return { ...s, fork: forkButton(r), forks: forks.value }
@@ -171,7 +174,7 @@ async function load() {
       repo.value = info
       star.sync(info)
       watching.sync(info)
-      permissions.value = readerPermissions(me.permissions, info.visibility)
+      permissions.value = sessionPermissions(readerPermissions(me.permissions, info.visibility))
       org.value = owningOrg
     } catch (e) {
       if (signedOut.value && refusedSignedOut(e)) gated.value = true

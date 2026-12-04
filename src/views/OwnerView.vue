@@ -15,6 +15,7 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { isActing } from '../state/acting.state'
 import { listOrgMembers } from '../api/orgs'
 import { getProfile } from '../api/profile'
 import type { PublicProfile } from '../api/profile'
@@ -60,7 +61,9 @@ const loaded = ref(false)
 // A signed-out miss reads the same for a private, an organization and a missing name.
 const gated = ref(false)
 const { error, attempt } = useAction()
-const mine = computed(() => (org.value ? org.value.role === 'owner' : name.value === self.value))
+// Acting as an account, its pages are shown as anyone else's: nothing to create or edit.
+const own = computed(() => !isActing() && name.value === self.value)
+const mine = computed(() => (org.value ? org.value.role === 'owner' && !isActing() : own.value))
 const current = computed(() => {
   const view = String(route.name ?? '').replace(/^owner-?/, '')
   return view === 'repositories' || view === 'stars' || view === 'usage' ? view : ''
@@ -132,7 +135,7 @@ watch(
       v-if="profile"
       :username="profile.user"
       :current="current"
-      :self="profile.user === self"
+      :self="own"
       :stars="starredError ? null : (profile.starred_count ?? starred?.length)"
       :starred-repos="starredRows"
       :repos="rows"
@@ -154,7 +157,7 @@ watch(
           :links="profile.profile.links"
           :created-at="profile.created_at"
         >
-          <template v-if="profile.user === self" #actions>
+          <template v-if="own" #actions>
             <PynButton
               label="Edit profile"
               variant="secondary"

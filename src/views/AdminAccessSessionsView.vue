@@ -1,37 +1,34 @@
 <script setup lang="ts">
 import {
   PynAccessSessionList,
-  PynAccessSessionStartForm,
+  PynAccessSessionStartDialog,
   PynPeopleSearch,
   PynViewHeader,
   PynViewStack,
 } from '@avalon-initiative/pyn-common-ui'
-import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAccessSessions } from '../state/admin-access-sessions.state'
+import { reloadAt } from '../state/sign-out.state'
 
-const target = ref('')
-const { sessions, started, load, start, end, dismiss, busy, error } = useAccessSessions()
+const router = useRouter()
+const s = useAccessSessions(() => reloadAt(router.resolve('/').href))
+const { sessions, target, busy, error, starting, startError } = s
 
-load()
+s.load()
 </script>
 
 <template>
   <PynViewStack>
     <PynViewHeader title="Access sessions" />
-    <PynPeopleSearch placeholder="Account name to act as" @search="(q) => (target = q.trim())" />
-    <PynAccessSessionStartForm
-      v-if="target"
+    <PynPeopleSearch placeholder="Account name to act as" @search="(q) => s.choose(q.trim())" />
+    <PynAccessSessionStartDialog
+      :open="!!target"
       :user="target"
-      :busy="busy"
-      :error="error"
-      @submit="(r) => start(target, r)"
+      :busy="starting"
+      :error="startError"
+      @submit="s.start"
+      @close="s.choose('')"
     />
-    <PynAccessSessionList
-      :sessions="sessions"
-      :started="started ?? undefined"
-      :busy="busy"
-      @end="end"
-      @dismiss="dismiss"
-    />
+    <PynAccessSessionList :sessions="sessions" :busy="busy" :error="error" @end="s.end" />
   </PynViewStack>
 </template>

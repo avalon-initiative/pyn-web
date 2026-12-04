@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { sortOrgs } from '@avalon-initiative/pyn-common-ui'
 import type { OrgInfo } from '@avalon-initiative/pyn-common-ui'
+import { isActing } from './acting.state'
 import { listMyInvitations, listMyOrgs } from '../api/orgs'
 import { listRepos } from '../api/repos'
 import { everyPage } from '../api/paging'
@@ -32,6 +33,7 @@ export async function refreshRepos() {
 }
 
 export async function refreshOrgs() {
+  if (isActing()) return
   try {
     sessionOrgs.value = sortOrgs(await listMyOrgs())
   } catch {
@@ -40,6 +42,7 @@ export async function refreshOrgs() {
 }
 
 export async function refreshInvitations() {
+  if (isActing()) return
   try {
     myInvitations.value = await listMyInvitations()
   } catch {
@@ -59,7 +62,7 @@ export function clearSessionData() {
 
 /** Loads everything once, then refreshes on throttled window focus and on timers; returns the stop function. */
 export function startSessionRefresh(): () => void {
-  const fast = startRefresh(() => refreshOwnAccessSessions(), {
+  const fast = startRefresh(async () => isActing() || refreshOwnAccessSessions(), {
     every: SESSION_FAST_MS,
     focus: true,
   })

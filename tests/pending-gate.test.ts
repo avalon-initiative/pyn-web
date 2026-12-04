@@ -72,7 +72,7 @@ describe('pending-deletion gate', () => {
     expect(page.props('deadline')).toBe(pending.purge_at)
     expect(page.props('user')).toBe('wendy')
     expect(calls(fn, 'GET /v1/account/deletion')).toBe(1)
-    expect(calls(fn, 'GET /v1/me')).toBe(0)
+    expect(calls(fn, 'GET /v1/me')).toBe(1)
   })
 
   it('enters the app when nothing is scheduled', async () => {
@@ -123,7 +123,7 @@ describe('pending-deletion gate', () => {
     await flushPromises()
     expect(calls(fn, 'POST /v1/account/deletion/restore')).toBe(1)
     expect(w.findComponent(PynAccountPendingDeletion).exists()).toBe(false)
-    expect(calls(fn, 'GET /v1/me')).toBe(1)
+    expect(calls(fn, 'GET /v1/me')).toBe(2)
   })
 
   it('shows the pending page when any call is refused mid-session', async () => {
@@ -184,10 +184,10 @@ describe('own identity in the shell', () => {
     expect(w.findComponent(PynTopBar).props('displayName')).toBe('New Name')
   })
 
-  it('makes no profile request for a pending account', async () => {
+  it('keeps no profile for a pending account', async () => {
     const fn = serve({ ...withProfile, 'GET /v1/account/deletion': () => reply(200, pending) })
     await open()
-    expect(calls(fn, 'GET /v1/me')).toBe(0)
+    expect(calls(fn, 'GET /v1/me')).toBe(1)
     expect(ownProfile.value).toEqual({})
   })
 })

@@ -82,6 +82,9 @@ const FRIENDLY: Record<string, string> = {
     'Set up a second factor under Account settings, Security, before doing anything else.',
   access_session_not_allowed:
     'An access session cannot do that: this route is not open to administrators acting as an account.',
+  access_session_ended: 'The access session has ended. Return to your own account to continue.',
+  web_session_required:
+    'Only a person signed in to the web app can do that, not a token or the development identity.',
   access_session_not_found: 'That access session does not exist.',
   account_inactive: 'That account is not active, so no access session can start on it.',
   last_org_owner: 'An organization needs at least one owner. Make someone else an owner first.',

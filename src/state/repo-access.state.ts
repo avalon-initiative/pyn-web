@@ -1,5 +1,6 @@
 import { isOrgOwner } from '@avalon-initiative/pyn-common-ui'
 import type { OrgInfo } from '@avalon-initiative/pyn-common-ui'
+import { isActing } from './acting.state'
 import { EDIT_POLICY } from './policy.state'
 
 export const MANAGE_ROLES = 'manage_roles'
@@ -9,7 +10,12 @@ export const readerPermissions = (permissions: string[], visibility: string) =>
   visibility === 'public' && !permissions.includes('read') ? ['read', ...permissions] : permissions
 
 export const isRepoOwner = (owner: string, user: string, org: OrgInfo | null) =>
-  owner === user || isOrgOwner(org)
+  !isActing() && (owner === user || isOrgOwner(org))
+
+// An access session reads and acts in a repository but never decides who reaches it or whether it exists.
+const WITHHELD = ['manage_users', MANAGE_ROLES]
+export const sessionPermissions = (permissions: string[]) =>
+  isActing() ? permissions.filter((p) => !WITHHELD.includes(p)) : permissions
 
 /** Settings holds owner-only sections and the policy editor; server administrators reach Storage. */
 export const canOpenSettings = (permissions: string[], owner: boolean, admin = false) =>
