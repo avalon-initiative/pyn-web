@@ -7,7 +7,7 @@ and teams, and account settings (SSH keys, fine-grained API tokens, linked ident
 
 The server is the only authority: this app is a client of its API and enforces nothing itself.
 
-Documentation for the web app, with a version per release: [docs.pynlab.cloud/web](https://docs.pynlab.cloud/web/). The pages live in [`docs/`](docs/).
+Documentation for the web app, with a version per release: [docs.pynlab.cloud/web](https://docs.pynlab.cloud/web/). The pages live in [`docs/`](https://docs.pynlab.cloud/web/latest/).
 
 ## Run it
 
@@ -46,9 +46,9 @@ docker run -d -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp --tmpfs /etc/nginx
   -e PYN_API_URL=http://pyn-core:7878 ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z>
 ```
 
-It speaks plain HTTP on 8080; put a TLS-terminating proxy in front for HTTPS and set `PYN_BEHIND_PROXY=true` so the forwarded scheme and host it sets reach the API. Settings, health checks and the proxy-count setting for the server are in [docs/image.md](docs/image.md).
+It speaks plain HTTP on 8080; put a TLS-terminating proxy in front for HTTPS and set `PYN_BEHIND_PROXY=true` so the forwarded scheme and host it sets reach the API. Settings, health checks and the proxy-count setting for the server are in [docs/image.md](https://docs.pynlab.cloud/web/latest/image).
 
-The release also carries `pyn-web-<tag>.tar.gz` and `SHA256SUMS` for hosts that serve static files themselves. Details: [docs/releasing.md](docs/releasing.md); such a host must send the security headers in [docs/headers.md](docs/headers.md).
+The release also carries `pyn-web-<tag>.tar.gz` and `SHA256SUMS` for hosts that serve static files themselves. Details: [docs/releasing.md](docs/releasing.md); such a host must send the security headers in [docs/headers.md](https://docs.pynlab.cloud/web/latest/headers).
 
 ## API client
 
@@ -58,7 +58,7 @@ sibling directory.
 
 ## Trust boundary
 
-See [docs/trust-boundary.md](docs/trust-boundary.md) for what the client sends and what it can change.
+See [docs/trust-boundary.md](https://docs.pynlab.cloud/web/latest/trust-boundary) for what the client sends and what it can change.
 
 ## Routes
 
@@ -84,7 +84,7 @@ An account with no role in a repository, or any outsider to a private one, sees 
 
 A separately built application can add routes, nav and account-menu entries, a signed-out home page, signed-out pages at
 reserved top-level names, signed-out top-bar links, a footer, a banner and an invite link at build time through
-`createPynApp`. See [docs/extending.md](docs/extending.md).
+`createPynApp`. See [docs/extending.md](https://docs.pynlab.cloud/web/latest/extending).
 
 ## Use it as a package
 
@@ -107,7 +107,7 @@ npm install -D vite @vitejs/plugin-vue
 dedupe `vue` and `vue-router` in the build. The package exports `createPynApp`, `EXTENSION_PREFIX`, `PUBLIC_PAGE_NAMES`, `configureHost`,
 the sign-in addresses (`LOGIN_PATH`, `SIGNUP_PATH`, `signInHref`), the session key, the API client (`api`, `call`, `ApiError`, `describeError`) and their types, and ships `min-server.json`
 (also importable as `@avalon-initiative/pyn-web/min-server.json`). The entry shapes, the reserved `/_/x` prefix and a
-full example are in [docs/extending.md](docs/extending.md).
+full example are in [docs/extending.md](https://docs.pynlab.cloud/web/latest/extending).
 
 From a checkout, `make pack` builds `lib/` and produces the tarball without publishing, and `make smoke-package` builds a
 minimal composing app against it.
