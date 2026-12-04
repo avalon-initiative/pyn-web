@@ -99,6 +99,7 @@ describe('resetting an account', () => {
     w.findComponent(PynAccounts).vm.$emit('reset', 'bob')
     await flushPromises()
     expect(confirm.mock.calls[0]![0]).toContain('bob')
+    expect(confirm.mock.calls[0]![0]).toContain('signs them out')
     expect(body(fn, 'POST /v1/admin/users/bob/two-factor/reset')).toHaveLength(1)
   })
 })

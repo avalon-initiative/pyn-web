@@ -5,17 +5,20 @@ import {
   PynPasskeys,
   PynPasswordPrompt,
   PynRecoveryCodes,
+  PynSessionList,
   PynTotpEnrolment,
   PynTwoFactor,
   PynTwoFactorNag,
   PynViewError,
   PynViewStack,
 } from '@avalon-initiative/pyn-common-ui'
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
+import { endAllSessions, endSession, listSessions } from '../api/sessions'
 import { useOwnAccessHistory } from '../state/access-history.state'
 import { useSecurity } from '../state/security.state'
 import { SECURITY_PATH, twoFactorDue } from '../state/two-factor.state'
+import { useWebSessions } from '../state/web-sessions.state'
 
 const s = useSecurity()
 onMounted(s.load)
@@ -26,6 +29,10 @@ window.addEventListener('beforeunload', warnUnsaved)
 onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnsaved))
 onBeforeRouteLeave(() => !s.codes.value || window.confirm(KEEP_CODES))
 const history = useOwnAccessHistory()
+const web = useWebSessions({ list: listSessions, end: endSession, endAll: endAllSessions })
+onMounted(web.load)
+// A changed factor ends the other sessions, so the list is read again.
+watch(s.status, (_now, before) => before && web.load())
 </script>
 
 <template>
@@ -69,6 +76,17 @@ const history = useOwnAccessHistory()
       />
     </template>
     <PynViewError v-else-if="s.error.value">{{ s.error.value }}</PynViewError>
+    <PynSessionList
+      v-model:ending="web.ending.value"
+      v-model:ending-all="web.endingAll.value"
+      :sessions="web.sessions.value"
+      :loading="web.loading.value"
+      :busy="web.busy.value"
+      :error="web.error.value"
+      :dialog-error="web.dialogError.value"
+      @end="web.end"
+      @end-all="web.endAll"
+    />
     <PynViewError v-if="history.error.value">{{ history.error.value }}</PynViewError>
     <PynAccessSessionHistory v-else-if="history.loaded.value" :sessions="history.sessions.value" />
   </PynViewStack>

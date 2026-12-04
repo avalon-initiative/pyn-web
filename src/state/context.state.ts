@@ -11,6 +11,8 @@ export interface SessionContext {
   admin: Ref<boolean>
   /** Called when the server says the session is gone. */
   expire: () => void
+  /** Called when the person ended this browser's session; loads the sign-in page afresh. */
+  signedOut?: () => void
   /** Asks a signed-out visitor to sign in; absent where there is no sign-in page. */
   requestSignIn?: () => void
   /** The effective deletion recovery window in days, once the shell has read it. */

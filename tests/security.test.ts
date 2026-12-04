@@ -11,6 +11,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchMe } from '../src/api/admin'
 import { ApiError } from '../src/api/client'
+import * as sessions from '../src/api/sessions'
 import * as api from '../src/api/two-factor'
 import { freshPrompt, withFreshCheck } from '../src/state/fresh.state'
 import { twoFactorDue } from '../src/state/two-factor.state'
@@ -18,6 +19,7 @@ import SecurityView from '../src/views/SecurityView.vue'
 
 vi.mock('../src/api/two-factor')
 vi.mock('../src/api/admin')
+vi.mock('../src/api/sessions')
 vi.mock('../src/state/webauthn.state', async (orig) => ({
   ...(await orig<object>()),
   passkeysSupported: () => true,
@@ -39,6 +41,7 @@ beforeEach(() => {
   twoFactorDue.value = null
   vi.mocked(api.fetchTwoFactor).mockResolvedValue(off as never)
   vi.mocked(api.listNotices).mockResolvedValue([])
+  vi.mocked(sessions.listSessions).mockResolvedValue([])
   vi.mocked(fetchMe).mockResolvedValue({ has_password: true } as never)
 })
 const mounted: ReturnType<typeof mount>[] = []
