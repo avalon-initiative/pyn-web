@@ -89,7 +89,7 @@ const SignInPage = { render: () => null }
 
 export const routes: RouteRecordRaw[] = [
   { path: '/', name: 'dashboard', component: DashboardView },
-  { path: '/login', name: 'login', component: SignInPage },
+  { path: '/login', name: 'login', component: SignInPage, beforeEnter: linkCheckGuard },
   { path: '/signup', name: 'signup', component: SignInPage },
   { path: '/_/repos', name: 'repos', component: ReposView, meta: { crumb: 'Repositories' } },
   { path: '/_/explore', name: 'explore', component: ExploreView, meta: { public: true } },
@@ -157,7 +157,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: `/${ownerParam}`,
     component: OrgView,
-    // "sign-in" matches an owner name, so the server's callback address lands here.
+    // An older server's callback address, "/sign-in", matches an owner name and lands here.
     beforeEnter: linkCheckGuard,
     children: [
       { path: '', name: 'owner', component: OwnerView, meta: { public: true } },

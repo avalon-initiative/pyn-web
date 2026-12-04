@@ -44,6 +44,11 @@ describe('webhook event types state', () => {
     expect(refused).toContain('unknown event type "x"')
     expect(webhookError(new ApiError(404, 'not_found', 'gone'))).toBe('gone')
   })
+
+  it('names the missing server secret key', () => {
+    const e = new ApiError(501, 'secret_key_required', 'x')
+    expect(webhookError(e)).toContain('PYN_SECRET_KEY')
+  })
 })
 
 describe('webhook forms with the server event types', () => {

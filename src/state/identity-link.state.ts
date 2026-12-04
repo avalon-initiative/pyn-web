@@ -1,9 +1,11 @@
 import type { RouteLocationNormalized } from 'vue-router'
 import { FRESH_CHECK_REQUIRED } from './fresh.state'
 
-/** The server returns a link whose fresh check ran out to `/sign-in?error=`; show it where linking starts. */
+const CALLBACK_PATHS = new Set(['/login', '/sign-in'])
+
+/** A link whose fresh check ran out returns to `/login?error=` (older servers: `/sign-in`); show it where linking starts. */
 export function linkCheckGuard(to: Pick<RouteLocationNormalized, 'path' | 'query'>) {
-  if (to.path !== '/sign-in' || to.query.error !== FRESH_CHECK_REQUIRED) return true
+  if (!CALLBACK_PATHS.has(to.path) || to.query.error !== FRESH_CHECK_REQUIRED) return true
   return { name: 'identities', query: { error: FRESH_CHECK_REQUIRED } }
 }
 
