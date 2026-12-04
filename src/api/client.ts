@@ -73,6 +73,8 @@ const FRIENDLY: Record<string, string> = {
   passkey_already_registered: PASSKEY_GENERIC,
   passkey_not_found: 'That passkey no longer exists.',
   factor_not_found: 'That second factor no longer exists.',
+  secret_key_required:
+    'This server has no secret key (PYN_SECRET_KEY), which this needs. Ask a server administrator to set one.',
   passkeys_unavailable:
     'This server cannot use passkeys: it has no public address WebAuthn accepts.',
   fresh_check_required: 'Confirm with a second factor first, then try again.',
