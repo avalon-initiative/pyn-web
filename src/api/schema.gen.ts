@@ -1318,6 +1318,38 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/me/sessions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['list_mine']
+    put?: never
+    post?: never
+    delete: operations['end_all_mine']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/me/sessions/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete: operations['end_mine']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/me/two-factor': {
     parameters: {
       query?: never
@@ -3540,6 +3572,7 @@ export interface components {
        *     the private commit address unless the account chose a verified one. Absent for a caller without an account.
        */
       commit_email?: string | null
+      credential?: components['schemas']['CallingCredential'] | null
       /**
        * @description Whether the account has a password. False for an account created through external sign-in until it sets
        *     one, in which case `PUT /v1/me/password` takes no current password. Absent for a credential that is not
@@ -4013,6 +4046,12 @@ export interface components {
       /** @description Pass as `after` to fetch the next page; null on the last page. */
       next_after: string | null
     }
+    /** @description The credential behind a request. */
+    CallingCredential: {
+      /** @description Whether it manages the account: a web session, a sign-in token (`pyn login`) or the development identity. */
+      full_scope: boolean
+      kind: components['schemas']['CredentialKind']
+    }
     /**
      * @description What the server's periodic TLS handshake against its own public address (`PYN_PUBLIC_URL`) saw.
      *     Only public certificate facts and the configured host are reported.
@@ -4430,6 +4469,8 @@ export interface components {
      * @enum {string}
      */
     CreationSubjectKind: 'team' | 'user' | 'role'
+    /** @enum {string} */
+    CredentialKind: 'session' | 'access_session' | 'token' | 'development'
     /** @description Schedules the deletion of the signed-in account after the recovery window. */
     DeleteOwnAccountRequest: {
       /** @description The account's password, entered again. An account with no password needs a web session and may leave it empty. */
@@ -7361,6 +7402,25 @@ export interface components {
       /** @description Most recently changed first. */
       repos: components['schemas']['WatchedRepo'][]
     }
+    /** @description One of the caller's web sessions. */
+    WebSession: {
+      /** Format: date-time */
+      created_at: string
+      /** @description The session that made this request. */
+      current: boolean
+      /**
+       * Format: date-time
+       * @description The end of its lifetime; it ends sooner after 14 days without a request.
+       */
+      expires_at: string
+      /** @description Names the session to `DELETE /v1/me/sessions/{id}`; not a secret. */
+      id: string
+      /**
+       * Format: date-time
+       * @description The latest request made with it, up to a minute behind.
+       */
+      last_used_at: string
+    }
     Webhook: {
       /** Format: date-time */
       created_at: string
@@ -9255,6 +9315,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description secret_key_required: it cannot be turned on while the server has no PYN_SECRET_KEY */
+      501: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   update_status: {
@@ -9922,6 +9991,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description secret_key_required: the server has no PYN_SECRET_KEY */
+      501: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   list_webhook_event_types: {
@@ -10226,6 +10304,15 @@ export interface operations {
       }
       /** @description webhook_secret_limit: two secrets are already active; retire one first */
       409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description secret_key_required: the server has no PYN_SECRET_KEY */
+      501: {
         headers: {
           [name: string]: unknown
         }
@@ -11877,6 +11964,100 @@ export interface operations {
       }
     }
   }
+  list_mine: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description the caller's live web sessions, newest first */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WebSession'][]
+        }
+      }
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  end_all_mine: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description signed out everywhere: every web session ended, the calling one included, whose cookie is cleared */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description csrf_failed */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  end_mine: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the session's id */
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description ended; ending the calling session also clears its cookie */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description csrf_failed */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description session_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   two_factor_status: {
     parameters: {
       query?: never
@@ -11984,6 +12165,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description secret_key_required: the server has no PYN_SECRET_KEY */
+      501: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   confirm_totp: {
@@ -12031,6 +12221,15 @@ export interface operations {
       }
       /** @description too_many_attempts; Retry-After says how many seconds to wait */
       429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description secret_key_required: the server has no PYN_SECRET_KEY */
+      501: {
         headers: {
           [name: string]: unknown
         }
@@ -12314,7 +12513,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description to the web app: the return_to path (or /) with the session cookie set, or /sign-in?error=<code> on failure */
+      /** @description to the web app: the return_to path (or /) with the session cookie set, or /login?error=<code> on failure */
       302: {
         headers: {
           [name: string]: unknown
@@ -13917,6 +14116,15 @@ export interface operations {
       }
       /** @description org_not_found */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description secret_key_required: it cannot be turned on while the server has no PYN_SECRET_KEY */
+      501: {
         headers: {
           [name: string]: unknown
         }
