@@ -1,11 +1,8 @@
 name: Dev image
 
-# Publishes pyn-web:<contributor>-dev-<short hash> when a pull request to main is opened and on demand, keeping the
-# contributor's newest two dev images. Fork and Dependabot pull requests are skipped. Nothing is deployed. See docs/ci.md.
+# Publishes pyn-web:<contributor>-dev-<short hash> on demand, keeping the contributor's newest two dev images.
+# Nothing is deployed. See docs/ci.md.
 on:
-  pull_request:
-    types: [opened]
-    branches: [main]
   workflow_dispatch:
 
 permissions: {}
@@ -15,13 +12,12 @@ env:
 
 # One group per contributor: builds on two branches never prune each other's image mid-run.
 concurrency:
-  group: dev-image-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.user.login || github.actor }}
+  group: dev-image-${{ github.repository }}-${{ github.actor }}
   cancel-in-progress: false
 
 jobs:
   # Apart from the publishing job, so that installed packages never run next to a write token.
   build:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -31,17 +27,15 @@ jobs:
       sha: ${{ steps.meta.outputs.sha }}
       tag: ${{ steps.meta.outputs.tag }}
     steps:
-      # The head commit of a pull request, not its merge commit.
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Name the image
         id: meta
         env:
-          LOGIN: ${{ github.event.pull_request.user.login || github.actor }}
+          LOGIN: ${{ github.actor }}
         run: |
           sha=$(git rev-parse HEAD)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -121,7 +115,7 @@ jobs:
       - name: Keep the newest two dev images per contributor
         env:
           GH_TOKEN: ${{ github.token }}
-          LOGIN: ${{ github.event.pull_request.user.login || github.actor }}
+          LOGIN: ${{ github.actor }}
         run: python3 scripts/dev_image.py prune
 
       - name: Summary
