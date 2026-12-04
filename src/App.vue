@@ -268,6 +268,7 @@ provide(sessionKey, {
   user,
   admin,
   expire,
+  signedOut: () => forget(LOGIN_PATH),
   recoveryDays,
   scheduled: (status) => (deletion.value = status),
 })
@@ -458,11 +459,16 @@ function dismissNotice() {
   error.value = ''
 }
 
-async function leave() {
-  await signOut().catch(() => undefined)
+/** Drops everything of the ended session and loads `path` as a new page. */
+function forget(path: string) {
   expire()
   clearPrivateStorage()
-  reloadAt(router.resolve(props.home ? '/' : LOGIN_PATH).href)
+  reloadAt(router.resolve(path).href)
+}
+
+async function leave() {
+  await signOut().catch(() => undefined)
+  forget(props.home ? '/' : LOGIN_PATH)
 }
 
 function followLink(e: MouseEvent) {

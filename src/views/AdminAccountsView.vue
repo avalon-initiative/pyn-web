@@ -63,7 +63,8 @@ const remove = (r: DeleteAccountRequest) =>
   })
 
 const reset = (name: string) => {
-  if (!window.confirm(`Remove every second factor and recovery code of ${name}?`)) return
+  const question = `Remove every second factor and recovery code of ${name}? This also signs them out.`
+  if (!window.confirm(question)) return
   return people.attempt(() => resetTwoFactor(name))
 }
 
