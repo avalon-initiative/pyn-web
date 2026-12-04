@@ -23,7 +23,8 @@ side:
 - **Access tokens**: tokens for scripts and automation. Each acts for one owner (you or an organization), on all or
   some of its repositories, with only the permissions you pick, and can expire. The secret is shown once, right after
   you create the token.
-- **Linked sign-in**: the outside accounts you sign in with. Shown only when the server offers one.
+- **Linked sign-in**: the outside accounts you sign in with. Shown only when the server offers one. If linking
+  fails, you come back to this page with the reason.
 - **Security**: two-factor authentication with an authenticator app, recovery codes, and passkeys, and the list of your
   web sessions. End one session or sign out everywhere; ending the one you are using returns you to the sign-in page.
   Changing your password or how you sign in ends your other sessions.
