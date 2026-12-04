@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import type { CommentOrder } from '@avalon-initiative/pyn-common-ui'
+import { isActing } from './acting.state'
 import { fetchPreferences, type Preferences } from '../api/preferences'
 
 /** The signed-in account's preferences; null until loaded or when the server lacks them. */
@@ -13,7 +14,7 @@ let generation = 0
 export function ensurePreferences(user: string): Promise<void> {
   if (user !== owner) resetPreferences()
   owner = user
-  if (preferences.value) return Promise.resolve()
+  if (preferences.value || isActing()) return Promise.resolve()
   if (loading) return loading
   const mine = generation
   loading = fetchPreferences()

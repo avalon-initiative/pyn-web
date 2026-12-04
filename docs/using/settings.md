@@ -36,6 +36,20 @@ address) ask for a code or passkey first, then carry on. Closing that dialog lea
 Your profile page (**Profile** in the account menu) lists your repositories and stars, and your storage usage for
 you alone.
 
+## Acting as an account
+
+A server administrator can look at the server as another account, for example to follow up a report. This needs PYN
+server 0.4.0 or newer and a web sign-in. Open **Server administration**, **Access sessions**, search for the account,
+choose a reason and start. The page reloads as that account, and so do your other tabs.
+
+A banner names the account and the reason, counts down the hour the session lasts and has **End session**. Ending it,
+or signing out, returns you to your own account. When the time runs out or another administrator ends the session, the
+page says so and offers the way back.
+
+Repositories work as they do for the account. Account settings, organization administration, server administration,
+watching, starring, forking, creating repositories or organizations, and changing who can reach a repository are
+closed during a session. The account is told about every session: the history is on its **Security** page.
+
 ## Organizations
 
 **+ → New organization** creates one; you become its owner. **Your organizations** in the account menu lists the ones

@@ -9,6 +9,7 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { isActing } from '../state/acting.state'
 import { listMyActivity } from '../api/activity'
 import { listAnnouncements } from '../api/announcements'
 import { listMyOrgs } from '../api/orgs'
@@ -42,7 +43,11 @@ const repos = useCard<RepoInfo[]>(
   [],
   expired,
 )
-const orgs = useCard<OrgInfo[]>(async () => sortOrgs(await listMyOrgs()), [], expired)
+const orgs = useCard<OrgInfo[]>(
+  async () => (isActing() ? [] : sortOrgs(await listMyOrgs())),
+  [],
+  expired,
+)
 const locks = useCard<MyLock[]>(
   () =>
     everyPage(
@@ -67,6 +72,7 @@ const openAnnouncement = (a: Announcement, e: MouseEvent) =>
 const loaded = computed(() => !repos.loading.value && !orgs.loading.value)
 const firstRun = computed(
   () =>
+    !isActing() &&
     loaded.value &&
     !repos.error.value &&
     !orgs.error.value &&

@@ -2,7 +2,7 @@ import {
   PynAccessSessionBanner,
   PynAccessSessionHistory,
   PynAccessSessionList,
-  PynAccessSessionStartForm,
+  PynAccessSessionStartDialog,
   PynPeopleSearch,
   PynViewError,
 } from '@avalon-initiative/pyn-common-ui'
@@ -15,9 +15,15 @@ import { makeRouter } from '../src/router'
 import { clearOwnAccessSessions, ownAccessSessions } from '../src/state/access-session.state'
 import { refreshOwnAccessSessions } from '../src/state/access-session.state'
 import { sessionKey } from '../src/state/context.state'
+import { reloadAt } from '../src/state/sign-out.state'
 import AdminAccessSessionsView from '../src/views/AdminAccessSessionsView.vue'
 import AdminView from '../src/views/AdminView.vue'
 import SecurityView from '../src/views/SecurityView.vue'
+
+vi.mock('../src/state/sign-out.state', async (orig) => ({
+  ...(await orig<typeof import('../src/state/sign-out.state')>()),
+  reloadAt: vi.fn(),
+}))
 
 const reply = (status: number, body: unknown) =>
   new Response(body === null ? null : JSON.stringify(body), { status })
@@ -57,7 +63,10 @@ const session = (admin: boolean) => ({
 })
 
 beforeEach(clearOwnAccessSessions)
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.mocked(reloadAt).mockClear()
+})
 
 describe('own access sessions banner state', () => {
   it('holds the sessions the server lists', async () => {
@@ -109,7 +118,7 @@ describe('administrator access sessions', () => {
   const routes = {
     'GET /v1/admin/access-sessions': () => reply(200, [info()]),
     'POST /v1/admin/users/bob/access-sessions': () =>
-      reply(201, { secret: 'pyn_secret', info: info() }),
+      reply(201, { csrf_token: 'pyncsrf', info: info() }),
     'POST /v1/admin/access-sessions/s1/end': () => reply(200, info({ state: 'ended' })),
   }
 
@@ -127,36 +136,45 @@ describe('administrator access sessions', () => {
     expect(w.html()).toContain('/_/admin/access-sessions')
   })
 
-  it('starts for a chosen account, shows the secret once and clears it', async () => {
-    const fn = serve(routes)
-    const w = mount(AdminAccessSessionsView, session(true))
+  const view = async () => {
+    const router = makeRouter(createMemoryHistory())
+    const w = mount(AdminAccessSessionsView, {
+      global: { ...session(true).global, plugins: [router] },
+    })
     await flushPromises()
-    expect(w.findComponent(PynAccessSessionStartForm).exists()).toBe(false)
+    return w
+  }
+  const choose = async (w: Awaited<ReturnType<typeof view>>) => {
     w.findComponent(PynPeopleSearch).vm.$emit('search', ' bob ')
     await flushPromises()
-    const form = w.findComponent(PynAccessSessionStartForm)
-    expect(form.props('user')).toBe('bob')
-    form.vm.$emit('submit', { reason: 'other', notes: ' looked at it ' })
+    return w.findComponent(PynAccessSessionStartDialog)
+  }
+
+  it('starts from the dialog and loads the app afresh without reading anything more', async () => {
+    const fn = serve(routes)
+    const w = await view()
+    expect(w.findComponent(PynAccessSessionStartDialog).props('open')).toBe(false)
+    const dialog = await choose(w)
+    expect(dialog.props()).toMatchObject({ open: true, user: 'bob' })
+    dialog.vm.$emit('submit', { reason: 'other', notes: ' looked at it ' })
     await flushPromises()
     const [, init] = calls(fn, 'POST /v1/admin/users/bob/access-sessions')[0]!
     expect(JSON.parse(String(init?.body))).toEqual({ reason: 'other', notes: 'looked at it' })
-    expect(w.findComponent(PynAccessSessionList).props('started')?.secret).toBe('pyn_secret')
-    w.findComponent(PynAccessSessionList).vm.$emit('dismiss')
-    await flushPromises()
-    expect(w.findComponent(PynAccessSessionList).props('started')).toBeUndefined()
-    expect(w.text()).not.toContain('pyn_secret')
+    expect(reloadAt).toHaveBeenCalledWith('/')
+    expect(calls(fn, 'GET /v1/admin/access-sessions')).toHaveLength(1)
   })
 
-  it('omits empty notes', async () => {
+  it('omits empty notes and closes on request', async () => {
     const fn = serve(routes)
-    const w = mount(AdminAccessSessionsView, session(true))
-    await flushPromises()
-    w.findComponent(PynPeopleSearch).vm.$emit('search', 'bob')
-    await flushPromises()
-    w.findComponent(PynAccessSessionStartForm).vm.$emit('submit', { reason: 'abuse_report' })
+    const w = await view()
+    const dialog = await choose(w)
+    dialog.vm.$emit('submit', { reason: 'abuse_report' })
     await flushPromises()
     const [, init] = calls(fn, 'POST /v1/admin/users/bob/access-sessions')[0]!
     expect(JSON.parse(String(init?.body))).toEqual({ reason: 'abuse_report', notes: null })
+    dialog.vm.$emit('close')
+    await flushPromises()
+    expect(dialog.props('open')).toBe(false)
   })
 
   it('ends a session and refreshes the list', async () => {
@@ -166,8 +184,7 @@ describe('administrator access sessions', () => {
       'GET /v1/admin/access-sessions': () => reply(200, [info({ state })]),
       'POST /v1/admin/access-sessions/s1/end': () => ((state = 'ended'), reply(200, info())),
     })
-    const w = mount(AdminAccessSessionsView, session(true))
-    await flushPromises()
+    const w = await view()
     w.findComponent(PynAccessSessionList).vm.$emit('end', 's1')
     await flushPromises()
     expect(calls(fn, 'POST /v1/admin/access-sessions/s1/end')).toHaveLength(1)
@@ -175,21 +192,19 @@ describe('administrator access sessions', () => {
     expect(w.findComponent(PynAccessSessionList).props('sessions')[0].state).toBe('ended')
   })
 
-  it('shows a refused start', async () => {
+  it.each([
+    [404, 'user_not_found', 'That account does not exist.'],
+    [403, 'web_session_required', 'signed in to the web app'],
+  ])('shows a refused start in the dialog (%s %s)', async (status, code, text) => {
     serve({
       ...routes,
-      'POST /v1/admin/users/bob/access-sessions': () =>
-        reply(404, { code: 'user_not_found', message: 'x' }),
+      'POST /v1/admin/users/bob/access-sessions': () => reply(status, { code, message: 'x' }),
     })
-    const w = mount(AdminAccessSessionsView, session(true))
+    const dialog = await choose(await view())
+    dialog.vm.$emit('submit', { reason: 'abuse_report' })
     await flushPromises()
-    w.findComponent(PynPeopleSearch).vm.$emit('search', 'bob')
-    await flushPromises()
-    w.findComponent(PynAccessSessionStartForm).vm.$emit('submit', { reason: 'abuse_report' })
-    await flushPromises()
-    expect(w.findComponent(PynAccessSessionStartForm).props('error')).toBe(
-      'That account does not exist.',
-    )
+    expect(dialog.props('error')).toContain(text)
+    expect(reloadAt).not.toHaveBeenCalled()
   })
 })
 

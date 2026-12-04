@@ -11,6 +11,7 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { acting } from '../state/acting.state'
 import { sessionKey } from '../state/context.state'
 import { useRepoList } from '../state/repo-list.state'
 import { inRepoView, repoRows, repoView, repoViewNav } from '../state/repo.state'
@@ -31,7 +32,7 @@ onMounted(list.load)
 <template>
   <PynViewHeader title="Repositories">
     <PynViewAction href="/_/locks">Your active locks</PynViewAction>
-    <PynViewAction href="/_/new" primary>New repository</PynViewAction>
+    <PynViewAction v-if="!acting" href="/_/new" primary>New repository</PynViewAction>
   </PynViewHeader>
   <PynPageColumns start side-label="Repository views">
     <template #side>
@@ -53,8 +54,8 @@ onMounted(list.load)
         v-else
         title="You are not in any repository yet"
         description="Repositories you create or are invited to show up here."
-        primary-label="Create a repository"
-        primary-href="/_/new"
+        :primary-label="acting ? undefined : 'Create a repository'"
+        :primary-href="acting ? undefined : '/_/new'"
       />
     </template>
   </PynPageColumns>

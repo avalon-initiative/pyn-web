@@ -9,6 +9,7 @@ import NotFoundView from './NotFoundView.vue'
 import { computed, inject, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getOrg, getOrgProfile, getOwnerFreeze } from '../api/orgs'
+import { isActing } from '../state/acting.state'
 import { ApiError } from '../api/client'
 import { useAction } from '../state/action.state'
 import { orgKey, sessionKey } from '../state/context.state'
@@ -22,7 +23,7 @@ const user = inject(sessionKey)!.user
 const section = computed(() => String(route.path.split('/')[3] ?? ''))
 const org = ref<OrgInfo | null>(null)
 const { freeze, frozen } = useOwnerFreeze(name, (o) =>
-  user.value ? getOwnerFreeze(o) : Promise.reject(new Error('signed out')),
+  user.value && !isActing() ? getOwnerFreeze(o) : Promise.reject(new Error('not open')),
 )
 const profile = ref<Schemas['OrgProfile'] | null>(null)
 const loaded = ref(false)

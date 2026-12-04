@@ -3343,6 +3343,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/session/access': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete: operations['leave_access_session']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/session/passkey/begin': {
     parameters: {
       query?: never
@@ -3565,6 +3581,7 @@ export interface components {
       'abuse_report' | 'security_incident' | 'support_request' | 'legal_request' | 'other'
     /** @description The signed-in account, independent of any repository. */
     Account: {
+      access_session?: components['schemas']['ActiveAccessSession'] | null
       /** @description Runs the server: may approve and disable accounts under `/v1/admin`. */
       admin?: boolean
       /**
@@ -3731,6 +3748,20 @@ export interface components {
      * @enum {string}
      */
     AccountStatus: 'pending_verification' | 'pending_approval' | 'active' | 'disabled'
+    /** @description The access session a browser is in, as `GET /v1/me` reports it. */
+    ActiveAccessSession: {
+      /** @description The administrator acting as the account. */
+      admin: string
+      /** @description Send as `X-Pyn-CSRF` on writes while the access session's cookie is held. */
+      csrf_token: string
+      /** Format: date-time */
+      expires_at: string
+      id: string
+      notes?: string | null
+      reason: components['schemas']['AccessSessionReason']
+      /** Format: date-time */
+      started_at: string
+    }
     /** @description The policy in force at the default branch head. */
     ActivePolicy: {
       /** @description The default branch head the policy was read at; absent before the first commit. */
@@ -6983,11 +7014,11 @@ export interface components {
       /** @description One of `abuse_report`, `security_incident`, `support_request`, `legal_request` or `other`; chosen for each session. */
       reason: components['schemas']['AccessSessionReason']
     }
-    /** @description A started session. The secret is the credential the administrator presents as a bearer token. */
+    /** @description A started session; the credential itself is only in the cookie. */
     StartedAccessSession: {
+      /** @description Replaces the web session's CSRF token until the access session is left. */
+      csrf_token: string
       info: components['schemas']['AccessSessionInfo']
-      /** @description Shown once and never stored. */
-      secret: string
     }
     /** @enum {string} */
     StorageKind: 'memory' | 'filesystem' | 's3'
@@ -9466,7 +9497,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description the secret is shown once; present it as a bearer token. The session ends by itself after an hour and is never extended */
+      /** @description sets the HttpOnly pyn_access_session cookie, which switches this browser to the account; the credential is never in the body, and `csrf_token` is what writes must send while the cookie is held. The session ends by itself after an hour and is never extended */
       201: {
         headers: {
           [name: string]: unknown
@@ -9484,7 +9515,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or access_session_not_allowed for an access session; account_inactive for an account that is not active; or fresh_check_required */
+      /** @description server_admin_required; web_session_required for any credential but a web session; access_session_not_allowed while in an access session; account_inactive for an account that is not active; fresh_check_required; or csrf_failed */
       403: {
         headers: {
           [name: string]: unknown
@@ -10674,7 +10705,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description a full-scope credential gets its own full view; any narrower credential (a repository-scoped token) gets the public profile view, no visibility settings, no has_password and admin false */
+      /** @description a full-scope credential gets its own full view; any narrower credential (a repository-scoped token) gets the public profile view, no visibility settings, no has_password and admin false. In an access session `access_session` is set, `commit_email` and `two_factor_required` are absent too and `password_change_required` is false */
       200: {
         headers: {
           [name: string]: unknown
@@ -10684,6 +10715,15 @@ export interface operations {
         }
       }
       401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description access_session_ended: the access session cookie no longer works; DELETE /v1/session/access */
+      403: {
         headers: {
           [name: string]: unknown
         }
@@ -19872,6 +19912,33 @@ export interface operations {
         content?: never
       }
       /** @description csrf_failed */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  leave_access_session: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description ends the access session of this browser, if it still runs, and clears its cookie; the administrator's own session is untouched. Also the way to drop a cookie answered with access_session_ended */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description csrf_failed or origin_not_allowed */
       403: {
         headers: {
           [name: string]: unknown

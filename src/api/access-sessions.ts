@@ -1,8 +1,4 @@
-import type {
-  AccessSessionInfo,
-  AccessSessionStart,
-  StartedAccessSession,
-} from '@avalon-initiative/pyn-common-ui'
+import type { AccessSessionInfo, AccessSessionStart } from '@avalon-initiative/pyn-common-ui'
 import type { Schemas } from './schema'
 import { toAccessSession } from '../types/access-session.types'
 import { api, call } from './http'
@@ -19,18 +15,17 @@ export const listAccessSessions = async (user?: string): Promise<AccessSessionIn
     )
   ).map(toAccessSession)
 
-export const startAccessSession = async (
-  user: string,
-  r: AccessSessionStart,
-): Promise<StartedAccessSession> => {
-  const started = await call<Schemas['StartedAccessSession']>(
+export const startAccessSession = async (user: string, r: AccessSessionStart): Promise<void> => {
+  await call<Schemas['StartedAccessSession']>(
     api.POST('/v1/admin/users/{user}/access-sessions', {
       params: { path: { user } },
       body: { reason: r.reason, notes: r.notes?.trim() || null },
     }),
   )
-  return { secret: started.secret, info: toAccessSession(started.info) }
 }
+
+/** Drops this browser's access session; the administrator stays signed in. */
+export const leaveAccessSession = () => call<void>(api.DELETE('/v1/session/access'))
 
 export const endAccessSession = async (id: string): Promise<AccessSessionInfo> =>
   toAccessSession(

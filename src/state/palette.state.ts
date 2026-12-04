@@ -16,6 +16,7 @@ import type {
   ShortcutBinding,
   ShortcutGroup,
 } from '@avalon-initiative/pyn-common-ui'
+import { closedPath, isActing } from './acting.state'
 import { listPeople } from '../api/people'
 import { PEOPLE_SEARCH_MAX } from './people.state'
 
@@ -106,7 +107,7 @@ export function pageItems(admin: boolean): CommandItem[] {
     group: 'Pages',
     hint,
   })
-  return [
+  const pages = [
     page('dashboard', 'Dashboard', '/', 'g d'),
     page('my-locks', 'Your locks', '/_/locks', 'g m'),
     page('notifications', 'Notifications', '/_/invitations', 'g n'),
@@ -117,6 +118,7 @@ export function pageItems(admin: boolean): CommandItem[] {
     page('people', 'People', '/_/people'),
     ...(admin ? [page('admin', 'Server administration', '/_/admin')] : []),
   ]
+  return isActing() ? pages.filter((p) => !closedPath(p.href!)) : pages
 }
 
 export function localItems(
@@ -210,7 +212,7 @@ export function usePalette(opts: {
     clearTimeout(timer)
     const q = value.trim().slice(0, PEOPLE_SEARCH_MAX)
     const mine = ++seq
-    if (!q) {
+    if (!q || isActing()) {
       people.value = []
       loading.value = false
       return
