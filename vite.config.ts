@@ -7,14 +7,17 @@ import { defineConfig } from 'vitest/config'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
+// The checkout first: GITHUB_SHA is a pull request's merge commit, or the repository of a consumer building this one.
 function revision(): string {
-  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7)
   try {
-    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+    return execSync('git rev-parse HEAD', {
+      cwd: import.meta.dirname,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
       .toString()
-      .trim()
+      .slice(0, 7)
   } catch {
-    return 'dev'
+    return process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'
   }
 }
 

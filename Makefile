@@ -7,7 +7,7 @@ LOG_DIR := $(RUN_DIR)/logs
 PID_FILE := $(PID_DIR)/pyn-web.pid
 LOG_FILE := $(LOG_DIR)/pyn-web.log
 
-.PHONY: install help build build-lib smoke-package pack run start stop restart status test fmt fmt-check lint boundary-check docs-check check clean release-checks release release-skip-tests release-publish release-test
+.PHONY: install help build build-lib smoke-package pack run start stop restart status test fmt fmt-check lint boundary-check docs-check dev-image-test check clean release-checks release release-skip-tests release-publish release-test
 
 install:
 	npm install
@@ -30,6 +30,7 @@ help:
 	@echo "  make lint          linter, type check and public-boundary check"
 	@echo "  make boundary-check  fail on private references or secrets in tracked files"
 	@echo "  make check         fmt-check + lint + test — what CI runs"
+	@echo "  make dev-image-test self-test of the dev image naming and removal rules"
 	@echo "  make release VER=x.y.z TITLE=...  run release checks, bump version, open the release PR (docs/releasing.md)"
 	@echo "  make release-publish  tag the merged release commit; the tag publishes the image, package and release"
 	@echo "  make clean         remove build artifacts and PID/log files"
@@ -97,6 +98,9 @@ boundary-check:
 
 docs-check:
 	python3 scripts/check_docs.py
+
+dev-image-test:
+	python3 -I scripts/test_dev_image.py
 
 check: fmt-check lint test
 
