@@ -174,9 +174,49 @@ describe('linking a provider identity', () => {
     },
   )
 
-  it('leaves other callback errors where they were', async () => {
+  it.each([
+    ['external_sign_in_failed', 'did not complete'],
+    ['external_identity_taken', 'already linked to another account'],
+    ['external_provider_unavailable', 'could not be reached'],
+    ['oidc_not_configured', 'no external sign-in set up'],
+    ['account_disabled', 'cannot link'],
+    ['account_pending_deletion', 'cannot link'],
+    ['approval_pending', 'cannot link'],
+    ['email_not_verified', 'cannot link'],
+    ['storage', 'did not finish'],
+    ['invalid_request', 'did not finish'],
+    ['constructor', 'did not finish'],
+  ])('shows a signed-in person why %s failed', async (code, text) => {
+    serve('POST /v1/oidc/link', stale)
+    const { w, router } = await open(`/login?error=${code}`)
+    expect(router.currentRoute.value.name).toBe('identities')
+    expect(w.findComponent(PynIdentities).find('[role=alert]').text()).toContain(text)
+  })
+
+  it('leaves a signed-out failure on the sign-in page', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url.includes('/v1/setup')
+            ? reply(200, { initialised: true })
+            : reply(401, { error: { code: 'unauthenticated', message: 'sign in' } }),
+        ),
+      ),
+    )
+    const { router } = await open('/login?error=external_account_not_linked')
+    expect(router.currentRoute.value.fullPath).toBe('/login?error=external_account_not_linked')
+  })
+
+  it('leaves an unknown address with another error where it was', async () => {
     serve('POST /v1/oidc/link', stale)
     const { router } = await open('/sign-in?error=sign_in_failed')
     expect(router.currentRoute.value.path).toBe('/sign-in')
+  })
+
+  it('sends a signed-in person on /login without an error home', async () => {
+    serve('POST /v1/oidc/link', stale)
+    const { router } = await open('/login')
+    expect(router.currentRoute.value.path).toBe('/')
   })
 })

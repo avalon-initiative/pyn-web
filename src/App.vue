@@ -85,6 +85,7 @@ import {
   signInHref,
 } from './state/sign-in.state'
 import type { SessionView } from './state/sign-in.state'
+import { linkFailureRedirect } from './state/identity-link.state'
 import { hostSupportKey, supportOptions } from './state/support.state'
 import SiteFooterView from './views/SiteFooterView.vue'
 import type { AccountMenuItem, InviteAction, PublicPage } from './types/extension.types'
@@ -496,7 +497,12 @@ onMounted(async () => {
   accessMode.value = status?.access_mode
   await loadOptions()
   const session = await restoreSession().catch(() => null)
-  if (session) await beginSession(session)
+  if (session) {
+    await beginSession(session)
+    // Before `ready`, which would send a signed-in person from the sign-in page to home.
+    const failed = linkFailureRedirect(route)
+    if (failed) await router.replace(failed)
+  }
   ready.value = true
 })
 

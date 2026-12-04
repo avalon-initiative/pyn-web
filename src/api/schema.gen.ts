@@ -4437,6 +4437,11 @@ export interface components {
       secret: string
     }
     CreatedToken: {
+      /**
+       * @description `POST /v1/login` only: proof that this device signed in to the account; keep it and send it as
+       *     `device_proof` at the next sign-in.
+       */
+      device_proof?: string | null
       info: components['schemas']['TokenInfo']
       /** @description The token to present as a bearer credential. Shown once and never stored. */
       token: string
@@ -4983,6 +4988,11 @@ export interface components {
        *     account gets `401 second_factor_required` after a right password.
        */
       code?: string | null
+      /**
+       * @description `POST /v1/login` only: the proof an earlier sign-in from this device returned. A web session uses a
+       *     cookie instead.
+       */
+      device_proof?: string | null
       password: string
       /**
        * @description `POST /v1/session` only: stay signed in for `PYN_SESSION_REMEMBER_DAYS` instead of `PYN_SESSION_DAYS`.
@@ -8337,7 +8347,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_organizations */
+      /** @description server_admin_required (also a service credential naming an administrator as owner), or service_scope_required for a service credential without manage_organizations */
       403: {
         headers: {
           [name: string]: unknown
@@ -8448,7 +8458,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_freeze */
+      /** @description server_admin_required (also a service credential acting on an administrator), or service_scope_required for a service credential without manage_freeze */
       403: {
         headers: {
           [name: string]: unknown
@@ -8489,7 +8499,7 @@ export interface operations {
           'application/json': components['schemas']['OwnerFreeze']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_freeze */
+      /** @description server_admin_required (also a service credential acting on an administrator), or service_scope_required for a service credential without manage_freeze */
       403: {
         headers: {
           [name: string]: unknown
@@ -8543,7 +8553,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_limits */
+      /** @description server_admin_required (also a service credential acting on an administrator), or service_scope_required for a service credential without manage_limits */
       403: {
         headers: {
           [name: string]: unknown
@@ -8642,7 +8652,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_freeze */
+      /** @description server_admin_required (also a service credential acting on an administrator), or service_scope_required for a service credential without manage_freeze */
       403: {
         headers: {
           [name: string]: unknown
@@ -8685,7 +8695,7 @@ export interface operations {
           'application/json': components['schemas']['RepoRestrictionState']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_freeze */
+      /** @description server_admin_required (also a service credential acting on an administrator), or service_scope_required for a service credential without manage_freeze */
       403: {
         headers: {
           [name: string]: unknown
@@ -8953,7 +8963,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_limits */
+      /** @description server_admin_required (also a service credential acting on an administrator), or service_scope_required for a service credential without manage_limits */
       403: {
         headers: {
           [name: string]: unknown
@@ -8996,7 +9006,7 @@ export interface operations {
           'application/json': components['schemas']['ResourceOwner']
         }
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_limits */
+      /** @description server_admin_required (also a service credential acting on an administrator), or service_scope_required for a service credential without manage_limits */
       403: {
         headers: {
           [name: string]: unknown
@@ -9037,7 +9047,7 @@ export interface operations {
         }
         content?: never
       }
-      /** @description server_admin_required, or service_scope_required for a service credential without manage_limits */
+      /** @description server_admin_required (also a service credential acting on an administrator), or service_scope_required for a service credential without manage_limits */
       403: {
         headers: {
           [name: string]: unknown
@@ -11826,6 +11836,7 @@ export interface operations {
       }
     }
     responses: {
+      /** @description changed; sets the caller's new device proof cookie, as a sign-in does */
       204: {
         headers: {
           [name: string]: unknown
@@ -19033,7 +19044,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description not_namespace_owner or not_org_owner: only the owner, a server administrator or a service credential with manage_limits; service_scope_required for a service credential without manage_limits; owner_frozen for the owner's own request while it is frozen */
+      /** @description not_namespace_owner or not_org_owner: only the owner, a server administrator or a service credential with manage_limits; service_scope_required for a service credential without manage_limits; owner_frozen for the owner's own request while it is frozen; server_admin_required for a service credential acting on an administrator */
       403: {
         headers: {
           [name: string]: unknown

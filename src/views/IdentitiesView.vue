@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 import { listIdentities, startLink, unlinkIdentity } from '../api/identities'
 import { fetchSignInOptions } from '../api/auth'
 import { useAction } from '../state/action.state'
-import { linkCheckError } from '../state/identity-link.state'
+import { linkError } from '../state/identity-link.state'
 import type { ExternalIdentity, ExternalProvider } from '@avalon-initiative/pyn-common-ui'
 
 const identities = ref<ExternalIdentity[]>([])
@@ -20,7 +20,7 @@ const load = async () => {
     identities.value = await listIdentities()
   })
   loaded.value = true
-  error.value ||= linkCheckError(route?.query.error)
+  error.value ||= linkError(route?.query.error)
 }
 
 const link = () =>
