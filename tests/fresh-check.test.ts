@@ -163,13 +163,16 @@ describe('linking a provider identity', () => {
     vi.restoreAllMocks()
   })
 
-  it('explains a check that ran out at the provider, without starting on its own', async () => {
-    const count = serve('POST /v1/oidc/link', stale)
-    const { w, router } = await open('/sign-in?error=fresh_check_required')
-    expect(router.currentRoute.value.name).toBe('identities')
-    expect(w.findComponent(PynIdentities).props('error')).toContain('nothing was linked')
-    expect(count()).toBe(0)
-  })
+  it.each(['/login', '/sign-in'])(
+    'explains a check that ran out at the provider, returned to %s',
+    async (path) => {
+      const count = serve('POST /v1/oidc/link', stale)
+      const { w, router } = await open(`${path}?error=fresh_check_required`)
+      expect(router.currentRoute.value.name).toBe('identities')
+      expect(w.findComponent(PynIdentities).props('error')).toContain('nothing was linked')
+      expect(count()).toBe(0)
+    },
+  )
 
   it('leaves other callback errors where they were', async () => {
     serve('POST /v1/oidc/link', stale)

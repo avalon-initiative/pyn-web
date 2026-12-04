@@ -148,6 +148,7 @@ describe('signed-out extension pages', () => {
       'alice',
       'about',
       'login',
+      'sign-in',
       'signup',
       'v1',
       'healthz',
