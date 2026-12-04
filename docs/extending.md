@@ -133,6 +133,22 @@ does, and needs `@vitejs/plugin-vue` only for its own `.vue` files.
 The server-version warning is compiled in from the package's `min-server.json`; the file is also exported
 (`@avalon-initiative/pyn-web/min-server.json`) so the consumer's own release can state the same minimum.
 
+### From a commit
+
+To try unreleased work, build the package from a git checkout of this repository at that commit instead of installing a
+published version (Node 22, and the same registry token as for installing it):
+
+```bash
+npm ci
+make pack    # writes avalon-initiative-pyn-web-<version>.tgz in the checkout root
+```
+
+Install that file in the composing application (`npm install <path>.tgz`, without committing the changed manifest or lock
+file). `<version>` is still the one in `package.json`, the last release or the next, so it does not identify the build:
+record the commit. The app's footer shows it, taken from the checkout. For a base image, use the
+[dev image](ci.md#dev-images) of that commit if there is one, else run `npm ci`, `npm run build` and
+`docker build .` in the same checkout.
+
 Presentation still belongs in `pyn-common-ui`: extra pages use its components and tokens.
 
 Whatever serves the composed build must send the required security headers ([headers.md](headers.md)); the build

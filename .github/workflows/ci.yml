@@ -43,6 +43,9 @@ jobs:
       - name: Docs
         run: make docs-check
 
+      - name: Dev image rules
+        run: make dev-image-test
+
       # prettier, eslint, vue-tsc, vitest and the public-boundary check.
       - name: Checks
         run: make check
