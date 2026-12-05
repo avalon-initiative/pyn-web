@@ -11,6 +11,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Check that the server is up */
     get: operations['health']
     put?: never
     post?: never
@@ -27,7 +28,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** 200 when the metadata store answers and the object store's last probe passed; 503 otherwise, and 503 `draining` during shutdown. */
+    /**
+     * Check that the server is ready to serve requests
+     * @description 200 when the metadata store answers and the object store's last probe passed; 503 otherwise, and 503 `draining` during shutdown.
+     */
     get: operations['readyz']
     put?: never
     post?: never
@@ -44,8 +48,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get whether your account is scheduled for deletion */
     get: operations['account_deletion_status']
     put?: never
+    /** Schedule your account for deletion */
     post: operations['schedule_account_deletion']
     delete?: never
     options?: never
@@ -62,6 +68,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Cancel the scheduled deletion of your account */
     post: operations['restore_account_deletion']
     delete?: never
     options?: never
@@ -77,6 +84,7 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Set the server access mode */
     put: operations['set_access_mode']
     post?: never
     delete?: never
@@ -92,6 +100,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List access sessions */
     get: operations['list_access_sessions']
     put?: never
     post?: never
@@ -110,6 +119,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** End an access session */
     post: operations['end_access_session']
     delete?: never
     options?: never
@@ -124,8 +134,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List all announcements, expired ones included */
     get: operations['list_all_announcements']
     put?: never
+    /** Create an announcement */
     post: operations['create_announcement']
     delete?: never
     options?: never
@@ -143,9 +155,11 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Delete an announcement */
     delete: operations['delete_announcement']
     options?: never
     head?: never
+    /** Update an announcement */
     patch: operations['update_announcement']
     trace?: never
   }
@@ -156,6 +170,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List the server audit log */
     get: operations['admin_audit']
     put?: never
     post?: never
@@ -174,6 +189,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Send a test email */
     post: operations['send_test_email']
     delete?: never
     options?: never
@@ -188,8 +204,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List server invitations */
     get: operations['list_server_invitations']
     put?: never
+    /** Create a server invitation */
     post: operations['create_server_invitation']
     delete?: never
     options?: never
@@ -207,6 +225,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Revoke a server invitation */
     delete: operations['revoke_server_invitation']
     options?: never
     head?: never
@@ -220,6 +239,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List default limits and per-owner overrides */
     get: operations['list_limits']
     put?: never
     post?: never
@@ -236,6 +256,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List every organization */
     get: operations['list_organizations']
     put?: never
     post?: never
@@ -254,6 +275,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Create an organization owned by a given user */
     post: operations['admin_create_org']
     delete?: never
     options?: never
@@ -271,6 +293,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Delete any organization that has no repositories */
     delete: operations['admin_delete_org']
     options?: never
     head?: never
@@ -285,8 +308,10 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Freeze an owner */
     put: operations['freeze_owner']
     post?: never
+    /** Unfreeze an owner */
     delete: operations['unfreeze_owner']
     options?: never
     head?: never
@@ -306,6 +331,7 @@ export interface paths {
     delete?: never
     options?: never
     head?: never
+    /** Set an owner's limits */
     patch: operations['set_owner_limits']
     trace?: never
   }
@@ -316,9 +342,12 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get a repository's restriction */
     get: operations['repo_restriction']
+    /** Restrict a repository */
     put: operations['restrict_repo']
     post?: never
+    /** Lift a repository's restriction */
     delete: operations['lift_repo_restriction']
     options?: never
     head?: never
@@ -332,6 +361,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List every repository */
     get: operations['list_repositories']
     put?: never
     post?: never
@@ -348,8 +378,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List resource owners */
     get: operations['list_resource_owners']
     put?: never
+    /** Create a resource owner */
     post: operations['create_resource_owner']
     delete?: never
     options?: never
@@ -364,9 +396,11 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get a resource owner and its members */
     get: operations['get_resource_owner']
     put?: never
     post?: never
+    /** Delete a resource owner */
     delete: operations['delete_resource_owner']
     options?: never
     head?: never
@@ -386,6 +420,7 @@ export interface paths {
     delete?: never
     options?: never
     head?: never
+    /** Set a resource owner's limits */
     patch: operations['set_resource_owner_limits']
     trace?: never
   }
@@ -397,8 +432,10 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Add an owner to a resource owner */
     put: operations['add_resource_owner_member']
     post?: never
+    /** Remove an owner from a resource owner */
     delete: operations['remove_resource_owner_member']
     options?: never
     head?: never
@@ -412,9 +449,27 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get a resource owner's usage */
     get: operations['resource_owner_usage']
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/admin/revoke-all-sessions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** End every session and sign-in token on the server, the caller's included */
+    post: operations['revoke_all_sessions']
     delete?: never
     options?: never
     head?: never
@@ -428,8 +483,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List service credentials */
     get: operations['list_service_credentials']
     put?: never
+    /** Create a service credential */
     post: operations['create_service_credential']
     delete?: never
     options?: never
@@ -447,6 +504,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Revoke a service credential */
     delete: operations['revoke_service_credential']
     options?: never
     head?: never
@@ -460,6 +518,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get server settings and health */
     get: operations['admin_settings']
     put?: never
     post?: never
@@ -476,7 +535,9 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get the server-wide two-factor requirement */
     get: operations['get_server_requirement']
+    /** Set the server-wide two-factor requirement */
     put: operations['set_server_requirement']
     post?: never
     delete?: never
@@ -492,6 +553,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get the result of the release update check */
     get: operations['update_status']
     put?: never
     post?: never
@@ -508,8 +570,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List accounts */
     get: operations['list_accounts']
     put?: never
+    /** Create an account */
     post: operations['add_account']
     delete?: never
     options?: never
@@ -526,6 +590,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Start an access session as another user */
     post: operations['start_access_session']
     delete?: never
     options?: never
@@ -541,8 +606,10 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Make a user a server administrator */
     put: operations['grant_admin']
     post?: never
+    /** Remove a user's administrator rights */
     delete: operations['revoke_admin']
     options?: never
     head?: never
@@ -558,6 +625,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Approve a pending account */
     post: operations['approve']
     delete?: never
     options?: never
@@ -574,6 +642,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Delete a user's account */
     post: operations['admin_delete_account']
     delete?: never
     options?: never
@@ -590,6 +659,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Disable an account */
     post: operations['disable']
     delete?: never
     options?: never
@@ -606,6 +676,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Re-enable an account */
     post: operations['enable']
     delete?: never
     options?: never
@@ -622,6 +693,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Resend a user's confirmation email */
     post: operations['resend_confirmation']
     delete?: never
     options?: never
@@ -638,6 +710,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Reset a user's two-factor authentication */
     post: operations['reset_two_factor']
     delete?: never
     options?: never
@@ -652,8 +725,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List webhooks */
     get: operations['list_webhooks']
     put?: never
+    /** Create a webhook */
     post: operations['create_webhook']
     delete?: never
     options?: never
@@ -668,6 +743,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List webhook event types */
     get: operations['list_webhook_event_types']
     put?: never
     post?: never
@@ -684,12 +760,15 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get a webhook */
     get: operations['get_webhook']
     put?: never
     post?: never
+    /** Delete a webhook */
     delete: operations['delete_webhook']
     options?: never
     head?: never
+    /** Update a webhook */
     patch: operations['update_webhook']
     trace?: never
   }
@@ -700,6 +779,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List a webhook's deliveries */
     get: operations['list_webhook_deliveries']
     put?: never
     post?: never
@@ -718,6 +798,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Redeliver a webhook delivery */
     post: operations['redeliver_webhook']
     delete?: never
     options?: never
@@ -734,6 +815,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Issue a new webhook signing secret */
     post: operations['rotate_webhook_secret']
     delete?: never
     options?: never
@@ -751,6 +833,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Retire a webhook signing secret */
     delete: operations['retire_webhook_secret']
     options?: never
     head?: never
@@ -764,6 +847,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List server announcements */
     get: operations['list_announcements']
     put?: never
     post?: never
@@ -780,6 +864,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get one announcement */
     get: operations['get_announcement']
     put?: never
     post?: never
@@ -796,6 +881,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get the server's version and supported features */
     get: operations['capabilities']
     put?: never
     post?: never
@@ -812,7 +898,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Works without credentials; private repositories never appear. */
+    /**
+     * Explore public repositories
+     * @description Works without credentials; private repositories never appear.
+     */
     get: operations['explore_repos']
     put?: never
     post?: never
@@ -829,8 +918,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List SSH keys */
     get: operations['list_keys']
     put?: never
+    /** Add an SSH key */
     post: operations['add_key']
     delete?: never
     options?: never
@@ -848,6 +939,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Delete an SSH key */
     delete: operations['delete_key']
     options?: never
     head?: never
@@ -863,6 +955,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Sign in with a password and receive a token */
     post: operations['login']
     delete?: never
     options?: never
@@ -877,6 +970,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get the signed-in account */
     get: operations['me']
     put?: never
     post?: never
@@ -893,6 +987,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List administrator access sessions on your account */
     get: operations['my_access_sessions']
     put?: never
     post?: never
@@ -909,6 +1004,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List your activity feed */
     get: operations['my_activity']
     put?: never
     post?: never
@@ -926,8 +1022,10 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Upload your avatar */
     put: operations['put_avatar']
     post?: never
+    /** Remove your avatar */
     delete: operations['delete_avatar']
     options?: never
     head?: never
@@ -941,7 +1039,9 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get your commit email setting */
     get: operations['get_commit_email']
+    /** Set your commit email */
     put: operations['set_commit_email']
     post?: never
     delete?: never
@@ -957,8 +1057,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List your email addresses */
     get: operations['list_emails']
     put?: never
+    /** Add an email address */
     post: operations['add_email']
     delete?: never
     options?: never
@@ -976,6 +1078,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Remove an email address */
     delete: operations['delete_email']
     options?: never
     head?: never
@@ -990,6 +1093,7 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Make an email address primary */
     put: operations['set_primary_email']
     post?: never
     delete?: never
@@ -1007,6 +1111,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Resend the verification of an email address */
     post: operations['resend_email']
     delete?: never
     options?: never
@@ -1021,6 +1126,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List your linked external identities */
     get: operations['list_identities']
     put?: never
     post?: never
@@ -1040,6 +1146,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Unlink an external identity */
     delete: operations['unlink_identity']
     options?: never
     head?: never
@@ -1053,6 +1160,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List organization invitations sent to you */
     get: operations['my_invitations']
     put?: never
     post?: never
@@ -1071,6 +1179,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Accept an organization invitation */
     post: operations['accept_invitation']
     delete?: never
     options?: never
@@ -1087,6 +1196,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Decline an organization invitation */
     post: operations['decline_invitation']
     delete?: never
     options?: never
@@ -1101,6 +1211,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List the locks you hold */
     get: operations['my_locks']
     put?: never
     post?: never
@@ -1117,6 +1228,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Count the locks you hold */
     get: operations['my_lock_summary']
     put?: never
     post?: never
@@ -1133,6 +1245,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List your account notices */
     get: operations['notices']
     put?: never
     post?: never
@@ -1152,6 +1265,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Dismiss a notice */
     delete: operations['dismiss_notice']
     options?: never
     head?: never
@@ -1165,6 +1279,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List the organizations you belong to */
     get: operations['my_orgs']
     put?: never
     post?: never
@@ -1181,6 +1296,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List your passkeys */
     get: operations['list_passkeys']
     put?: never
     post?: never
@@ -1199,6 +1315,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Begin registering a passkey */
     post: operations['begin_registration']
     delete?: never
     options?: never
@@ -1215,6 +1332,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Finish registering a passkey */
     post: operations['finish_registration']
     delete?: never
     options?: never
@@ -1231,6 +1349,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Begin confirming your identity with a passkey */
     post: operations['begin_verify']
     delete?: never
     options?: never
@@ -1247,6 +1366,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Finish confirming your identity with a passkey */
     post: operations['finish_verify']
     delete?: never
     options?: never
@@ -1264,9 +1384,11 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Remove a passkey */
     delete: operations['remove_passkey']
     options?: never
     head?: never
+    /** Rename a passkey */
     patch: operations['rename_passkey']
     trace?: never
   }
@@ -1278,6 +1400,7 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Change your password */
     put: operations['change_password']
     post?: never
     delete?: never
@@ -1293,12 +1416,14 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get your preferences */
     get: operations['get_preferences']
     put?: never
     post?: never
     delete?: never
     options?: never
     head?: never
+    /** Update your preferences */
     patch: operations['update_preferences']
     trace?: never
   }
@@ -1310,6 +1435,7 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Update your profile */
     put: operations['update_profile']
     post?: never
     delete?: never
@@ -1325,9 +1451,11 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List your web sessions */
     get: operations['list_mine']
     put?: never
     post?: never
+    /** End all of your web sessions */
     delete: operations['end_all_mine']
     options?: never
     head?: never
@@ -1344,6 +1472,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** End one of your web sessions */
     delete: operations['end_mine']
     options?: never
     head?: never
@@ -1357,6 +1486,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get your two-factor status */
     get: operations['two_factor_status']
     put?: never
     post?: never
@@ -1375,6 +1505,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Generate new recovery codes */
     post: operations['recovery_codes']
     delete?: never
     options?: never
@@ -1391,6 +1522,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Begin setting up an authenticator app */
     post: operations['begin_totp']
     delete?: never
     options?: never
@@ -1407,6 +1539,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Confirm an authenticator app with a code */
     post: operations['confirm_totp']
     delete?: never
     options?: never
@@ -1423,6 +1556,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Confirm your identity with a second-factor code */
     post: operations['verify_second_factor']
     delete?: never
     options?: never
@@ -1440,6 +1574,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Remove a second factor */
     delete: operations['remove_factor']
     options?: never
     head?: never
@@ -1454,6 +1589,7 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Change your username */
     put: operations['rename_account']
     post?: never
     delete?: never
@@ -1469,6 +1605,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List the repositories you watch */
     get: operations['list_watching']
     put?: never
     post?: never
@@ -1485,6 +1622,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Redirect to the external identity provider to sign in */
     get: operations['authorize']
     put?: never
     post?: never
@@ -1501,6 +1639,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Complete an external sign-in */
     get: operations['callback']
     put?: never
     post?: never
@@ -1519,6 +1658,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Begin linking an external identity to your account */
     post: operations['link']
     delete?: never
     options?: never
@@ -1533,8 +1673,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List your organizations */
     get: operations['list_orgs']
     put?: never
+    /** Create an organization */
     post: operations['create_org']
     delete?: never
     options?: never
@@ -1549,9 +1691,11 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get an organization */
     get: operations['get_org']
     put?: never
     post?: never
+    /** Delete an organization that has no repositories */
     delete: operations['delete_org']
     options?: never
     head?: never
@@ -1565,6 +1709,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List an organization's audit log */
     get: operations['org_audit']
     put?: never
     post?: never
@@ -1581,9 +1726,12 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get an organization's avatar */
     get: operations['get_org_avatar']
+    /** Upload an organization's avatar */
     put: operations['put_org_avatar']
     post?: never
+    /** Remove an organization's avatar */
     delete: operations['delete_org_avatar']
     options?: never
     head?: never
@@ -1597,6 +1745,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List an organization's invitations */
     get: operations['list_invitations']
     put?: never
     post?: never
@@ -1616,6 +1765,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Cancel an organization invitation */
     delete: operations['cancel_invitation']
     options?: never
     head?: never
@@ -1629,8 +1779,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List organization members */
     get: operations['org_list_members']
     put?: never
+    /** Add or invite an organization member */
     post: operations['add_member']
     delete?: never
     options?: never
@@ -1648,9 +1800,11 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Remove an organization member */
     delete: operations['remove_member']
     options?: never
     head?: never
+    /** Change an organization member's role */
     patch: operations['set_member_role']
     trace?: never
   }
@@ -1661,7 +1815,9 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get an organization's profile */
     get: operations['get_org_profile']
+    /** Update an organization's profile */
     put: operations['update_org_profile']
     post?: never
     delete?: never
@@ -1677,7 +1833,9 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get an organization's repository creation policy */
     get: operations['get_repo_policy']
+    /** Set what members may create by default */
     put: operations['set_repo_policy']
     post?: never
     delete?: never
@@ -1694,8 +1852,10 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Set a repository creation rule */
     put: operations['set_creation_rule']
     post?: never
+    /** Remove a repository creation rule */
     delete: operations['remove_creation_rule']
     options?: never
     head?: never
@@ -1709,7 +1869,9 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get organization settings */
     get: operations['get_org_settings']
+    /** Set organization settings */
     put: operations['set_org_settings']
     post?: never
     delete?: never
@@ -1725,8 +1887,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List an organization's teams */
     get: operations['list_teams']
     put?: never
+    /** Create a team */
     post: operations['create_team']
     delete?: never
     options?: never
@@ -1741,12 +1905,15 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get a team */
     get: operations['get_team']
     put?: never
     post?: never
+    /** Delete a team */
     delete: operations['delete_team']
     options?: never
     head?: never
+    /** Update a team */
     patch: operations['update_team']
     trace?: never
   }
@@ -1758,8 +1925,10 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Add a member to a team */
     put: operations['add_team_member']
     post?: never
+    /** Remove a member from a team */
     delete: operations['remove_team_member']
     options?: never
     head?: never
@@ -1773,7 +1942,9 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get an organization's two-factor requirement */
     get: operations['get_org_requirement']
+    /** Set an organization's two-factor requirement */
     put: operations['set_org_requirement']
     post?: never
     delete?: never
@@ -1791,6 +1962,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Force-unlock many locks across an owner's repositories */
     post: operations['owner_force_unlock']
     delete?: never
     options?: never
@@ -1805,6 +1977,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get whether an owner is frozen */
     get: operations['owner_freeze']
     put?: never
     post?: never
@@ -1821,6 +1994,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get an owner's limits */
     get: operations['owner_limits']
     put?: never
     post?: never
@@ -1837,6 +2011,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List locks across an owner's repositories */
     get: operations['owner_locks']
     put?: never
     post?: never
@@ -1853,6 +2028,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get an owner's usage */
     get: operations['owner_usage']
     put?: never
     post?: never
@@ -1871,6 +2047,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Register an account */
     post: operations['register']
     delete?: never
     options?: never
@@ -1887,6 +2064,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Resend a verification email */
     post: operations['resend_verification']
     delete?: never
     options?: never
@@ -1903,6 +2081,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Verify an email address with its token */
     post: operations['verify_email']
     delete?: never
     options?: never
@@ -1917,6 +2096,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get how new accounts can register */
     get: operations['registration']
     put?: never
     post?: never
@@ -1933,8 +2113,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List repositories you can access */
     get: operations['list_repos']
     put?: never
+    /** Create a repository */
     post: operations['create_repo']
     delete?: never
     options?: never
@@ -1949,13 +2131,18 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * Get a repository
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['get_repo']
     put?: never
     post?: never
+    /** Delete a repository */
     delete: operations['delete_repo']
     options?: never
     head?: never
+    /** Update a repository's name, visibility or settings */
     patch: operations['update_repo']
     trace?: never
   }
@@ -1966,7 +2153,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * Download an archive of the files
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['download_archive']
     put?: never
     post?: never
@@ -1983,6 +2173,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List a repository's audit log */
     get: operations['repo_audit']
     put?: never
     post?: never
@@ -1999,7 +2190,9 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get the role organization members have by default */
     get: operations['get_base_role']
+    /** Set the role organization members have by default */
     put: operations['set_base_role']
     post?: never
     delete?: never
@@ -2015,10 +2208,13 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * List branches
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['list_branches']
     put?: never
-    /** Create a branch at a commit. */
+    /** Create a branch at a commit */
     post: operations['create_branch']
     delete?: never
     options?: never
@@ -2033,14 +2229,15 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get a branch */
     get: operations['get_branch']
     put?: never
     post?: never
-    /** Delete a branch's name; its commits stay. */
+    /** Delete a branch's name; its commits stay */
     delete: operations['delete_branch']
     options?: never
     head?: never
-    /** Rename a branch other than the default one. */
+    /** Rename a branch other than the default one */
     patch: operations['rename_branch']
     trace?: never
   }
@@ -2053,7 +2250,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Check several paths in and remove others atomically as one commit with one message. */
+    /** Check several paths in and remove others atomically as one commit with one message */
     post: operations['changeset']
     delete?: never
     options?: never
@@ -2070,6 +2267,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Check in one file */
     post: operations['checkin']
     delete?: never
     options?: never
@@ -2086,8 +2284,28 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Lock an exclusive path for the caller. */
+    /** Lock an exclusive path for the caller */
     post: operations['checkout']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/collisions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List paths that differ only in case or Unicode form
+     * @description The groups of live paths that are one file where case or Unicode form is ignored. Readable like the file list.
+     */
+    get: operations['list_collisions']
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -2101,7 +2319,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * List commits
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['list_commits']
     put?: never
     post?: never
@@ -2118,7 +2339,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * Get a commit
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['get_commit']
     put?: never
     post?: never
@@ -2136,7 +2360,8 @@ export interface paths {
       cookie?: never
     }
     /**
-     * Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     * Get a commit's diff
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
      *     A commit's changes against its first parent (a root commit's paths all added), shaped and capped as `/diff`.
      */
     get: operations['commit_diff']
@@ -2156,7 +2381,8 @@ export interface paths {
       cookie?: never
     }
     /**
-     * Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     * Compare how far two revisions have diverged
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
      *     How far `head` is from `base`: commits ahead and behind, and the paths it changes since their merge base.
      */
     get: operations['compare']
@@ -2175,7 +2401,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * Download a file's content
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['get_content']
     put?: never
     post?: never
@@ -2193,7 +2422,8 @@ export interface paths {
       cookie?: never
     }
     /**
-     * Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     * Diff two revisions
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
      *     The changes of `head` against `base` with line hunks, per path, with each path's mode and live lock.
      */
     get: operations['diff']
@@ -2214,7 +2444,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** The commits and trees a client lacks, oldest first, a page at a time. */
+    /** The commits and trees a client lacks, oldest first, a page at a time */
     post: operations['fetch']
     delete?: never
     options?: never
@@ -2232,7 +2462,8 @@ export interface paths {
     get?: never
     put?: never
     /**
-     * The negotiation of `/fetch` answered with one pack: the branch heads (and with `files` the files of `blobs_at`), then
+     * Fetch missing history as one pack
+     * @description The negotiation of `/fetch` answered with one pack: the branch heads (and with `files` the files of `blobs_at`), then
      *     every missing commit after its trees, then the blobs at or under 1 MiB of `blobs_at` that `blobs_since` lacks.
      */
     post: operations['fetch_packed']
@@ -2249,7 +2480,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * List files
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['list_files']
     put?: never
     post?: never
@@ -2268,6 +2502,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Force-unlock a path */
     post: operations['force_unlock']
     delete?: never
     options?: never
@@ -2282,8 +2517,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List a repository's forks */
     get: operations['list_forks']
     put?: never
+    /** Fork a repository */
     post: operations['fork_repo']
     delete?: never
     options?: never
@@ -2298,7 +2535,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * List the history of a repository or path
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['history']
     put?: never
     post?: never
@@ -2315,7 +2555,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * List the authors in the history
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['history_authors']
     put?: never
     post?: never
@@ -2332,9 +2575,12 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get a repository's icon */
     get: operations['get_icon']
+    /** Upload a repository's icon */
     put: operations['put_icon']
     post?: never
+    /** Remove a repository's icon */
     delete: operations['delete_icon']
     options?: never
     head?: never
@@ -2348,8 +2594,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List repository invitations */
     get: operations['list_invites']
     put?: never
+    /** Create a repository invitation code */
     post: operations['create_invite']
     delete?: never
     options?: never
@@ -2367,6 +2615,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Revoke a repository invitation */
     delete: operations['revoke_invite']
     options?: never
     head?: never
@@ -2381,7 +2630,8 @@ export interface paths {
       cookie?: never
     }
     /**
-     * Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     * Get a range of lines from a text file
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
      *     A range of the lines of a text file as of a commit, for expanding the context around a diff hunk.
      */
     get: operations['file_lines']
@@ -2401,7 +2651,8 @@ export interface paths {
       cookie?: never
     }
     /**
-     * Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. A caller
+     * List a repository's locks
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. A caller
      *     with no role sees only the locked paths.
      */
     get: operations['list_locks']
@@ -2420,7 +2671,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Lock changes of the repository after a cursor, oldest first. Waits up to `wait` seconds for one when there is none, or less when the server starts shutting down. A caller with no role sees no holder, actor or reason. */
+    /**
+     * Follow a repository's lock changes
+     * @description Lock changes of the repository after a cursor, oldest first. Waits up to `wait` seconds for one when there is none, or less when the server starts shutting down. A caller with no role sees no holder, actor or reason.
+     */
     get: operations['lock_events']
     put?: never
     post?: never
@@ -2437,7 +2691,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * Count a repository's locks
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['lock_summary']
     put?: never
     post?: never
@@ -2454,6 +2711,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get your permissions in a repository */
     get: operations['repo_me']
     put?: never
     post?: never
@@ -2470,6 +2728,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List who has access to a repository */
     get: operations['repo_list_members']
     put?: never
     post?: never
@@ -2487,6 +2746,7 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Set a user's role in a repository */
     put: operations['set_member']
     post?: never
     delete?: never
@@ -2504,7 +2764,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Merge a branch or commit into a branch. */
+    /** Merge a branch or commit into a branch */
     post: operations['merge']
     delete?: never
     options?: never
@@ -2521,7 +2781,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Preview a merge. */
+    /** Preview a merge */
     post: operations['preview_merge']
     delete?: never
     options?: never
@@ -2537,6 +2797,7 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Upload a file object */
     put: operations['put_object']
     post?: never
     delete?: never
@@ -2554,6 +2815,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Assemble a large file from uploaded chunks */
     post: operations['assemble_object']
     delete?: never
     options?: never
@@ -2569,6 +2831,7 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Upload a chunk of a large file */
     put: operations['put_chunk']
     post?: never
     delete?: never
@@ -2586,6 +2849,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Find which objects the server lacks */
     post: operations['missing_objects']
     delete?: never
     options?: never
@@ -2603,7 +2867,8 @@ export interface paths {
     get?: never
     put?: never
     /**
-     * Stores the blobs, chunks and assemblies of a pack as they arrive, as `PUT .../objects` would: the part of a
+     * Upload objects in one pack
+     * @description Stores the blobs, chunks and assemblies of a pack as they arrive, as `PUT .../objects` would: the part of a
      *     push that does not fit the request size a client keeps to.
      */
     post: operations['store_packed']
@@ -2620,7 +2885,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * Download a stored object
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['get_object']
     put?: never
     post?: never
@@ -2637,7 +2905,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * Get the collaboration policy in force
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['get_policy']
     put?: never
     post?: never
@@ -2656,6 +2927,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Preview the effect of a policy change */
     post: operations['preview_policy']
     delete?: never
     options?: never
@@ -2671,12 +2943,12 @@ export interface paths {
       cookie?: never
     }
     /**
-     * Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
-     *     List a repository's pull requests.
+     * List pull requests
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
      */
     get: operations['list_pulls']
     put?: never
-    /** Open a pull request. */
+    /** Open a pull request */
     post: operations['create_pull']
     delete?: never
     options?: never
@@ -2691,14 +2963,14 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** One pull request with its mergeability, change counts, locks and participants. */
+    /** One pull request with its mergeability, change counts, locks and participants */
     get: operations['get_pull']
     put?: never
     post?: never
     delete?: never
     options?: never
     head?: never
-    /** Change an open pull request's title, body or draft flag. */
+    /** Change an open pull request's title, body or draft flag */
     patch: operations['update_pull']
     trace?: never
   }
@@ -2711,7 +2983,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Close an open pull request. */
+    /** Close an open pull request */
     post: operations['close_pull']
     delete?: never
     options?: never
@@ -2728,7 +3000,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Comment on a pull request in any state. */
+    /** Comment on a pull request in any state */
     post: operations['comment_pull']
     delete?: never
     options?: never
@@ -2743,7 +3015,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** The commits of a pull request. */
+    /** The commits of a pull request */
     get: operations['pull_commits']
     put?: never
     post?: never
@@ -2760,7 +3032,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** The line diff of a pull request. */
+    /** The line diff of a pull request */
     get: operations['pull_diff']
     put?: never
     post?: never
@@ -2777,7 +3049,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** The timeline of a pull request. */
+    /** The timeline of a pull request */
     get: operations['pull_events']
     put?: never
     post?: never
@@ -2796,7 +3068,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Merge a pull request's head branch into its base branch. */
+    /** Merge a pull request's head branch into its base branch */
     post: operations['merge_pull']
     delete?: never
     options?: never
@@ -2813,7 +3085,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Reopen a closed pull request. */
+    /** Reopen a closed pull request */
     post: operations['reopen_pull']
     delete?: never
     options?: never
@@ -2830,7 +3102,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Ask people to review a pull request. */
+    /** Ask people to review a pull request */
     post: operations['request_reviewers']
     delete?: never
     options?: never
@@ -2848,7 +3120,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
-    /** Withdraw a review request. */
+    /** Withdraw a review request */
     delete: operations['remove_reviewer']
     options?: never
     head?: never
@@ -2862,10 +3134,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** The reviews of a pull request. */
+    /** The reviews of a pull request */
     get: operations['list_reviews']
     put?: never
-    /** Review a pull request: comment, approve or request changes, with line comments. */
+    /** Review a pull request: comment, approve or request changes, with line comments */
     post: operations['submit_review']
     delete?: never
     options?: never
@@ -2882,7 +3154,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Dismiss an approval or a request for changes so it no longer counts. */
+    /** Dismiss an approval or a request for changes so it no longer counts */
     post: operations['dismiss_review']
     delete?: never
     options?: never
@@ -2897,10 +3169,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** The line comment threads of a pull request. */
+    /** The line comment threads of a pull request */
     get: operations['list_threads']
     put?: never
-    /** Comment on a line of an open pull request's diff, starting a thread. */
+    /** Comment on a line of an open pull request's diff, starting a thread */
     post: operations['create_thread']
     delete?: never
     options?: never
@@ -2917,7 +3189,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Reply to a line comment thread. */
+    /** Reply to a line comment thread */
     post: operations['reply_thread']
     delete?: never
     options?: never
@@ -2934,7 +3206,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Mark a line comment thread resolved. */
+    /** Mark a line comment thread resolved */
     post: operations['resolve_thread']
     delete?: never
     options?: never
@@ -2951,7 +3223,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Reopen a resolved line comment thread. */
+    /** Reopen a resolved line comment thread */
     post: operations['unresolve_thread']
     delete?: never
     options?: never
@@ -2968,7 +3240,10 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Append client-built commits to a branch, all or none. A branch the server lacks is created by the push. */
+    /**
+     * Push commits to a branch
+     * @description Append client-built commits to a branch, all or none. A branch the server lacks is created by the push.
+     */
     post: operations['push']
     delete?: never
     options?: never
@@ -2986,7 +3261,8 @@ export interface paths {
     get?: never
     put?: never
     /**
-     * Like `/push`, with the blobs, chunks and large-file assemblies in the same body: they are stored as they arrive,
+     * Push commits and their content in one pack
+     * @description Like `/push`, with the blobs, chunks and large-file assemblies in the same body: they are stored as they arrive,
      *     then the commits and trees are applied as one push.
      */
     post: operations['push_packed']
@@ -3005,7 +3281,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Unlock a path the caller holds. */
+    /** Unlock a path the caller holds */
     post: operations['release']
     delete?: never
     options?: never
@@ -3022,7 +3298,10 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Extend the leases of locks the caller holds, every one in the repository when no paths are named. Takes no new slot. */
+    /**
+     * Renew the locks you hold
+     * @description Extend the leases of locks the caller holds, every one in the repository when no paths are named. Takes no new slot.
+     */
     post: operations['renew']
     delete?: never
     options?: never
@@ -3039,6 +3318,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Restore an earlier revision of a file */
     post: operations['restore']
     delete?: never
     options?: never
@@ -3053,9 +3333,9 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** The repository's review rule. */
+    /** The repository's review rule */
     get: operations['get_review_rule']
-    /** Set the repository's review rule. */
+    /** Set the repository's review rule */
     put: operations['set_review_rule']
     post?: never
     delete?: never
@@ -3071,6 +3351,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List the permissions of each role */
     get: operations['list_roles']
     put?: never
     post?: never
@@ -3088,6 +3369,7 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Set the permissions of a role */
     put: operations['set_role']
     post?: never
     delete?: never
@@ -3103,7 +3385,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * List the files at a commit
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['snapshot']
     put?: never
     post?: never
@@ -3120,9 +3405,12 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get a repository's star state */
     get: operations['get_star']
+    /** Star a repository */
     put: operations['put_star']
     post?: never
+    /** Unstar a repository */
     delete: operations['delete_star']
     options?: never
     head?: never
@@ -3137,6 +3425,7 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Set a repository's storage cap */
     put: operations['set_repo_storage_cap']
     post?: never
     delete?: never
@@ -3152,7 +3441,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * Get a repository overview
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['summary']
     put?: never
     post?: never
@@ -3169,10 +3461,13 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * List tags
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['list_tags']
     put?: never
-    /** Create a tag at a commit. */
+    /** Create a tag at a commit */
     post: operations['create_tag']
     delete?: never
     options?: never
@@ -3187,10 +3482,11 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get a tag */
     get: operations['get_tag']
     put?: never
     post?: never
-    /** Delete a tag's name; its commit stays. */
+    /** Delete a tag's name; its commit stays */
     delete: operations['delete_tag']
     options?: never
     head?: never
@@ -3204,6 +3500,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List the teams with access to a repository */
     get: operations['list_repo_teams']
     put?: never
     post?: never
@@ -3221,8 +3518,10 @@ export interface paths {
       cookie?: never
     }
     get?: never
+    /** Give a team a role in a repository */
     put: operations['set_repo_team']
     post?: never
+    /** Remove a team's access to a repository */
     delete: operations['remove_repo_team']
     options?: never
     head?: never
@@ -3236,7 +3535,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Readable without credentials when the repository is public; otherwise 404 unless the caller has a role. */
+    /**
+     * List one directory
+     * @description Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
     get: operations['tree']
     put?: never
     post?: never
@@ -3253,6 +3555,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get a repository's storage usage */
     get: operations['repo_usage']
     put?: never
     post?: never
@@ -3269,6 +3572,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Break down a repository's storage usage */
     get: operations['repo_usage_breakdown']
     put?: never
     post?: never
@@ -3287,6 +3591,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Create an account with a role in a repository */
     post: operations['add_user']
     delete?: never
     options?: never
@@ -3301,7 +3606,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Needs `read`; the audit log is also checked for callers with `view_audit`. Without `path` the caller must be signed in. */
+    /**
+     * Verify the integrity of stored history
+     * @description Needs `read`; the audit log is also checked for callers with `view_audit`. Without `path` the caller must be signed in.
+     */
     get: operations['verify']
     put?: never
     post?: never
@@ -3318,9 +3626,12 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get your watch setting for a repository */
     get: operations['get_watch']
+    /** Watch a repository */
     put: operations['put_watch']
     post?: never
+    /** Stop watching a repository */
     delete: operations['delete_watch']
     options?: never
     head?: never
@@ -3334,9 +3645,12 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get the current web session */
     get: operations['current']
     put?: never
+    /** Start a web session with a password */
     post: operations['sign_in']
+    /** End the current web session */
     delete: operations['sign_out']
     options?: never
     head?: never
@@ -3353,6 +3667,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Leave the current access session */
     delete: operations['leave_access_session']
     options?: never
     head?: never
@@ -3368,6 +3683,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Begin signing in with a passkey */
     post: operations['begin_sign_in']
     delete?: never
     options?: never
@@ -3384,6 +3700,7 @@ export interface paths {
     }
     get?: never
     put?: never
+    /** Finish signing in with a passkey */
     post: operations['finish_sign_in']
     delete?: never
     options?: never
@@ -3398,8 +3715,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get the first-run setup status */
     get: operations['setup_status']
     put?: never
+    /** Complete first-run setup and create the first administrator */
     post: operations['complete_setup']
     delete?: never
     options?: never
@@ -3414,6 +3733,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List the available ways to sign in */
     get: operations['sign_in_options']
     put?: never
     post?: never
@@ -3430,8 +3750,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List access tokens */
     get: operations['list_tokens']
     put?: never
+    /** Create an access token */
     post: operations['create_token']
     delete?: never
     options?: never
@@ -3449,6 +3771,7 @@ export interface paths {
     get?: never
     put?: never
     post?: never
+    /** Revoke an access token */
     delete: operations['revoke_token']
     options?: never
     head?: never
@@ -3462,6 +3785,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List and search users */
     get: operations['list_people']
     put?: never
     post?: never
@@ -3478,6 +3802,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get a user's public profile */
     get: operations['get_profile']
     put?: never
     post?: never
@@ -3494,6 +3819,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** Get a user's avatar */
     get: operations['get_avatar']
     put?: never
     post?: never
@@ -3510,6 +3836,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /** List the repositories a user has starred */
     get: operations['list_starred']
     put?: never
     post?: never
@@ -4194,6 +4521,22 @@ export interface components {
     CodeRequest: {
       /** @description Six digits from the authenticator app, or a recovery code where the route says so. */
       code: string
+    }
+    /** @description Live paths that are one file on a disk that ignores case and Unicode form. */
+    CollisionGroup: {
+      /** @description The case-folded, NFC form the paths share; groups are ordered by it. */
+      key: string
+      /**
+       * @description One entry per path, listing its spellings. Spellings in one entry differ only in the extension's case or in
+       *     Unicode form, so are the same path; different entries are separate names.
+       */
+      names: string[][]
+    }
+    CollisionPage: {
+      groups: components['schemas']['CollisionGroup'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+      ref: components['schemas']['ReadRef']
     }
     /**
      * @description The order a pull request's conversation lists its comments in.
@@ -5243,6 +5586,7 @@ export interface components {
       id: string
       /**
        * @description `two_factor_reset`: an administrator reset the account's second factors.
+       *     `sessions_revoked`: every session and sign-in on the server was ended.
        *     `passkey_clone_suspected`: a passkey was refused as a possible copy. `identity_linked`: a provider identity was linked.
        */
       kind: string
@@ -6727,6 +7071,10 @@ export interface components {
       stranded?: components['schemas']['StrandedVersion'][]
       verification?: components['schemas']['SignatureVerification'] | null
     }
+    RevokeAllSessions: {
+      /** @description Also revoke every created token and service credential. */
+      include_tokens?: boolean
+    }
     /**
      * @description A role in a repository, lowest to highest.
      * @enum {string}
@@ -6833,6 +7181,23 @@ export interface components {
        */
       password_change_required?: boolean
       user: string
+    }
+    /** @description How many of each were ended. */
+    SessionsRevoked: {
+      /** Format: int64 */
+      access_sessions: number
+      /** Format: int64 */
+      invitations: number
+      /** Format: int64 */
+      service_credentials: number
+      /** Format: int64 */
+      sign_in_tokens: number
+      /** Format: int64 */
+      tokens: number
+      /** Format: int64 */
+      verification_links: number
+      /** Format: int64 */
+      web_sessions: number
     }
     /** @description Sets the repository's base role; `null` or left out removes it. */
     SetBaseRoleRequest: {
@@ -9130,6 +9495,39 @@ export interface operations {
       }
       /** @description resource_owner_not_found */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  revoke_all_sessions: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RevokeAllSessions']
+      }
+    }
+    responses: {
+      /** @description what was ended; the caller's own credential is among them */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SessionsRevoked']
+        }
+      }
+      /** @description server_admin_required, or fresh_check_required */
+      403: {
         headers: {
           [name: string]: unknown
         }
@@ -14847,6 +15245,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description server_busy: no slot for a costly request freed in time; request_timeout: the archive did not start in time; Retry-After says how many seconds to wait */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   repo_audit: {
@@ -15444,6 +15851,66 @@ export interface operations {
       }
     }
   }
+  list_collisions: {
+    parameters: {
+      query?: {
+        /** @description the branch to read; the default branch if omitted */
+        branch?: string
+        /** @description a branch, tag or commit id (or unique abbreviation) to read at, tried in that order; excludes branch */
+        ref?: string
+        /** @description return groups whose key is after this one */
+        after?: string
+        /** @description groups per page, default 200, max 1000 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CollisionPage']
+        }
+      }
+      /** @description invalid_request for ref with branch or for too many files, ambiguous_commit for an abbreviation of several commits */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description branch_not_found, or ref_not_found when ref names no branch, tag or commit */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_busy: no slot for a costly request freed in time; request_timeout: the request took too long; Retry-After says how many seconds to wait */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   list_commits: {
     parameters: {
       query?: {
@@ -15643,6 +16110,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description server_busy: no slot for a costly request freed in time; request_timeout: the request took too long; Retry-After says how many seconds to wait */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   get_content: {
@@ -15764,6 +16240,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description server_busy: no slot for a costly request freed in time; request_timeout: the request took too long; Retry-After says how many seconds to wait */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   fetch: {
@@ -15803,6 +16288,15 @@ export interface operations {
       }
       /** @description branch_not_found for a branch the repository does not have */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_busy: no slot for a costly request freed in time; request_timeout: the request took too long; Retry-After says how many seconds to wait */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -15850,6 +16344,15 @@ export interface operations {
       }
       /** @description branch_not_found for a branch the repository does not have; commit_not_found when blobs_at names neither a wanted branch nor a commit */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_busy: no slot for a costly request freed in time; request_timeout: the request took too long; Retry-After says how many seconds to wait */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -16122,6 +16625,15 @@ export interface operations {
       }
       /** @description branch_not_found, or ref_not_found when ref names no branch, tag or commit */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_busy: no slot for a costly request freed in time; request_timeout: the request took too long; Retry-After says how many seconds to wait */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -16610,6 +17122,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description server_busy: too many requests are already waiting for lock events, from this client or on the server; Retry-After says how many seconds to wait */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   lock_summary: {
@@ -16818,6 +17339,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description server_busy: no slot for a costly request freed in time; Retry-After says how many seconds to wait */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   preview_merge: {
@@ -16867,6 +17397,15 @@ export interface operations {
       }
       /** @description not_fast_forward when only a fast-forward was asked for */
       409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_busy: no slot for a costly request freed in time; request_timeout: the request took too long; Retry-After says how many seconds to wait */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -17685,6 +18224,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description server_busy: no slot for a costly request freed in time; request_timeout: the request took too long; Retry-After says how many seconds to wait */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   pull_events: {
@@ -17795,6 +18343,15 @@ export interface operations {
       }
       /** @description path_collision when the write adds another spelling of a path the branch has; pull_request_not_open, pull_request_draft, pull_changes_requested or pull_approvals_required when the review rule is not met (`review.blocked_by` on the pull request says which), merge_conflict, merge_stale, not_fast_forward, or pull_locks_held when others hold locks on changed paths, whatever the caller's permissions (lock_held when one is taken while the merge is written); policy_changed when a policy commit, a review rule change or a review landed while the merge was checked. The merge takes the head the review rule was judged at, even if the branch moves meanwhile */
       409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_busy: no slot for a costly request freed in time; Retry-After says how many seconds to wait */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -18474,6 +19031,24 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description uploads_busy: too many uploads by this user or on the server; Retry-After says how many seconds to wait */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_busy: no slot for a costly request freed in time; Retry-After says how many seconds to wait */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   push_packed: {
@@ -18564,6 +19139,15 @@ export interface operations {
       }
       /** @description uploads_busy: too many uploads by this user or on the server; Retry-After says how many seconds to wait */
       429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_busy: no slot for a costly request freed in time; Retry-After says how many seconds to wait */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -18866,8 +19450,17 @@ export interface operations {
         }
         content?: never
       }
-      /** @description needs manage_roles */
+      /** @description needs manage_roles and, unless exempt from the rank check, every permission the role holds or gains */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description role_changed: the role changed while the edit was checked */
+      409: {
         headers: {
           [name: string]: unknown
         }
@@ -18919,6 +19512,15 @@ export interface operations {
       }
       /** @description commit_not_found or branch_not_found */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_busy: no slot for a costly request freed in time; request_timeout: the request took too long; Retry-After says how many seconds to wait */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -19144,6 +19746,15 @@ export interface operations {
       }
       /** @description branch_not_found, or ref_not_found when ref names no branch, tag or commit */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_busy: no slot for a costly request freed in time; request_timeout: the request took too long; Retry-After says how many seconds to wait */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -19682,6 +20293,15 @@ export interface operations {
       }
       /** @description path_not_found for a path without revisions */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_busy: no slot for a costly request freed in time; request_timeout: the request took too long; Retry-After says how many seconds to wait */
+      503: {
         headers: {
           [name: string]: unknown
         }
