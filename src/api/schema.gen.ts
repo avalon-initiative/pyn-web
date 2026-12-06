@@ -180,6 +180,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/admin/audit/verify': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Verify the server audit log */
+    get: operations['admin_verify_audit']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/admin/email/test': {
     parameters: {
       query?: never
@@ -1711,6 +1728,23 @@ export interface paths {
     }
     /** List an organization's audit log */
     get: operations['org_audit']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/audit/verify': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Verify an organization's audit log */
+    get: operations['verify_org_audit']
     put?: never
     post?: never
     delete?: never
@@ -7740,7 +7774,7 @@ export interface components {
       token: string
     }
     /**
-     * @description One break found by verification: `hash_mismatch` (a record's fields do not give its hash), `version_mismatch` (a revision's `hash_version` disagrees with its stored fields), `broken_link` (it does
+     * @description One break found by verification: `hash_mismatch` (a record's fields do not give its hash), `version_mismatch` (a revision's or audit event's `hash_version` disagrees with its stored fields or is unknown), `broken_link` (it does
      *     not follow the record before it) `base_mismatch` (a revision's base is not an older revision of its path) or `pointer_mismatch` (a commit's pointer cache differs from the revisions it made and adopted). Revision breaks carry `path` and `revision`; audit breaks carry `event`.
      */
     VerifyProblem: {
@@ -8453,6 +8487,49 @@ export interface operations {
         }
       }
       /** @description server_admin_required: service credentials cannot read the log */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  admin_verify_audit: {
+    parameters: {
+      query?: {
+        /** @description the previous step's next_cursor; omit for the first step */
+        cursor?: string
+        /** @description true to accept a partial report with next_cursor; otherwise a log that needs more than one step is invalid_request */
+        paged?: boolean
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description hash and link breaks, by event id */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VerifyReport']
+        }
+      }
+      /** @description invalid_request for a bad cursor, or when the check needs more than one step and paged is not set */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_admin_required */
       403: {
         headers: {
           [name: string]: unknown
@@ -13221,6 +13298,61 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['AuditPage']
+        }
+      }
+      /** @description not_org_owner, or a token without the organization grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  verify_org_audit: {
+    parameters: {
+      query?: {
+        /** @description the previous step's next_cursor; omit for the first step */
+        cursor?: string
+        /** @description true to accept a partial report with next_cursor; otherwise a log that needs more than one step is invalid_request */
+        paged?: boolean
+      }
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description hash and link breaks, by event id */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VerifyReport']
+        }
+      }
+      /** @description invalid_request for a bad cursor, or when the check needs more than one step and paged is not set */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
         }
       }
       /** @description not_org_owner, or a token without the organization grant */
