@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Stub pyn-server for the image smoke test. /readyz answers 503 while /tmp/unready exists, else 200; /healthz answers 200;
-everything else answers 404. Every reply names the stub in X-Stub and echoes the forwarded proto and host in its body."""
+everything else answers 404. Every reply names the stub in X-Stub and echoes the forwarded proto and host in its body.
+With STUB_CERT and STUB_KEY it speaks TLS on 8443 and echoes the SNI name; STUB_TLS12=1 limits it to TLS 1.2."""
 import json
 import os
+import ssl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -19,6 +21,7 @@ class Handler(BaseHTTPRequestHandler):
             "stub": True,
             "proto": self.headers.get("X-Forwarded-Proto"),
             "host": self.headers.get("X-Forwarded-Host"),
+            "sni": getattr(self.connection, "sni", None),
         }).encode()
         self.send_response(status)
         self.send_header("X-Stub", "1")
@@ -32,4 +35,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+    cert = os.environ.get("STUB_CERT")
+    server = ThreadingHTTPServer(("0.0.0.0", 8443 if cert else 8080), Handler)
+    if cert:
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(cert, os.environ["STUB_KEY"])
+        if os.environ.get("STUB_TLS12") == "1":
+            tls.maximum_version = ssl.TLSVersion.TLSv1_2
+        tls.sni_callback = lambda conn, name, _: setattr(conn, "sni", name)
+        server.socket = tls.wrap_socket(server.socket, server_side=True)
+    server.serve_forever()

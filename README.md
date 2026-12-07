@@ -39,7 +39,7 @@ Tag-driven: `make release` opens a version-bump PR, `make release-publish` tags 
 
 ## Deployment
 
-Run the image next to `pyn-core`; it serves the app and proxies `/v1`, `/healthz` and `/readyz` to the API at `PYN_API_URL` (default `http://pyn-core:7878`):
+Run the image next to `pyn-core`; it serves the app and proxies `/v1`, `/healthz` and `/readyz` to the API at `PYN_API_URL` (default `http://pyn-core:7878`; an `https://` address has its certificate checked, with `PYN_API_CA_FILE` for a private authority):
 
 ```bash
 docker run -d -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp --tmpfs /etc/nginx/conf.d:uid=101,gid=101 \

@@ -20,6 +20,7 @@ ENV PYN_API_URL=http://pyn-core:7878 \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
     NGINX_ENVSUBST_FILTER="^(PYN_API_URL|NGINX_LOCAL_RESOLVERS)"
 COPY docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY --chmod=0755 docker/entrypoint/23-pyn-web-upstream-tls.sh /docker-entrypoint.d/23-pyn-web-upstream-tls.sh
 COPY --chmod=0755 docker/entrypoint/24-pyn-web-forwarded.sh /docker-entrypoint.d/24-pyn-web-forwarded.sh
 COPY --chmod=0755 docker/entrypoint/25-pyn-web-config.sh /docker-entrypoint.d/25-pyn-web-config.sh
 COPY docker/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
