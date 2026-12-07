@@ -23,13 +23,39 @@ requires a specific server version. What the app needs is stated as `min_server`
   is older. A newer server never triggers it, nor does a server that reports no version, nor a pre-release of an equal or
   newer `X.Y.Z` (only `X.Y.Z` is compared, numerically; `src/state/server-compat.state.ts`);
 - the release notes state it (`scripts/release-body.sh`);
-- the release job takes the OpenAPI document from the `pyn` release named by it, or from `main` when no such release
-  exists yet (`scripts/release-openapi.sh`).
+- it decides which server spec the API client is checked against, [below](#the-server-spec-behind-the-api-client).
 
 Bump `min_server` in the same pull request that starts using an API an older server lacks (a new endpoint or field the
 app depends on), setting it to the first server release that has it, or to the next planned one while that is unreleased.
 Leave it alone otherwise: a UI-only change needs no bump, and a server that is ahead is always fine because the API only
 grows within `/v1`.
+
+## The server spec behind the API client
+
+`src/api/schema.gen.ts` must match one fixed `docs/generated/openapi.json` of `pyn`. Pull request CI, `make release` and
+the release job all run `npm run api:check`, which takes it from `scripts/openapi-ref.sh`:
+
+| `min-server.json`                     | Spec used                                          |
+| ------------------------------------- | -------------------------------------------------- |
+| `min_server` released, no commit      | that `pyn` release                                 |
+| `min_server` unreleased               | `openapi_commit`, a full commit hash on `main`     |
+| `min_server` released, commit present | the commit, if the release includes it (see below) |
+
+Neither a release tag nor a commit moves, so a server merge does not fail unrelated web pull requests and the tag build
+checks what the pull request checked.
+
+- `npm run api:generate` regenerates from that spec, and drops `openapi_commit` once `min_server` is released.
+- For a feature that needs an unreleased server, set `min_server` to the next server release and run
+  `npm run api:generate -- --main`: it records the head of `pyn` `main` and regenerates from it. Commit both files. The
+  same command picks up later server changes. It is refused while `min_server` is released and `main`'s API differs.
+- `PYN_OPENAPI=<path or URL> npm run api:generate` generates from a local spec while the server change is not merged.
+  `api:check` ignores it, so regenerate with `--main` before merging.
+
+When the server release appears, nothing needs to change. The one failure it can cause is a release that does not include
+`openapi_commit` and has another API: the app would claim a server that lacks what it was built against, so raise
+`min_server`.
+
+`api:check` and `api:generate` need an authenticated `gh`.
 
 ## Cut a release
 
@@ -101,18 +127,16 @@ exists, locally or on origin.
 ## What the workflow does
 
 1. Checks the tagged commit is on `main` and the tag matches `package.json`.
-2. Picks the OpenAPI document: `docs/generated/openapi.json` of the `pyn` release named by `min_server` if it exists, else
-   `pyn` `main` (as CI does). It never looks for a `pyn` tag equal to the web tag.
-3. Runs `scripts/release-checks.sh`, which includes `npm run build`, `npm run build:lib` and the package smoke check
-   (`scripts/smoke-package.sh`).
-4. Packs `dist/` as `pyn-web-<tag>.tar.gz` and writes `SHA256SUMS`, and packs the npm package (`npm pack`, `lib/` and
+2. Runs `scripts/release-checks.sh`, which includes `npm run build`, `npm run build:lib` and the package smoke check
+   (`scripts/smoke-package.sh`). The API drift check uses [the same spec as CI](#the-server-spec-behind-the-api-client).
+3. Packs `dist/` as `pyn-web-<tag>.tar.gz` and writes `SHA256SUMS`, and packs the npm package (`npm pack`, `lib/` and
    `min-server.json`); these, and `dist/` itself, are handed to the later jobs.
-5. Builds the image from that same `dist/` for linux/amd64 and linux/arm64 and pushes `ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z>`.
+4. Builds the image from that same `dist/` for linux/amd64 and linux/arm64 and pushes `ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z>`.
    The Dockerfile only copies files (no Node, no registry token in the build), so the multi-platform build needs no
    emulation.
-6. Publishes the packed npm package to GitHub Packages with the dist-tag `latest` when its version is the highest
+5. Publishes the packed npm package to GitHub Packages with the dist-tag `latest` when its version is the highest
    (`scripts/release-latest.sh`), else `backport`, so `latest` never moves back.
-7. Creates the GitHub Release with the tarball, `SHA256SUMS` and the body described above, once the image and the package
+6. Creates the GitHub Release with the tarball, `SHA256SUMS` and the body described above, once the image and the package
    are published. It is Latest only when its version is the highest.
 
 If a run fails after the image or package push, fix forward with a new patch version rather than re-tagging; a

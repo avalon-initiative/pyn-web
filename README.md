@@ -53,8 +53,8 @@ The release also carries `pyn-web-<tag>.tar.gz` and `SHA256SUMS` for hosts that 
 ## API client
 
 `src/api/schema.gen.ts` is generated from the server's OpenAPI document (`pyn/docs/generated/openapi.json`) and typed
-calls go through `openapi-fetch` in `src/api/http.ts`. Set `PYN_OPENAPI` to a path or URL if the pyn checkout is not a
-sibling directory.
+calls go through `openapi-fetch` in `src/api/http.ts`. `min-server.json` decides which server version's document is used;
+[docs/releasing.md](docs/releasing.md#the-server-spec-behind-the-api-client) says how to move to an unreleased one.
 
 ## Trust boundary
 

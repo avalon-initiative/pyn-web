@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exercises scripts/release.sh, ci-green-for-tree.sh, release-meta.sh, release-latest.sh, release-body.sh, release-openapi.sh, min-server.sh and verify-release-version.sh in a throwaway repo
+# Exercises scripts/release.sh, ci-green-for-tree.sh, release-meta.sh, release-latest.sh, release-body.sh, openapi-ref.sh, min-server.sh and verify-release-version.sh in a throwaway repo
 # with a bare origin and a stub gh. No network, nothing real is pushed.
 set -uo pipefail
 unset YES VER TITLE SKIP_CHECKS FORCE_CHECKS GH_API_FAIL GH_REPO GITHUB_REPOSITORY GITHUB_SHA
@@ -25,6 +25,9 @@ if [[ "$1" == "api" ]]; then # answers from the JSON files in $GH_FIX through th
   case "$ep" in
     */releases/generate-notes) f="$GH_FIX/notes.json" ;;
     */releases) f="$GH_FIX/releases.json" ;;
+    */commits/main) f="$GH_FIX/main.json" ;;
+    */compare/*) f="$GH_FIX/compare-${ep##*/}.json" ;;
+    */contents/*) f="$GH_FIX/spec-${ep##*ref=}.json" ;;
     */pulls) f="$GH_FIX/pulls.json" ;;
     */git/commits/*) f="$GH_FIX/commit-${ep##*/}.json" ;;
     */actions/runs*) f="$GH_FIX/runs.json" ;;
@@ -52,7 +55,7 @@ setup() { # fresh work repo + bare origin, on main with version 0.1.0
   git config commit.gpgSign false
   git switch -q -c main 2>/dev/null || true
   mkdir scripts
-  cp "$src"/scripts/{release.sh,release-meta.sh,release-latest.sh,release-body.sh,release-openapi.sh,min-server.sh,verify-release-version.sh,ci-green-for-tree.sh} scripts/
+  cp "$src"/scripts/{release.sh,release-meta.sh,release-latest.sh,release-body.sh,openapi-ref.sh,min-server.sh,verify-release-version.sh,ci-green-for-tree.sh} scripts/
   printf '#!/usr/bin/env bash\necho gate-ran >>"$GATE_LOG"\n[[ "${GATE_FAIL:-}" != 1 ]]\n' >scripts/release-checks.sh
   printf '{\n  "name": "x",\n  "version": "0.1.0",\n  "lockfileVersion": 3,\n  "packages": {\n    "": { "name": "x", "version": "0.1.0" }\n  }\n}\n' >package-lock.json
   printf '{\n  "name": "x",\n  "version": "0.1.0"\n}\n' >package.json
@@ -255,21 +258,63 @@ printf '{"min_server": "0.2.0"}\n' >min-server.json
 [[ "$(body)" == "$(printf '**Minimum pyn server:** 0.2.0 (the app needs this server release or newer).\n\n%s' "$notes")" ]]; expect "body: follows min-server.json" $?
 printf '{"min_server": "0.1.5"}\n' >min-server.json
 
-# min-server and release-openapi: the OpenAPI source is the pyn release named by min_server, else main
+# min-server and openapi-ref: the release of min_server, else the recorded pyn main commit
 [[ "$(bash scripts/min-server.sh)" == "0.1.5" ]]; expect "min-server reads the file" $?
 printf '{"min_server": "oops"}\n' >min-server.json
 bash scripts/min-server.sh >/dev/null 2>&1; expect "min-server rejects a non X.Y.Z value" $([[ $? -ne 0 ]] && echo 0 || echo 1)
+
+pin=3333333333333333333333333333333333333333
+tip=4444444444444444444444444444444444444444
+minfile() { # minfile [openapi_commit]
+  jq -n --arg c "${1:-}" '{min_server: "0.1.5"} + (if $c == "" then {} else {openapi_commit: $c} end)' >min-server.json
+}
+recorded() { jq -r '.openapi_commit // "none"' min-server.json; }
+releases() { jq -n '[$ARGS.positional[] | {tag_name: .}]' --args "$@" >"$GH_FIX/releases.json"; }
+status() { printf '{"status":"%s"}\n' "$2" >"$GH_FIX/compare-$1.json"; } # status <base...head> <status>
+blob() { printf '{"sha":"%s"}\n' "$2" >"$GH_FIX/spec-$1.json"; } # blob <ref> <sha>
+ref() { bash scripts/openapi-ref.sh "$@" >"$tmp/out" 2>"$tmp/err"; }
+gives() { [[ $? -eq 0 && "$(cat "$tmp/out")" == "$1" ]]; expect "openapi: $2" $?; }
+refuses() { [[ $? -ne 0 ]] && grep -q "$1" "$tmp/err"; expect "openapi: $2" $?; }
+
+# released min_server
+minfile; releases v0.1.50 v0.1.5-first-cut v0.1.4
+ref; gives v0.1.5-first-cut "a titled release of min_server is used"
+releases v0.1.5 v0.1.5-first-cut
+ref; gives v0.1.5 "the first matching release wins"
+minfile "$pin"; status "$pin...v0.1.5" ahead
+ref; gives "$pin" "a recorded commit inside the release still passes"
+status "$pin...v0.1.5" diverged; blob "$pin" aaa; blob v0.1.5 aaa
+ref; gives "$pin" "a commit outside the release with the same API passes"
+blob v0.1.5 bbb
+ref; refuses "lacks openapi_commit" "a commit outside the release with another API fails"
+ref --update; gives v0.1.5 "update uses the release"
+[[ "$(recorded)" == none ]]; expect "openapi: update drops the recorded commit" $?
+printf '{"sha":"%s"}\n' "$tip" >"$GH_FIX/main.json"; blob "$tip" ccc
+ref --main; refuses "raise min_server" "main is refused while min_server is released and main's API differs"
+[[ "$(recorded)" == none ]]; expect "openapi: a refused --main records nothing" $?
+blob "$tip" bbb
+ref --main; gives v0.1.5 "main with the release's API gives the release"
+
+# unreleased min_server
+releases v0.1.50 v0.1.4 v10.1.5
+minfile; ref; refuses "has no openapi_commit" "unreleased without a commit fails (no prefix or dot lookalikes)"
+printf '[{"tag_name":"v0.1.5","draft":true}]\n' >"$GH_FIX/releases.json"
+ref; refuses "has no openapi_commit" "a draft is not a release"
+releases
+ref --main; gives "$tip" "main gives main's head"
+[[ "$(recorded)" == "$tip" ]]; expect "openapi: --main records the commit" $?
+[[ "$(bash scripts/min-server.sh)" == "0.1.5" ]]; expect "openapi: --main keeps min_server" $?
+status "$tip...main" identical
+ref; gives "$tip" "unreleased uses the recorded commit"
+status "$tip...main" ahead
+ref --update; gives "$tip" "a later server merge keeps the recorded commit"
+status "$tip...main" diverged
+ref; refuses "is not on pyn main" "a commit off main fails"
+minfile main; ref; refuses "not a full commit hash" "a branch name is not a commit"
+minfile "$pin"; ref; expect "openapi: fails when the comparison fails" $([[ $? -ne 0 ]] && echo 0 || echo 1)
+GH_API_FAIL=1 ref; expect "openapi: fails on an API error" $([[ $? -ne 0 ]] && echo 0 || echo 1)
+ref --nonsense; refuses "unknown option" "rejects an unknown option"
 printf '{"min_server": "0.1.5"}\n' >min-server.json
-openapi() { bash scripts/release-openapi.sh "$@" 2>/dev/null; }
-printf '%s\n' '[{"tag_name":"v0.1.50"},{"tag_name":"v0.1.5-first-cut"},{"tag_name":"v0.1.4"}]' >"$GH_FIX/releases.json"
-[[ "$(openapi)" == "v0.1.5-first-cut" ]]; expect "openapi: a titled release of min_server is used" $?
-printf '%s\n' '[{"tag_name":"v0.1.5"},{"tag_name":"v0.1.5-first-cut"}]' >"$GH_FIX/releases.json"
-[[ "$(openapi 0.1.5)" == "v0.1.5" ]]; expect "openapi: an explicit version wins over the file" $?
-printf '%s\n' '[{"tag_name":"v0.1.50"},{"tag_name":"v0.1.4"},{"tag_name":"v10.1.5"}]' >"$GH_FIX/releases.json"
-[[ "$(openapi)" == "main" ]]; expect "openapi: no release of min_server gives main (no prefix or dot lookalikes)" $?
-printf '[]\n' >"$GH_FIX/releases.json"
-[[ "$(openapi)" == "main" ]]; expect "openapi: no releases at all gives main" $?
-GH_API_FAIL=1 bash scripts/release-openapi.sh >/dev/null 2>&1; expect "openapi: fails on an API error" $([[ $? -ne 0 ]] && echo 0 || echo 1)
 
 # verify-release-version
 verify() { bash scripts/verify-release-version.sh "$1" >/dev/null 2>&1; }

@@ -61,18 +61,11 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
 
-      # The pyn release named by min_server (min-server.json) when it exists, else pyn main.
-      - name: Select OpenAPI document
-        run: |
-          ref="$(bash scripts/release-openapi.sh)"
-          echo "Using the OpenAPI document from pyn@${ref}"
-          echo "PYN_OPENAPI=https://raw.githubusercontent.com/avalon-initiative/pyn/$ref/docs/generated/openapi.json" >> "$GITHUB_ENV"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       # format, lint, typecheck, test, build, package build and smoke, api drift and the public boundary.
       - name: Checks
         run: bash scripts/release-checks.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Package dist
         run: |

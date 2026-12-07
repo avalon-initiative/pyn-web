@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Release gate: the CI checks, the production build, the package build and the package smoke check.
 # `make release` runs it before changing anything; the release workflow runs it too.
-# PYN_OPENAPI (path or URL) selects the OpenAPI document for the drift check.
+# The drift check needs an authenticated gh.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
