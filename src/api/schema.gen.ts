@@ -352,6 +352,23 @@ export interface paths {
     patch: operations['set_owner_limits']
     trace?: never
   }
+  '/v1/admin/registration': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Set who can create an account */
+    put: operations['set_registration_mode']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/admin/repos/{owner}/{name}/restriction': {
     parameters: {
       query?: never
@@ -4705,6 +4722,8 @@ export interface components {
     CreateRepoRequest: {
       /** @description Whether people who can read the repository may fork it while it is private. Defaults to `false`. */
       allow_private_forks?: boolean | null
+      /** @description The name of the default branch, by git's ref rules. Defaults to `main`. */
+      default_branch?: string | null
       /** @description One line, at most 350 characters; blank means none. */
       description?: string | null
       /**
@@ -6685,6 +6704,8 @@ export interface components {
       allow_private_forks: boolean
       /** Format: date-time */
       created_at: string
+      /** @description The branch whose `.pyn/pyn.toml` is the policy and that requests naming no branch use. */
+      default_branch: string
       /** @description One line of plain text for the About block; null when unset. */
       description: string | null
       /**
@@ -7178,6 +7199,10 @@ export interface components {
     }
     /** @enum {string} */
     ServerInvitationStatus: 'pending' | 'used' | 'revoked' | 'expired'
+    /** @description The registration mode an administrator sets. */
+    ServerRegistration: {
+      registration: components['schemas']['RegistrationMode']
+    }
     ServiceCredentialInfo: {
       /** @description Empty means any address. */
       allowed_sources?: string[]
@@ -7695,6 +7720,11 @@ export interface components {
     UpdateRepoRequest: {
       /** @description Whether people who can read the repository may fork it while it is private. */
       allow_private_forks?: boolean | null
+      /**
+       * @description The branch to make the default. It must exist (any name while the repository has no commits) and hold the
+       *     same `.pyn/pyn.toml` revision as the current default branch.
+       */
+      default_branch?: string | null
       /** @description One line, at most 350 characters; `null` or blank clears it. */
       description?: string | null
       /** Format: int32 */
@@ -9037,6 +9067,48 @@ export interface operations {
       }
       /** @description user_not_found */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  set_registration_mode: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ServerRegistration']
+      }
+    }
+    responses: {
+      /** @description what is now in force, as `GET /v1/registration` reports it; setting the stored mode again changes nothing */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RegistrationInfo']
+        }
+      }
+      /** @description invalid_request: not open, invite or closed */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description server_admin_required (also for any service credential), or fresh_check_required */
+      403: {
         headers: {
           [name: string]: unknown
         }
@@ -15146,7 +15218,7 @@ export interface operations {
           'application/json': components['schemas']['RepoInfo']
         }
       }
-      /** @description invalid_repo_name or invalid_request (a lease or lock limit out of range, a description or link that does not validate) */
+      /** @description invalid_repo_name, invalid_branch_name or invalid_request (a lease or lock limit out of range, a description or link that does not validate) */
       400: {
         headers: {
           [name: string]: unknown
@@ -15275,7 +15347,7 @@ export interface operations {
           'application/json': components['schemas']['RepoInfo']
         }
       }
-      /** @description invalid_request, including a lock limit change while the policy file sets one and a description or link that does not validate */
+      /** @description invalid_request, including a lock limit change while the policy file sets one and a description or link that does not validate, or invalid_branch_name */
       400: {
         headers: {
           [name: string]: unknown
@@ -15293,7 +15365,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description repo_not_found */
+      /** @description repo_not_found, or branch_not_found for default_branch */
       404: {
         headers: {
           [name: string]: unknown
@@ -15302,7 +15374,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description repo_exists */
+      /** @description repo_exists, default_branch_policy_differs: making that branch the default would change the policy a branch reads, or policy_changed: a branch moved while a default branch change was checked (send it again) */
       409: {
         headers: {
           [name: string]: unknown
