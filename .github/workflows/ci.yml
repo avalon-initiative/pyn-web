@@ -31,10 +31,10 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
 
-      # The generated client must match the server's published OpenAPI document.
+      # The generated client must match the server spec recorded by min-server.json, as in the release workflow.
       - name: API client drift
         env:
-          PYN_OPENAPI: https://raw.githubusercontent.com/avalon-initiative/pyn/main/docs/generated/openapi.json
+          GH_TOKEN: ${{ github.token }}
         run: npm run api:check
 
       - name: Public boundary
@@ -45,6 +45,9 @@ jobs:
 
       - name: Dev image rules
         run: make dev-image-test
+
+      - name: Release scripts
+        run: make release-test
 
       # prettier, eslint, vue-tsc, vitest and the public-boundary check.
       - name: Checks
