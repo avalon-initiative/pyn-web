@@ -145,3 +145,7 @@ jobs:
           if grep -qi '^strict-transport-security' <<<"$h"; then exit 1; fi
           docker inspect --format '{{.State.Health.Status}}' web
           docker logs web
+
+      # An https API: a bad certificate, name or protocol version is refused. Uses the network made above.
+      - name: Upstream TLS smoke test
+        run: bash tests/docker/smoke-upstream-tls.sh pyn-web:ci smoke

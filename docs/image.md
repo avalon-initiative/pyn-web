@@ -27,14 +27,17 @@ what it writes to: `/tmp` for nginx's temporary files, and `/etc/nginx/conf.d` (
 
 ## Settings
 
-| Variable             | Default                | Meaning                                                                                                                                                                                                                                                                                                                                                                                         |
-| -------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PYN_API_URL`        | `http://pyn-core:7878` | Address of the server (`scheme://host:port`, no path): one upstream. Resolved per request, so recreating the API container needs no restart.                                                                                                                                                                                                                                                    |
-| `PYN_FONT_SET`       | `default`              | Optional. Font set of the app: `default` (Geist), `arcade` (Pixelify Sans headings) or `system` (no font download). Blank means the default; case is ignored. A malformed value falls back to the default with a start-up warning, an unknown id with a console warning in the browser.                                                                                                         |
-| `PYN_ICON_PACK_FILE` | none                   | Optional. Path to a JSON file inside the container (mount it read-only) mapping icon names to SVG inner markup, Lucide-style element nodes or a Lucide icon object. Blank means the built-in icons, as does a file that is unreadable or not a JSON object (a start-up warning is printed). A name missing from the pack falls back to the bundled icons. Trusted input: it is drawn as markup. |
-| `PYN_SUPPORT`        | `true`                 | Optional. `false` (or `off`, `no`, `0`) hides the footer's support button, which opens the pyn project's Ko-fi page. Blank means `true`; case is ignored; any other value keeps it shown with a start-up warning. The target is fixed.                                                                                                                                                          |
-| `PYN_BEHIND_PROXY`   | `false`                | Optional. `true` (or `on`, `yes`, `1`) only when a trusted proxy sits in front of the container: its `X-Forwarded-Proto` and `X-Forwarded-Host` are then passed to the API. Otherwise the container is the edge and replaces both with the request's own scheme and `Host`. Blank means `false`; case is ignored; any other value keeps edge mode with a start-up warning.                      |
-| `PYN_HSTS_MAX_AGE`   | `31536000`             | Optional. Seconds in the `Strict-Transport-Security` header, sent only when the request came over HTTPS, which the container learns only from a trusted proxy (`PYN_BEHIND_PROXY=true`). `0` tells browsers to drop an earlier policy. A value that is not a number falls back to the default with a start-up warning.                                                                          |
+| Variable                   | Default                | Meaning                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PYN_API_URL`              | `http://pyn-core:7878` | Address of the server (`scheme://host:port`, no path): one upstream. Resolved per request, so recreating the API container needs no restart.                                                                                                                                                                                                                                                    |
+| `PYN_API_CA_FILE`          | the public authorities | Optional, for an `https://` server. Absolute path inside the container to a PEM file of the authorities that may sign the server's certificate. It replaces the public ones. A file that cannot be read stops the container from starting.                                                                                                                                                      |
+| `PYN_API_ALLOW_TLS12`      | `false`                | Optional. `true` (or `on`, `yes`, `1`) also accepts TLS 1.2 from the server. Any other value keeps TLS 1.3 only, with a start-up warning unless it is blank, `false`, `off`, `no` or `0`.                                                                                                                                                                                                       |
+| `PYN_API_ALLOW_UNVERIFIED` | `false`                | Optional. `true` (or `on`, `yes`, `1`) stops checking the server's certificate, so anyone on the path to the server can read and change the traffic, passwords and tokens included. Other values as for `PYN_API_ALLOW_TLS12`.                                                                                                                                                                  |
+| `PYN_FONT_SET`             | `default`              | Optional. Font set of the app: `default` (Geist), `arcade` (Pixelify Sans headings) or `system` (no font download). Blank means the default; case is ignored. A malformed value falls back to the default with a start-up warning, an unknown id with a console warning in the browser.                                                                                                         |
+| `PYN_ICON_PACK_FILE`       | none                   | Optional. Path to a JSON file inside the container (mount it read-only) mapping icon names to SVG inner markup, Lucide-style element nodes or a Lucide icon object. Blank means the built-in icons, as does a file that is unreadable or not a JSON object (a start-up warning is printed). A name missing from the pack falls back to the bundled icons. Trusted input: it is drawn as markup. |
+| `PYN_SUPPORT`              | `true`                 | Optional. `false` (or `off`, `no`, `0`) hides the footer's support button, which opens the pyn project's Ko-fi page. Blank means `true`; case is ignored; any other value keeps it shown with a start-up warning. The target is fixed.                                                                                                                                                          |
+| `PYN_BEHIND_PROXY`         | `false`                | Optional. `true` (or `on`, `yes`, `1`) only when a trusted proxy sits in front of the container: its `X-Forwarded-Proto` and `X-Forwarded-Host` are then passed to the API. Otherwise the container is the edge and replaces both with the request's own scheme and `Host`. Blank means `false`; case is ignored; any other value keeps edge mode with a start-up warning.                      |
+| `PYN_HSTS_MAX_AGE`         | `31536000`             | Optional. Seconds in the `Strict-Transport-Security` header, sent only when the request came over HTTPS, which the container learns only from a trusted proxy (`PYN_BEHIND_PROXY=true`). `0` tells browsers to drop an earlier policy. A value that is not a number falls back to the default with a start-up warning.                                                                          |
 
 The font set, icon pack and support setting are read once when the container starts: change the variable or the file and restart the container, there is no server API for them. They reach the browser through `/config.json`, a small file the start-up script renders next to the configuration, and the app reads it before it mounts. A static host that serves `dist/` itself can place its own `config.json` at the web root:
 
@@ -49,6 +52,36 @@ The font set, icon pack and support setting are read once when the container sta
 Every key is optional (`support` is a boolean), and a missing, unreadable or invalid file leaves the defaults in place. The faces ship inside the app and are served from its own origin.
 
 There is nothing else to set. Several servers are a load balancer's job, not this container's.
+
+## An `https://` server address
+
+When `PYN_API_URL` is `https://`, the container sends the host name from it (SNI), requires TLS 1.3 and checks that the
+server's certificate is signed by a public authority and names that host (an IP address must be listed in the certificate
+as an IP address). Otherwise `/v1`, `/openapi.json`, `/healthz` and `/readyz` answer 502, and the container log names a
+rejected certificate. `/nginx-health` still answers, so the container stays healthy. A plain `http://` address, as in the
+released full-stack Compose file and the Helm chart's default, is not affected.
+
+### Upgrading an install with a private authority
+
+Earlier versions did not check the certificate. Before upgrading, an install whose server uses a private or self-signed
+certificate must give the container that authority (for a self-signed certificate, the certificate itself):
+
+```bash
+docker run ... \
+  --env PYN_API_URL=https://pyn.internal.example:8443 \
+  --volume /etc/pyn/ca.pem:/etc/pyn/ca.pem:ro \
+  --env PYN_API_CA_FILE=/etc/pyn/ca.pem \
+  ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z>
+```
+
+- The file must be readable by uid 101.
+- The certificate must name the host in `PYN_API_URL`. If it names another, change the address or reissue the certificate:
+  a CA file does not excuse a wrong name.
+- With Compose, add the variable and the volume to the `web` service, for example in an override file; the released
+  web-only file passes neither through.
+- With the Helm chart and an `https://` `web.apiUrl`, `web.env` sets variables but the chart mounts no file into the web
+  pod: use an image built from this one that contains the authority.
+- A server or proxy that offers only TLS 1.2 also needs `PYN_API_ALLOW_TLS12=true`.
 
 ## Paths
 
@@ -94,4 +127,6 @@ The `docker-build` job in `ci.yml` (manual dispatch only) builds the image and r
 a stub API (`tests/docker/stub-api.py`): the app and its fallback, the headers, the proxy reaching the API by name,
 `/healthz`, `/readyz` with 200 and 503 passed through and never answered by the app, the forwarded headers in both modes
 (replaced at the edge, passed through with `PYN_BEHIND_PROXY=true`), the required security headers
-(`scripts/check-headers.sh`), and HSTS sent only for a request a trusted proxy reports as HTTPS.
+(`scripts/check-headers.sh`), and HSTS sent only for a request a trusted proxy reports as HTTPS. The same job then runs
+`tests/docker/smoke-upstream-tls.sh` against TLS stubs: an unknown authority, a wrong name and TLS 1.2 are refused, the CA
+file and the opt-outs work, and the name is sent as SNI.

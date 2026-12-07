@@ -9,6 +9,8 @@ server {
     root /usr/share/nginx/html;
 
     include snippets/security-headers.conf;
+    # Written at start; nginx refuses to run without it, so an https upstream is never proxied unchecked by accident.
+    include /etc/nginx/conf.d/pyn-upstream-tls.inc;
 
     gzip on;
     gzip_types text/css application/javascript application/json image/svg+xml;
