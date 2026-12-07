@@ -3,6 +3,7 @@ import type { RepoDetails } from '../../src/types/repo.types'
 /** The listing fields a new, empty repository reports. */
 export const repoExtras = {
   allow_private_forks: false,
+  default_branch: 'main',
   description: null,
   links: [],
   topics: [],
