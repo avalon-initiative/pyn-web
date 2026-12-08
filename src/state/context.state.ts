@@ -1,7 +1,12 @@
 import type { ComputedRef, InjectionKey, Ref } from 'vue'
 import type { AccountDeletionStatus } from '../api/account-deletion'
 import type { PynBranchCompare } from '@avalon-initiative/pyn-common-ui'
-import type { BranchSummary, LockInfo, OrgInfo } from '@avalon-initiative/pyn-common-ui'
+import type {
+  BranchSummary,
+  CommandItem,
+  LockInfo,
+  OrgInfo,
+} from '@avalon-initiative/pyn-common-ui'
 import type { RefKind, TagOption } from '@avalon-initiative/pyn-common-ui'
 import type { ReadRef, RepoDetails } from '../types/repo.types'
 
@@ -74,8 +79,11 @@ export interface RepoContext {
   reload: () => Promise<void>
 }
 
-/** Opens the command palette, optionally with text typed in. */
-export const paletteKey: InjectionKey<{ show: (initial?: string) => void }> = Symbol('palette')
+/** Opens the command palette, optionally with text typed in, or as a finder over loaded files. */
+export const paletteKey: InjectionKey<{
+  show: (initial?: string) => void
+  showFiles: (load: () => Promise<CommandItem[]>) => unknown
+}> = Symbol('palette')
 export const sessionKey: InjectionKey<SessionContext> = Symbol('session')
 export const repoKey: InjectionKey<RepoContext> = Symbol('repo')
 

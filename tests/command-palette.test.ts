@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PynTopBar } from '@avalon-initiative/pyn-common-ui'
+import { PynRepoLanding, PynTopBar } from '@avalon-initiative/pyn-common-ui'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { clearSessionData } from '../src/state/session-data.state'
@@ -19,13 +19,31 @@ import { sampleRepos } from './fixtures/shell-data'
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
+const file = (path: string, revision: number | null = 1) => ({ path, mode: 'shared', revision })
+
+function filesPage(q: URLSearchParams) {
+  if (filesFail) return json({ code: 'internal', message: 'files broke' }, 500)
+  return q.get('after')
+    ? json({ entries: [file('src/world/castle.rs')], next_after: null })
+    : json({ entries: [file('README.md'), file('art/new.psd', null)], next_after: 'README.md' })
+}
+
 let admin = false
+let filesFail = false
+let signedOut = false
 let calls: string[] = []
 
 function server(url: string) {
+  if (signedOut && url === '/v1/session') return json({ code: 'unauthorized', message: 'x' }, 401)
   if (url === '/v1/session') return json({ user: 'alice', csrf_token: 'c' })
   if (url === '/v1/me') return json({ user: 'alice', admin })
-  if (url === '/v1/setup') return json({ initialised: true })
+  if (url === '/v1/setup')
+    return json({ initialised: true, access_mode: signedOut ? 'public' : 'private' })
+  const files = url.match(/^\/v1\/repos\/acme\/game\/files\?(.*)$/)
+  if (files) return filesPage(new URLSearchParams(files[1]))
+  if (url === '/v1/repos/acme/game')
+    return json({ owner: 'acme', name: 'game', visibility: 'public', lease_hours: 24 })
+  if (url === '/v1/repos/acme/game/me') return json({ permissions: ['read'] })
   if (url === '/v1/repos') return json(sampleRepos)
   if (url === '/v1/me/orgs') return json(orgs)
   if (url.startsWith('/v1/users?'))
@@ -43,6 +61,8 @@ function server(url: string) {
 let apps: VueWrapper[] = []
 beforeEach(() => {
   admin = false
+  filesFail = false
+  signedOut = false
   calls = []
   clearSessionData()
   resetTopBar()
@@ -251,5 +271,63 @@ describe('in the app', () => {
     await flushPromises()
     expect(help()?.textContent).toContain('Go to dashboard')
     expect(palette()).toBeNull()
+  })
+})
+
+describe('go to file', () => {
+  const finder = () => document.querySelector('[role=dialog][aria-label="Go to file"]')
+  const links = () =>
+    [...(finder()?.querySelectorAll('[role=listbox] a') ?? [])].map((a) => a.getAttribute('href'))
+  const type = async (value: string) => {
+    const field = finder()!.querySelector<HTMLInputElement>('input')!
+    field.value = value
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+  }
+  async function find(path = '/acme/game') {
+    const { w, router } = await openApp(path)
+    w.findComponent(PynRepoLanding).vm.$emit('goToFile')
+    await flushPromises()
+    await flushPromises()
+    return { w, router }
+  }
+
+  it('lists every page of files at the ref in view and opens the chosen one', async () => {
+    const { router } = await find('/acme/game?branch=feature')
+    const asked = calls.filter((c) => c.startsWith('/v1/repos/acme/game/files?'))
+    expect(asked).toHaveLength(2)
+    expect(asked.every((c) => c.includes('ref=feature'))).toBe(true)
+    expect(links()).toEqual([
+      '/acme/game/blob/README.md?branch=feature',
+      '/acme/game/blob/src/world/castle.rs?branch=feature',
+    ])
+    await type('castle')
+    expect(links()).toEqual(['/acme/game/blob/src/world/castle.rs?branch=feature'])
+    expect(calls.some((c) => c.startsWith('/v1/users?'))).toBe(false)
+    finder()!.querySelector<HTMLAnchorElement>('[role=listbox] a')!.click()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/acme/game/blob/src/world/castle.rs')
+    expect(finder()).toBeNull()
+  })
+
+  it('says why when the files cannot be read', async () => {
+    filesFail = true
+    await find()
+    expect(finder()?.textContent).toContain('files broke')
+  })
+
+  it('works for a visitor who is not signed in', async () => {
+    signedOut = true
+    await find()
+    expect(links()).toContain('/acme/game/blob/README.md')
+  })
+
+  it('returns to the command palette afterwards', async () => {
+    await find()
+    press('k', { ctrlKey: true })
+    await flushPromises()
+    press('k', { ctrlKey: true })
+    await flushPromises()
+    expect(palette()?.querySelector('a[href="/_/locks"]')).not.toBeNull()
   })
 })
