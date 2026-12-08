@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   PynButton,
+  PynRepoDefaultBranch,
   PynRepoDelete,
   PynRepoForm,
   PynRepoIconUpload,
@@ -35,11 +36,14 @@ import {
 import { describeIconError } from '../state/repo-icon.state'
 import type { RepoDetails } from '../types/repo.types'
 
-const { repo, target, reload, org, frozen, ownerAvatar } = inject(repoKey)!
+const context = inject(repoKey)!
+const { repo, target, reload, org, frozen, ownerAvatar } = context
+const { branches, branchesLoading, branchesError, reloadBranches } = context
 const { user } = inject(sessionKey)!
 const router = useRouter()
 const saving = useAction()
 const savingAbout = useAction()
+const savingBranch = useAction()
 const savingForks = useAction()
 const savingVisibility = useAction()
 const savingIcon = useAction(true, describeIconError)
@@ -100,6 +104,17 @@ const resetAbout = () => {
   if (repo.value) about.value = aboutFields(repo.value)
   savingAbout.error.value = ''
 }
+
+// Only a repository with no commits lists branches that were never committed to.
+const noCommits = computed(
+  () => branches.value.length > 0 && branches.value.every((b) => !b.updatedAt),
+)
+const setDefaultBranch = (default_branch: string) =>
+  savingBranch.attempt(async () => {
+    repo.value = await updateRepo(target.value, { default_branch })
+    await reloadBranches?.()
+    void refreshRepos()
+  })
 
 const setPrivateForks = (on: boolean) =>
   savingForks.attempt(async () => {
@@ -192,6 +207,19 @@ const remove = () =>
           @click="saveAbout"
         />
       </template>
+    </PynSettingsSection>
+    <PynSettingsSection title="Branches" form-width data-branches>
+      <PynRepoDefaultBranch
+        :key="repo.id"
+        :current="repo.default_branch"
+        :branches="branches"
+        :empty="noCommits"
+        :loading="branchesLoading"
+        :readonly="frozen"
+        :busy="savingBranch.busy.value"
+        :error="savingBranch.error.value || branchesError"
+        @change="setDefaultBranch"
+      />
     </PynSettingsSection>
     <PynSettingsSection v-if="repo?.visibility === 'private'" title="Forks" data-forks>
       <PynViewError v-if="savingForks.error.value">{{ savingForks.error.value }}</PynViewError>

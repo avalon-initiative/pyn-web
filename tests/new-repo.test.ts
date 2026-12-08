@@ -31,7 +31,12 @@ const mountView = async () => {
         return Promise.resolve(
           createStatus === 201
             ? json({ id: 'r', owner: 'alice', name: 'test-repo' }, 201)
-            : json({ code: 'repo_exists', message: 'x' }, 409),
+            : createStatus === 409
+              ? json({ code: 'repo_exists', message: 'x' }, 409)
+              : json(
+                  { code: 'invalid_branch_name', message: '"a..b" is not a valid branch name' },
+                  400,
+                ),
         )
       }
       if (url === '/v1/me/orgs') return Promise.resolve(json([]))
@@ -52,6 +57,7 @@ describe('new repository form', () => {
     const form = w.findComponent(PynRepoForm)
     expect(form.props('steps')).toBe(true)
     expect(form.props('describable')).toBe(true)
+    expect(form.props('defaultBranchField')).toBe(true)
     expect(form.props('suggestion')).toMatch(/^[a-z]+-[a-z]+$/)
     expect(w.findComponent(PynSettingsToggle).props('modelValue')).toBe(true)
   })
@@ -78,6 +84,22 @@ describe('new repository form', () => {
     await flushPromises()
     expect(bodies[0]).toMatchObject({ name: 'test-repo', starter_policy: true })
     expect(bodies[0]).not.toHaveProperty('starter_default')
+    expect(bodies[0]).not.toHaveProperty('default_branch')
+  })
+
+  it('sends a typed default branch and shows the refusal of a bad one', async () => {
+    createStatus = 400
+    const w = await mountView()
+    const form = w.findComponent(PynRepoForm)
+    form.vm.$emit('submit', {
+      name: 'game',
+      visibility: 'private',
+      lease_hours: 8,
+      default_branch: 'a..b',
+    })
+    await flushPromises()
+    expect(bodies[0]).toMatchObject({ default_branch: 'a..b' })
+    expect(form.props('error')).toBe('"a..b" is not a valid branch name')
   })
 
   it('sends starter_policy false when the toggle is off', async () => {

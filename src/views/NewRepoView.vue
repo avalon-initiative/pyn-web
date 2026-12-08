@@ -66,6 +66,7 @@ const create = (settings: RepoSettings) => {
     intro="Repositories contain a project's files and version history."
     :suggestion="suggestion"
     describable
+    default-branch-field
     links-field
     topics-field
     :owner="owner"

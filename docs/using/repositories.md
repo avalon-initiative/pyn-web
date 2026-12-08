@@ -45,6 +45,10 @@ where you can create and delete them.
 Branches and how exclusive paths behave across them:
 [branches](https://docs.pynlab.cloud/server/latest/concepts/branches).
 
+A repository has one default branch: requests that name no branch use it, and its `.pyn/pyn.toml` is the policy.
+It is `main` unless another name is entered under **Default branch** when the repository is created. The owner can
+change it later, as below under [Settings](#settings).
+
 ## History
 
 **History** lists the commits on the branch, newest first. Filter by a path pattern (such as `*.ts`; a trailing `/`
@@ -72,3 +76,7 @@ What the modes mean and what the server enforces:
 People who manage the repository see **Settings**: the general settings, collaborators and teams (with invitations),
 roles, the policy editor, rules, storage, and the audit log. Which pages appear depends on your role; see
 [access](https://docs.pynlab.cloud/server/latest/concepts/access).
+
+The general settings page has **Default branch** under **Branches**, for the owner. Another branch can take over only
+while it holds the same revision of `.pyn/pyn.toml` as the current default; otherwise the server refuses and the page
+shows why. In a repository with no commits any valid name can be typed. No branch is renamed or deleted by the change.

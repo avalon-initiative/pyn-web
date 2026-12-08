@@ -195,6 +195,7 @@ function mountGeneral(repo: RepoDetails) {
           permissions: ref(['read']),
           org: ref(null),
           frozen: ref(false),
+          branches: computed(() => []),
           reload,
         },
       },

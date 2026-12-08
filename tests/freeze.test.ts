@@ -214,6 +214,7 @@ describe('gating', () => {
       repo: ref({
         owner: 'studio',
         name: 'game',
+        default_branch: 'main',
         visibility: 'private',
         lease_hours: 8,
         max_locks_per_user: 10,
@@ -223,6 +224,7 @@ describe('gating', () => {
       permissions: ref(['read', 'manage_users', 'edit_policy']),
       org: ref(org),
       frozen: ref(frozen),
+      branches: computed(() => []),
       reload: vi.fn(),
     })
     const orgCtx = (frozen: boolean) => ({
