@@ -89,6 +89,8 @@ const creatable = computed(
 const lockable = computed(
   () => onBranch.value && canWrite(permissions.value.includes('lock'), frozen.value),
 )
+// Giving a lock up stays possible while the owner is frozen.
+const releasable = computed(() => onBranch.value && permissions.value.includes('lock'))
 const lockLimit = computed(() =>
   lockUsage(
     repo.value?.max_locks_per_user,
@@ -270,7 +272,7 @@ onMounted(() => void poll.run())
     :now="now"
     :lines="lines"
     :lockable="lockable"
-    :releasable="lockable"
+    :releasable="releasable"
     :lock-limit="lockLimit"
     :tree="tree"
     :expanded="expanded"

@@ -176,10 +176,10 @@ describe('file view releasing', () => {
   const releasable = async (...args: Parameters<typeof open>) =>
     (await open(...args)).w.findComponent(PynFileView).props('releasable')
 
-  it('is releasable only on a branch, with the lock permission and an unfrozen owner', async () => {
+  it('is releasable only on a branch, with the lock permission, frozen or not', async () => {
     expect(await releasable(['read', 'lock'])).toBe(true)
     expect(await releasable(['read'])).toBe(false)
-    expect(await releasable(['read', 'lock'], true)).toBe(false)
+    expect(await releasable(['read', 'lock'], true)).toBe(true)
     expect(await releasable(['read', 'lock'], false, undefined, undefined, { tag: true })).toBe(
       false,
     )

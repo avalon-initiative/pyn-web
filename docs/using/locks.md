@@ -53,8 +53,8 @@ for the repository's lease length. Once you hold as many locks as the repository
 disabled with the reason and links to the locks you hold. Most locking happens from the command line (`pyn lock`);
 the web button is there for a quick claim.
 
-On a file you hold the lock of, the file bar has **Release**, which gives the lock up. Like **Lock**, it needs a branch
-view (not a tag or a commit), a role that may lock, and an owner that is not frozen.
+On a file you hold the lock of, the file bar has **Release**, which gives the lock up. It needs a branch view (not a tag or a
+commit) and a role that may lock, and it works while the owner is frozen.
 
 ## Your locks
 
