@@ -23,7 +23,7 @@ Locks show up in several places:
 
 ## The Locks tab
 
-![The Locks tab: the views All, Mine, Expiring soon and Stale on the left, and a table with locked/castle.blend held by qa-erin, Exclusive, taken 4 hours ago, Locked with 3h 51m left.](../images/repo-locks.png)
+![The Locks tab: the views All, Mine, Expiring soon and Stale on the left, and a table with locked/castle.blend held by qa-erin, Exclusive, taken 4 hours ago, Locked with 3h 50m left.](../images/repo-locks.png)
 
 _A repository's Locks tab: one file locked by another person, with the time left on its lease._
 

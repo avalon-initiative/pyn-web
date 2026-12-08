@@ -12,7 +12,9 @@ re-checks every request. `tests/trust-boundary.test.ts` and `scripts/check_publi
 ## What the client sends
 
 - The session cookie (`HttpOnly`, set by the server, unreadable to the page).
-- The `X-Pyn-CSRF` header on state-changing requests, with the token from `POST`/`GET /v1/session` only.
+- The `X-Pyn-CSRF` header on state-changing requests, with the token the server returned at sign-in or from
+  `GET /v1/session`. During an [access session](using/settings.md#acting-as-an-account) the token comes from
+  `GET /v1/me` and is sent on reads too.
 - The arguments of the action the person took (a path, a reason, a name, a role being granted to someone else).
 
 It never sends its own user name, role, permission, admin flag or entitlement as a claim; identity comes from the cookie.
@@ -29,9 +31,4 @@ freeze code), the refusal is shown as the error.
 
 Only presentation and which requests are attempted. A modified client gains nothing: it holds no secret, its session
 cookie and CSRF token are the user's own, and the server decides every request from the session and the repository's
-policy. Nothing the server trusts is stored in the browser.
-
-## Hosted-service concepts
-
-Plans, billing, entitlements and payments do not exist in this repository. The public-boundary check fails on those
-terms in source and configuration.
+policy. Apart from that cookie, nothing the server trusts is stored in the browser.

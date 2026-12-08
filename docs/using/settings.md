@@ -19,7 +19,8 @@ side:
 - **Email addresses**: add addresses, resend a verification, pick the primary one, and choose the commit email.
 - **Username**: rename your account.
 - **Password**: change it.
-- **SSH keys**: add and remove public keys for the command line.
+- **SSH keys**: add and remove public keys. A linked key does not sign you in yet; the command line uses `pyn login` or
+  a token.
 - **Access tokens**: tokens for scripts and automation. Each acts for one owner (you or an organization), on all or
   some of its repositories, with only the permissions you pick, and can expire. The secret is shown once, right after
   you create the token.
@@ -52,7 +53,7 @@ closed during a session. The account is told about every session: the history is
 
 ## Organizations
 
-**+ → New organization** creates one; you become its owner. **Your organizations** in the account menu lists the ones
+**+ → New organization** creates one; you become its owner. **Organizations** in the account menu lists the ones
 you belong to, and the owner switcher in the top bar moves between them.
 
 An invitation to an organization arrives in the bell in the top bar, and on the notifications page (`g` `n`): accept

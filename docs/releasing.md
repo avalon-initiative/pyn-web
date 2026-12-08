@@ -10,7 +10,7 @@ A release is a `v<X.Y.Z>[-title]` tag on a commit on `main`. The title is a free
 names the release and changes no flag. Pushing the tag runs `.github/workflows/release.yml`, which builds
 the app, publishes the container image `ghcr.io/avalon-initiative/pyn-web`, publishes the npm package
 `@avalon-initiative/pyn-web` to GitHub Packages (the app as a library for build-time composition, [extending.md](extending.md))
-and creates a GitHub Release with the tarball. There is no `latest` image tag.
+and creates a GitHub Release with the tarball. [Image tags](#latest-the-release-text-and-image-tags) are described below.
 
 The web release is versioned independently of the server: its tag need not match any `pyn` server tag, and no release
 requires a specific server version. What the app needs is stated as `min_server`, below.
@@ -163,7 +163,7 @@ mkdir -p /srv/pyn-web && tar -xzf pyn-web-<tag>.tar.gz -C /srv/pyn-web
 The app is static files. It calls the API at `location.origin` (`src/api/http.ts`), with paths under `/v1`, so the web
 root and the API must share one origin. Serve `/srv/pyn-web` with a web server or reverse proxy that:
 
-- proxies `/v1`, `/openapi.json` and `/healthz` to `pyn-server`;
+- proxies `/v1`, `/openapi.json`, `/healthz` and `/readyz` to `pyn-server`;
 - falls back to `index.html` for every other path (client-side routing, history mode);
 - sends the required security headers, HSTS included, on every response ([headers.md](headers.md)).
 
