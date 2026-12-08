@@ -6,6 +6,7 @@ import type {
   PullThread,
   RepoRef,
 } from '@avalon-initiative/pyn-common-ui'
+import { ApiError } from '../api/client'
 import type * as pullsApi from '../api/pulls'
 import type * as reposApi from '../api/repos'
 import type { ServerPull } from '../types/pull.types'
@@ -15,7 +16,7 @@ import type { PullScope, Stale } from './pull-scope.state'
 
 export type PullReviewApi = Pick<
   typeof pullsApi,
-  'dismissReview' | 'removeReviewer' | 'requestReviewers' | 'submitReview'
+  'allReviewerCandidates' | 'dismissReview' | 'removeReviewer' | 'requestReviewers' | 'submitReview'
 > &
   Pick<typeof reposApi, 'allMembers' | 'listRoles'>
 
@@ -41,29 +42,44 @@ export function usePullReview(opts: {
   const reviewers = scope.action()
   const reviewing = ref(false)
   const dismissing = ref<number | null>(null)
-  const candidates = ref<string[] | undefined>(undefined)
+  const listed = ref<string[] | undefined>(undefined)
+  const refused = ref(false)
+  const candidates = computed(() => {
+    const asked = new Set(server.value?.review.requested_reviewers.map((r) => r.reviewer.user))
+    return listed.value?.filter((user) => !asked.has(user))
+  })
 
   // Without a candidate list the menu can still withdraw open requests.
   const canRequestReviewers = computed(
     () =>
       abilities.value.canRequestReviewers &&
       opts.isOpen.value &&
-      (candidates.value !== undefined || !!server.value?.review.requested_reviewers.length),
+      !refused.value &&
+      (listed.value !== undefined || !!server.value?.review.requested_reviewers.length),
   )
 
-  // Only those who may list members can be offered reviewers by name.
+  // A server without the candidates route: only those who may list members get names.
+  async function fromMembers(author: string) {
+    if (!permissions.value.includes('manage_users')) return undefined
+    const [members, roles] = await Promise.all([
+      api.allMembers(target.value),
+      api.listRoles(target.value),
+    ])
+    return reviewerCandidates(members, roles, author)
+  }
+
   async function loadCandidates(stale: Stale) {
     const p = server.value
-    if (!p || !permissions.value.includes('manage_users') || !abilities.value.canRequestReviewers)
-      return
+    if (!p || !opts.isOpen.value || !abilities.value.canRequestReviewers || refused.value) return
     try {
-      const [members, roles] = await Promise.all([
-        api.allMembers(target.value),
-        api.listRoles(target.value),
-      ])
-      if (!stale()) candidates.value = reviewerCandidates(members, roles, p.author.user)
-    } catch {
-      // The menu still withdraws open requests without the list.
+      const names = await api.allReviewerCandidates(target.value, number.value).catch((e) => {
+        if (e instanceof ApiError && e.status === 404) return fromMembers(p.author.user)
+        throw e
+      })
+      if (!stale()) listed.value = names
+    } catch (e) {
+      // Any other failure keeps the menu to withdrawing, and the next load tries again.
+      if (!stale() && e instanceof ApiError && e.status === 403) refused.value = true
     }
   }
 
@@ -105,7 +121,8 @@ export function usePullReview(opts: {
     })
 
   function reset() {
-    candidates.value = undefined
+    listed.value = undefined
+    refused.value = false
     reviewing.value = false
     dismissing.value = null
   }

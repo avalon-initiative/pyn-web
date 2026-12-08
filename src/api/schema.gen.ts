@@ -3162,6 +3162,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/repos/{owner}/{name}/pulls/{number}/reviewer-candidates': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Who can be asked to review a pull request */
+    get: operations['reviewer_candidates']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/repos/{owner}/{name}/pulls/{number}/reviewers': {
     parameters: {
       query?: never
@@ -5571,6 +5588,8 @@ export interface components {
       commit: string | null
       conflicts: components['schemas']['MergeConflict'][]
       outcome: components['schemas']['MergeOutcome']
+      /** @description Paths the target has and the merged result does not, ordered by path; absent from a server that predates it. */
+      removed?: string[]
       source: string
       /**
        * @description Shared versions on other branches that the policy file a merge into the default branch brought stranded;
@@ -6438,6 +6457,25 @@ export interface components {
       state: components['schemas']['PullReviewState']
       /** Format: date-time */
       submitted_at: string
+    }
+    PullReviewerCandidates: {
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+      /** @description Accounts that can be asked to review, ordered by name. */
+      reviewers: components['schemas']['PublicIdentity'][]
+      /**
+       * @description Every matching team, on each page; empty for a personal repository, and for a caller who may not list the
+       *     organization's teams.
+       */
+      teams: components['schemas']['PullReviewerTeam'][]
+    }
+    /**
+     * @description A team of the owning organization whose role here lets its members review. Reviews are requested from people,
+     *     so list its members with `team`.
+     */
+    PullReviewerTeam: {
+      name: string
+      slug: string
     }
     /** @description A thread of comments on one line. */
     PullThread: {
@@ -18723,6 +18761,78 @@ export interface operations {
         }
       }
       /** @description pull_request_not_open for a merged one, pull_request_exists when an open one has the same branches (`pull_request` is its number) */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  reviewer_candidates: {
+    parameters: {
+      query?: {
+        /** @description keeps accounts whose name or visible display name, and teams whose slug or name, contain this text, ignoring case; at most 64 characters */
+        q?: string
+        /** @description keeps the accounts in this team, one of `teams` */
+        team?: string
+        /** @description return accounts after this account name */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description active accounts other than the author whose role grants checkin, never with an email address, role or hidden field */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullReviewerCandidates']
+        }
+      }
+      /** @description invalid_request for a search over 64 characters */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description only the author while they have a role here, or someone with the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_found, or team_not_found for a `team` that is not listed to the caller */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_open */
       409: {
         headers: {
           [name: string]: unknown

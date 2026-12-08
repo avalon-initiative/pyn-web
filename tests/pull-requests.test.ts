@@ -424,43 +424,74 @@ describe('pull request list page', () => {
 })
 
 describe('pull request page', () => {
+  const candidatePage = (users: string[], next: string | null = null) => ({
+    reviewers: users.map(who),
+    teams: [],
+    next_after: next,
+  })
+  const refusal = (status: number, code = 'error') =>
+    new Response(JSON.stringify({ code, message: 'no' }), { status })
+  const olderServer = (u: string) =>
+    u.includes('/reviewer-candidates') ? new Response('', { status: 404 }) : undefined
+  const candidateUrls = (calls: { url: string }[]) =>
+    calls.map((c) => c.url).filter((u) => u.includes('/reviewer-candidates'))
+  const requested = (...users: string[]) => ({
+    review: reviewStatus({
+      requested_reviewers: users.map((u) => ({
+        reviewer: who(u),
+        requested_by: who('bob'),
+        requested_at: '2026-11-01T10:00:00Z',
+      })),
+    }),
+  })
+
   const routes =
     (pull: object, extra: Reply = () => undefined): Reply =>
     (u, init) =>
       extra(u, init) ??
-      (u.endsWith('/threads')
-        ? []
-        : u.endsWith('/events?limit=100')
-          ? [{ id: '1', kind: 'comment', actor: who('al'), at: '2026-11-01T11:00:00Z', body: 'ok' }]
-          : u.endsWith('/commits')
+      (u.includes('/reviewer-candidates')
+        ? candidatePage([])
+        : u.endsWith('/threads')
+          ? []
+          : u.endsWith('/events?limit=100')
             ? [
                 {
-                  id: 'c'.repeat(40),
-                  message: 'Work',
-                  author: who('bob'),
-                  committed_at: '2026-11-01T10:00:00Z',
+                  id: '1',
+                  kind: 'comment',
+                  actor: who('al'),
+                  at: '2026-11-01T11:00:00Z',
+                  body: 'ok',
                 },
               ]
-            : u.endsWith('/diff')
-              ? {
-                  base: 'main',
-                  base_commit: 'b'.repeat(40),
-                  head: 'topic-7',
-                  head_commit: 'h'.repeat(40),
-                  from_commit: 'b'.repeat(40),
-                  files: [file()],
-                  truncated: false,
-                }
-              : u.includes('/lines?')
+            : u.endsWith('/commits')
+              ? [
+                  {
+                    id: 'c'.repeat(40),
+                    message: 'Work',
+                    author: who('bob'),
+                    committed_at: '2026-11-01T10:00:00Z',
+                  },
+                ]
+              : u.endsWith('/diff')
                 ? {
-                    path: 'src/a.rs',
-                    commit: 'h',
-                    revision: 1,
-                    total: 26,
-                    start: 22,
-                    lines: ['a', 'b'],
+                    base: 'main',
+                    base_commit: 'b'.repeat(40),
+                    head: 'topic-7',
+                    head_commit: 'h'.repeat(40),
+                    from_commit: 'b'.repeat(40),
+                    files: [file()],
+                    truncated: false,
                   }
-                : pull)
+                : u.includes('/lines?')
+                  ? {
+                      path: 'src/a.rs',
+                      commit: 'h',
+                      revision: 1,
+                      total: 26,
+                      start: 22,
+                      lines: ['a', 'b'],
+                    }
+                  : pull)
 
   it('shows the overview with the timeline and the viewer abilities', async () => {
     const { w, calls } = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()))
@@ -473,6 +504,7 @@ describe('pull request page', () => {
     expect(calls.map((c) => c.url)).toEqual([
       '/v1/repos/acme/game/pulls/7',
       '/v1/repos/acme/game/pulls/7/threads',
+      '/v1/repos/acme/game/pulls/7/reviewer-candidates?limit=200',
       '/v1/repos/acme/game/pulls/7/events?limit=100',
     ])
   })
@@ -1087,24 +1119,77 @@ describe('pull request page', () => {
     expect(page.props('discussion')!.threads.map((t) => t.id)).toEqual([8])
   })
 
-  it('requests and withdraws reviewers, offering members with checkin', async () => {
+  it('offers an author without checkin every page of candidates, less those asked', async () => {
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(requested('cy')), (u) =>
+        u.includes('/reviewer-candidates')
+          ? u.includes('after=cy')
+            ? candidatePage(['di'])
+            : candidatePage(['al', 'cy'], 'cy')
+          : undefined,
+      ),
+      { user: 'bob', permissions: ['read'] },
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    expect(page.props('reviewerCandidates')).toEqual(['al', 'di'])
+    expect(page.props('canRequestReviewers')).toBe(true)
+    expect(candidateUrls(calls)).toEqual([
+      '/v1/repos/acme/game/pulls/7/reviewer-candidates?limit=200',
+      '/v1/repos/acme/game/pulls/7/reviewer-candidates?after=cy&limit=200',
+    ])
+    expect(calls.some((c) => c.url.endsWith('/members'))).toBe(false)
+  })
+
+  it('offers no menu when the server refuses the candidates, even with open requests', async () => {
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(requested('cy')), (u) =>
+        u.includes('/reviewer-candidates') ? refusal(403, 'forbidden') : undefined,
+      ),
+      { permissions: ['read', 'checkin', 'manage_users'] },
+    )
+    expect(w.findComponent(PynPullRequestPage).props('canRequestReviewers')).toBe(false)
+    expect(calls.some((c) => c.url.endsWith('/members'))).toBe(false)
+  })
+
+  it('asks for no candidates on a closed pull request or without the right', async () => {
+    const closed = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail({ state: 'closed' })),
+    )
+    const reader = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()), {
+      permissions: ['read'],
+    })
+    for (const { w, calls } of [closed, reader]) {
+      expect(candidateUrls(calls)).toEqual([])
+      expect(w.findComponent(PynPullRequestPage).props('canRequestReviewers')).toBe(false)
+    }
+  })
+
+  it('requests and withdraws reviewers, offering members with checkin on an older server', async () => {
     const { w, calls } = await mountAt(
       '/acme/game/pulls/7',
       RepoPullView,
       routes(detail(), (u) =>
-        u.endsWith('/members')
-          ? {
-              members: [
-                { user: 'cy', role: 'writer', source: 'direct' },
-                { user: 'bob', role: 'writer', source: 'direct' },
-              ],
-              next_after: null,
-            }
-          : u.endsWith('/roles')
-            ? [{ role: 'writer', permissions: ['read', 'checkin'] }]
-            : u.includes('/reviewers')
-              ? []
-              : undefined,
+        u.includes('/reviewer-candidates')
+          ? olderServer(u)
+          : u.endsWith('/members')
+            ? {
+                members: [
+                  { user: 'cy', role: 'writer', source: 'direct' },
+                  { user: 'bob', role: 'writer', source: 'direct' },
+                ],
+                next_after: null,
+              }
+            : u.endsWith('/roles')
+              ? [{ role: 'writer', permissions: ['read', 'checkin'] }]
+              : u.includes('/reviewers')
+                ? []
+                : undefined,
       ),
       { permissions: ['read', 'checkin', 'manage_users'] },
     )
@@ -1122,9 +1207,18 @@ describe('pull request page', () => {
     expect(calls.find((c) => c.url.endsWith('/reviewers/cy'))?.method).toBe('DELETE')
   })
 
-  it('hides the reviewer menu without a candidate list or open requests', async () => {
-    const { w } = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()))
-    expect(w.findComponent(PynPullRequestPage).props('canRequestReviewers')).toBe(false)
+  it('on an older server without member access, only offers to withdraw open requests', async () => {
+    const none = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail(), olderServer))
+    expect(none.w.findComponent(PynPullRequestPage).props('canRequestReviewers')).toBe(false)
+    expect(none.calls.some((c) => c.url.endsWith('/members'))).toBe(false)
+    const asked = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(requested('cy')), olderServer),
+    )
+    const page = asked.w.findComponent(PynPullRequestPage)
+    expect(page.props('canRequestReviewers')).toBe(true)
+    expect(page.props('reviewerCandidates')).toBeUndefined()
   })
 
   it('dismisses a review with its message', async () => {
