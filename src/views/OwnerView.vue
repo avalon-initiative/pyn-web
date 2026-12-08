@@ -216,6 +216,7 @@ watch(
     <PynRepoList
       v-else-if="repos.length"
       boxed
+      hide-owner
       :repos="rows"
       :has-more="hasMore"
       :busy="moreBusy"

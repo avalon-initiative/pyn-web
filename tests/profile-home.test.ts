@@ -173,7 +173,10 @@ describe('organization home', () => {
     const w = view('ada', 'owner-repositories', studio, 'studio')
     await flushPromises()
     expect(w.findComponent(PynOrgHome).exists()).toBe(false)
-    expect(w.findComponent(PynRepoList).props('boxed')).toBe(true)
+    const list = w.findComponent(PynRepoList)
+    expect(list.props('boxed')).toBe(true)
+    const link = list.find('a[href="/studio/game"]')
+    expect(link.text()).toBe('game')
   })
 
   it('offers New repository to an owner on the overview and the Repositories tab', async () => {
