@@ -73,13 +73,10 @@ export const verifyEmail = (token: string) =>
 export const resendVerification = (email: string) =>
   call<void>(api.POST('/v1/register/resend', { body: { email } }))
 
-/** Ends the session on the server; the caller forgets it either way. */
+/** Ends the session on the server. A failure keeps the token, as the session may still be live. */
 export async function signOut(): Promise<void> {
-  try {
-    await call<void>(api.DELETE('/v1/session'))
-  } finally {
-    setCsrfToken('')
-  }
+  await call<void>(api.DELETE('/v1/session'))
+  setCsrfToken('')
 }
 
 export const fetchSetupStatus = () =>
