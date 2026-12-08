@@ -6,6 +6,7 @@
     - using/locks.md
     - using/pull-requests.md
     - using/settings.md
+    - using/server-administration.md
 - section: Self-hosting
   pages:
     - image.md

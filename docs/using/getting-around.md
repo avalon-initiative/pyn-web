@@ -31,7 +31,7 @@ From left to right:
   right from the list.
 - **Avatar**: the account menu: your profile, repositories, stars, the repositories you watch, organizations,
   People, Settings, Your locks, keyboard shortcuts, the theme (light, dark or system) and Sign out. Server
-  administrators also see Server administration.
+  administrators also see [Server administration](server-administration.md).
 
 ## The dashboard
 
