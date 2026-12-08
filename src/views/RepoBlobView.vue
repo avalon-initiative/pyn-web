@@ -9,6 +9,7 @@ import {
   fetchPolicy,
   fetchTree,
   lockOn,
+  releaseLock,
   repoLockSummary,
 } from '../api/repos'
 import { useAction } from '../state/action.state'
@@ -80,7 +81,7 @@ const loaded = ref<Record<string, TreeEntry[]>>({})
 const expanded = ref<string[]>([])
 const treeLoading = ref<string[]>([])
 const tree = computed(() => Object.values(loaded.value).flat())
-// A tag or a commit is read-only: no locking and no branching from the picker.
+// A tag or a commit is read-only: no locking, releasing or branching from the picker.
 const onBranch = computed(() => viewing?.onBranch.value ?? true)
 const creatable = computed(
   () => onBranch.value && canWrite(permissions.value.includes('checkin'), frozen.value),
@@ -88,6 +89,8 @@ const creatable = computed(
 const lockable = computed(
   () => onBranch.value && canWrite(permissions.value.includes('lock'), frozen.value),
 )
+// Giving a lock up stays possible while the owner is frozen.
+const releasable = computed(() => onBranch.value && permissions.value.includes('lock'))
 const lockLimit = computed(() =>
   lockUsage(
     repo.value?.max_locks_per_user,
@@ -203,15 +206,21 @@ async function syncLock(p: string) {
   }
 }
 
-const lock = () =>
+// Rereads the file and its lock even when the change is refused.
+const changeLock = (change: () => Promise<unknown>) =>
   attempt(async () => {
     try {
-      await checkout(target.value, path.value, baseCommit.value, branch.value)
+      await change()
     } finally {
       await poll.run()
       await syncLock(path.value)
     }
   })
+
+const lock = () =>
+  changeLock(() => checkout(target.value, path.value, baseCommit.value, branch.value))
+
+const release = () => changeLock(() => releaseLock(target.value, path.value))
 
 const toggleFolder = (folder: string) =>
   attempt(async () => {
@@ -263,6 +272,7 @@ onMounted(() => void poll.run())
     :now="now"
     :lines="lines"
     :lockable="lockable"
+    :releasable="releasable"
     :lock-limit="lockLimit"
     :tree="tree"
     :expanded="expanded"
@@ -280,6 +290,7 @@ onMounted(() => void poll.run())
     :new-branch-button="creatable"
     @select-lines="selectLines"
     @lock="lock"
+    @release="release"
     @toggle-folder="toggleFolder"
     @open="open"
     @select-branch="(name, kind) => selectBranch?.(name, kind)"
