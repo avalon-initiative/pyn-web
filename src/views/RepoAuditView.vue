@@ -7,7 +7,7 @@ import { repoKey } from '../state/context.state'
 
 const { target } = inject(repoKey)!
 const filter = ref<AuditFilter>({ path: '', actor: '', action: '' })
-const { entries, next, busy, error, load } = useAuditLog((before) =>
+const { entries, next, busy, error, load, more } = useAuditLog((before) =>
   listAudit(target.value, filter.value, before),
 )
 
@@ -16,7 +16,7 @@ const apply = (f: AuditFilter) => {
   return load()
 }
 
-onMounted(() => load())
+onMounted(load)
 </script>
 
 <template>
@@ -27,6 +27,6 @@ onMounted(() => load())
     :busy="busy"
     :error="error"
     @filter="apply"
-    @more="load(true)"
+    @more="more"
   />
 </template>

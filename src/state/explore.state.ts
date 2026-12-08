@@ -1,44 +1,19 @@
-import { ref } from 'vue'
+import { computed } from 'vue'
 import { exploreRepos } from '../api/repos'
-import { ApiError, describeError } from '../api/client'
-import type { RepoDetails } from '../types/repo.types'
+import { ApiError } from '../api/client'
+import { usePagedList } from './paged.state'
 
 /** Paging over the public repository list; `refused` is set when the server wants a sign-in for it. */
 export function useExplore(pageSize = 30) {
-  const repos = ref<RepoDetails[]>([])
-  const next = ref<string | null>(null)
-  const loaded = ref(false)
-  const busy = ref(false)
-  const error = ref('')
-  const refused = ref(false)
+  const { items, next, loaded, busy, error, failure, load, more } = usePagedList(
+    (after) =>
+      exploreRepos({ after, limit: pageSize }).then((p) => ({
+        items: p.repos,
+        next: p.next_after ?? null,
+      })),
+    false,
+  )
+  const refused = computed(() => failure.value instanceof ApiError && failure.value.status === 401)
 
-  async function load(append: boolean) {
-    busy.value = true
-    error.value = ''
-    try {
-      const page = await exploreRepos({
-        after: append ? (next.value ?? undefined) : undefined,
-        limit: pageSize,
-      })
-      repos.value = append ? [...repos.value, ...page.repos] : page.repos
-      next.value = page.next_after ?? null
-      loaded.value = true
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) refused.value = true
-      else error.value = describeError(e)
-    } finally {
-      busy.value = false
-    }
-  }
-
-  return {
-    repos,
-    next,
-    loaded,
-    busy,
-    error,
-    refused,
-    load: () => load(false),
-    more: () => (next.value ? load(true) : Promise.resolve()),
-  }
+  return { repos: items, next, loaded, busy, error, refused, load, more }
 }

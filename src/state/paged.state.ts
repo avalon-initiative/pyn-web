@@ -3,7 +3,7 @@ import type { Ref, WatchSource } from 'vue'
 import { ApiError, describeError } from '../api/client'
 import { sessionKey } from './context.state'
 
-export type PageOf<T> = { items: T[]; next: string | null }
+export type PageOf<T, C = string> = { items: T[]; next: C | null }
 
 /** Starts the list over now and whenever a source changes. */
 export function reloadOn(
@@ -21,11 +21,14 @@ export function reloadOn(
 }
 
 /** Cursor paging of one list. A newer request supersedes an older one, so a slow answer never lands late;
- *  `refresh` rereads the pages already loaded, so Load more survives an action. */
-export function usePagedList<T>(read: (cursor: string | undefined) => Promise<PageOf<T>>) {
+ *  `refresh` rereads the pages already loaded. A list whose 401 is not an ended session passes `expiring` false. */
+export function usePagedList<T, C = string>(
+  read: (cursor: C | undefined) => Promise<PageOf<T, C>>,
+  expiring = true,
+) {
   const session = getCurrentInstance() ? inject(sessionKey, undefined) : undefined
   const items = ref<T[]>([]) as Ref<T[]>
-  const next = ref<string | null>(null)
+  const next = ref(null) as Ref<C | null>
   const loaded = ref(false)
   const busy = ref(false)
   const error = ref('')
@@ -43,7 +46,7 @@ export function usePagedList<T>(read: (cursor: string | undefined) => Promise<Pa
       await work(mine)
     } catch (e) {
       if (mine !== seq) return
-      if (e instanceof ApiError && e.status === 401) session?.expire()
+      if (e instanceof ApiError && e.status === 401 && expiring) session?.expire()
       failure.value = e
       error.value = describeError(e)
     } finally {
@@ -63,7 +66,7 @@ export function usePagedList<T>(read: (cursor: string | undefined) => Promise<Pa
 
   const more = () => {
     const cursor = next.value
-    if (!cursor || busy.value) return Promise.resolve()
+    if (cursor == null || busy.value) return Promise.resolve()
     return run(async (mine) => {
       const page = await read(cursor)
       if (mine !== seq) return
@@ -76,15 +79,15 @@ export function usePagedList<T>(read: (cursor: string | undefined) => Promise<Pa
   const refresh = () =>
     run(async (mine) => {
       const all: T[] = []
-      let cursor: string | undefined
-      let last: string | null = null
+      let cursor: C | undefined
+      let last: C | null = null
       let got = 0
       while (got < Math.max(pages, 1)) {
         const page = await read(cursor)
         got++
         all.push(...page.items)
         last = page.next
-        if (!last) break
+        if (last == null) break
         cursor = last
       }
       if (mine !== seq) return

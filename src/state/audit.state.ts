@@ -1,20 +1,16 @@
-import { ref } from 'vue'
 import type { AuditEntry } from '@avalon-initiative/pyn-common-ui'
 import type { AuditPage } from '../types/repo.types'
-import { useAction } from './action.state'
+import { withFreshCheck } from './fresh.state'
+import { usePagedList } from './paged.state'
 
-/** One audit log, newest first; `load(true)` appends the next page. */
+/** One audit log, newest first. */
 export function useAuditLog(read: (before?: number) => Promise<AuditPage>) {
-  const entries = ref<AuditEntry[]>([])
-  const next = ref<number | null>(null)
-  const { busy, error, attempt } = useAction()
+  const { items, next, busy, error, load, more } = usePagedList<AuditEntry, number>((before) =>
+    withFreshCheck(() => read(before)).then((p) => ({
+      items: p.entries,
+      next: p.next_before ?? null,
+    })),
+  )
 
-  const load = (more = false) =>
-    attempt(async () => {
-      const page = await read(more ? (next.value ?? undefined) : undefined)
-      entries.value = more ? [...entries.value, ...page.entries] : page.entries
-      next.value = page.next_before
-    })
-
-  return { entries, next, busy, error, load }
+  return { entries: items, next, busy, error, load, more }
 }
