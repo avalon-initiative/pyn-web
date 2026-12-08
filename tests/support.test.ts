@@ -5,9 +5,7 @@ import { createPynApp } from '../src/index'
 import type { PynExtension } from '../src/index'
 import { applyHostConfig, parseHostConfig } from '../src/state/host-config.state'
 import { SUPPORT_URL } from '../src/state/support.state'
-
-const reply = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+import { reply, stubFetch } from './helpers/http'
 
 const signedIn = (url: string) => {
   if (url === '/v1/session') return reply(200, { user: 'alice', csrf_token: 'c' })
@@ -18,10 +16,7 @@ const signedIn = (url: string) => {
 }
 
 async function open(ext?: PynExtension, hostConfig?: unknown) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => Promise.resolve(signedIn(url))),
-  )
+  stubFetch((url: string) => Promise.resolve(signedIn(url)))
   const history = createMemoryHistory()
   history.replace('/')
   const el = document.createElement('div')

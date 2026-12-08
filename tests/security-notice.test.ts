@@ -1,14 +1,12 @@
 import { PynSecondFactor, PynSecurityNotice } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
-import { makeRouter } from '../src/router'
 import { resetSecurityNotice } from '../src/state/security-notice.state'
 import { useSecurity } from '../src/state/security.state'
 import { onEnrolmentRequired, twoFactorDue } from '../src/state/two-factor.state'
+import { reply } from './helpers/http'
+import { mountApp } from './helpers/app'
 
-const reply = (status: number, body: unknown) =>
-  new Response(body === null ? null : JSON.stringify(body), { status })
 type Routes = Record<string, () => Response>
 
 function serve(routes: Routes) {
@@ -38,12 +36,7 @@ const base: Routes = {
 }
 
 async function open(path = '/') {
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w, router } = await mountApp(path)
   return { w, router }
 }
 

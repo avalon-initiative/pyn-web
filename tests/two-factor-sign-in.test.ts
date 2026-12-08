@@ -5,12 +5,12 @@ import {
   PynTopBar,
   PynSecurityNotice,
 } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
-import { makeRouter } from '../src/router'
 import { freshPrompt } from '../src/state/fresh.state'
 import { onEnrolmentRequired, twoFactorDue } from '../src/state/two-factor.state'
+import { reply } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 const reloadAt = vi.hoisted(() => vi.fn())
 vi.mock('../src/state/sign-out.state', async (orig) => ({
@@ -18,8 +18,6 @@ vi.mock('../src/state/sign-out.state', async (orig) => ({
   reloadAt,
 }))
 
-const reply = (status: number, body: unknown) =>
-  new Response(body === null ? null : JSON.stringify(body), { status })
 type Routes = Record<string, (body: string) => Response>
 
 function serve(routes: Routes) {
@@ -54,12 +52,7 @@ const base: Routes = {
 const needsCode = () => reply(401, { code: 'second_factor_required', message: 'x' })
 
 async function open(path = '/') {
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w, router } = await mountApp(path)
   return { w, router }
 }
 

@@ -6,6 +6,7 @@ import { routeLocationKey } from 'vue-router'
 import { getProfile } from '../src/api/profile'
 import { orgKey, sessionKey } from '../src/state/context.state'
 import OwnerView from '../src/views/OwnerView.vue'
+import { stubFetch } from './helpers/http'
 
 const profile = {
   id: 'u1',
@@ -30,17 +31,14 @@ const profile = {
 const calls: string[] = []
 
 function stub() {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      calls.push(url)
-      if (url === '/v1/users/ada') return new Response(JSON.stringify(profile))
-      if (url.endsWith('/starred')) return Response.json({ repos: [], next_before: null })
-      if (url.startsWith('/v1/repos?'))
-        return Response.json({ repos: profile.repositories, next_after: null })
-      return new Response(JSON.stringify(profile.repositories))
-    }),
-  )
+  stubFetch(async (url: string) => {
+    calls.push(url)
+    if (url === '/v1/users/ada') return new Response(JSON.stringify(profile))
+    if (url.endsWith('/starred')) return Response.json({ repos: [], next_before: null })
+    if (url.startsWith('/v1/repos?'))
+      return Response.json({ repos: profile.repositories, next_after: null })
+    return new Response(JSON.stringify(profile.repositories))
+  })
 }
 
 const mountView = (self: string, org: unknown = null, push = vi.fn()) =>

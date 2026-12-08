@@ -12,6 +12,7 @@ import { makeRouter } from '../src/router'
 import { sessionKey } from '../src/state/context.state'
 import { asStatus, replaceById, toViewDelivery } from '../src/state/webhooks.state'
 import AdminWebhooksView from '../src/views/AdminWebhooksView.vue'
+import { json, stubFetch } from './helpers/http'
 
 void createRouter
 
@@ -39,8 +40,6 @@ const delivery = (id: string, event_id: number, over = {}) => ({
   event_id,
   ...over,
 })
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 type Sent = { method: string; url: string; body: string }
 
@@ -92,14 +91,11 @@ describe('AdminWebhooksView', () => {
         return json({ deliveries: [delivery('d1', 5)], next_before: 5 })
       return json({})
     }
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string, init: RequestInit) => {
-        const s = { method: init.method ?? 'GET', url, body: String(init.body ?? '') }
-        sent.push(s)
-        return handler(s)
-      }),
-    )
+    stubFetch(async (url: string, init: RequestInit) => {
+      const s = { method: init.method ?? 'GET', url, body: String(init.body ?? '') }
+      sent.push(s)
+      return handler(s)
+    })
   })
   afterEach(() => {
     vi.unstubAllGlobals()

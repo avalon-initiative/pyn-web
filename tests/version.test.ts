@@ -4,9 +4,9 @@ import { h } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchServerBuild } from '../src/api/server'
 import { webRevision, webVersion } from '../src/state/version.state'
+import { reply, stubFetch } from './helpers/http'
 
-const reply = (status: number, body: unknown) =>
-  vi.fn(async () => new Response(JSON.stringify(body), { status }))
+const serve = (status: number, body: unknown) => stubFetch(async () => reply(status, body))
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -19,20 +19,17 @@ describe('web build', () => {
 
 describe('fetchServerBuild', () => {
   it('reads version and revision from capabilities', async () => {
-    vi.stubGlobal(
-      'fetch',
-      reply(200, { local_commits: true, version: '0.1.2', revision: 'abc1234' }),
-    )
+    serve(200, { local_commits: true, version: '0.1.2', revision: 'abc1234' })
     expect(await fetchServerBuild()).toEqual({ version: '0.1.2', revision: 'abc1234' })
   })
 
   it('is null for an older server without a version', async () => {
-    vi.stubGlobal('fetch', reply(200, { local_commits: true }))
+    serve(200, { local_commits: true })
     expect(await fetchServerBuild()).toBeNull()
   })
 
   it('is null when the request fails', async () => {
-    vi.stubGlobal('fetch', reply(500, { code: 'error', message: 'boom' }))
+    serve(500, { code: 'error', message: 'boom' })
     expect(await fetchServerBuild()).toBeNull()
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
     expect(await fetchServerBuild()).toBeNull()

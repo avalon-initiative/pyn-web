@@ -1,16 +1,14 @@
 import { PynShell, PynTopBar } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
-import { makeRouter } from '../src/router'
 import { clearSessionData } from '../src/state/session-data.state'
 import { refreshTopBar, resetTopBar, topBarOwners } from '../src/state/top-bar.state'
 import { invitations, orgs } from './fixtures/org-data'
 import { sampleRepos } from './fixtures/shell-data'
+import { json, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const soon = () => new Date(Date.now() + 20 * 60_000).toISOString()
 const later = () => new Date(Date.now() + 8 * 3_600_000).toISOString()
 const lock = (path: string, expires_at: string) => ({
@@ -86,14 +84,11 @@ beforeEach(() => {
   calls = []
   clearSessionData()
   resetTopBar()
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const method = init?.method ?? 'GET'
-      calls.push(`${method} ${url}`)
-      return Promise.resolve(server(url))
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    calls.push(`${method} ${url}`)
+    return Promise.resolve(server(url))
+  })
 })
 afterEach(() => {
   apps.forEach((a) => a.unmount())
@@ -103,12 +98,8 @@ afterEach(() => {
 })
 
 async function openApp(path = '/') {
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { attachTo: document.body, global: { plugins: [router] } })
+  const { w, router } = await mountApp(path, document.body)
   apps.push(w as unknown as VueWrapper)
-  await flushPromises()
   await flushPromises()
   return { w, router }
 }

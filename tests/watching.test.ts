@@ -10,9 +10,7 @@ import { watchedItems, withLevel } from '../src/state/watching.state'
 import type { WatchedRepo } from '../src/types/repo.types'
 import WatchingView from '../src/views/WatchingView.vue'
 import { sampleRepos } from './fixtures/shell-data'
-
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
+import { jsonLater as json, stubFetch } from './helpers/http'
 
 const game = { ...sampleRepos[0]!, owner: 'acme', name: 'game', icon_url: null }
 const notes = {
@@ -146,20 +144,14 @@ describe('Watching page', () => {
   })
 
   it('shows the error when the list fails to load', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => json({ code: 'internal', message: 'boom' }, 500)),
-    )
+    stubFetch(() => json({ code: 'internal', message: 'boom' }, 500))
     const { list } = await show()
     expect(list().props('repos')).toEqual([])
     expect(list().props('error')).toBeTruthy()
   })
 
   it('ends the session on a 401', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => json({ code: 'unauthenticated', message: 'no' }, 401)),
-    )
+    stubFetch(() => json({ code: 'unauthenticated', message: 'no' }, 401))
     const { expire } = await show()
     expect(expire).toHaveBeenCalled()
   })

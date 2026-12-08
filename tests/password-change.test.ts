@@ -5,20 +5,16 @@ import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { PASSWORD_CHANGE_REASON, passwordChangeRequired } from '../src/state/password-change.state'
 import PasswordView from '../src/views/PasswordView.vue'
-
-const reply = (status: number, body: unknown) =>
-  new Response(body === null ? null : JSON.stringify(body), { status })
+import { reply, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 type Routes = Record<string, () => Response>
 
 function serve(routes: Routes) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const make = routes[`${init?.method ?? 'GET'} ${url.split('?')[0]}`]
-      return Promise.resolve(make ? make() : reply(404, { code: 'not_found', message: 'x' }))
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const make = routes[`${init?.method ?? 'GET'} ${url.split('?')[0]}`]
+    return Promise.resolve(make ? make() : reply(404, { code: 'not_found', message: 'x' }))
+  })
 }
 
 const session = (extra = {}) => ({ user: 'wendy', csrf_token: 't', ...extra })
@@ -35,12 +31,7 @@ const base: Routes = {
 }
 
 async function open(path = '/_/orgs') {
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w, router } = await mountApp(path)
   return { w, router }
 }
 

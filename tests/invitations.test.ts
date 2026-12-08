@@ -19,20 +19,17 @@ import { invitations, orgMembers, orgs } from './fixtures/org-data'
 import InvitationsView from '../src/views/InvitationsView.vue'
 import OrgAuditView from '../src/views/OrgAuditView.vue'
 import OrgMembersView from '../src/views/OrgMembersView.vue'
+import { json, refuse, stubFetch } from './helpers/http'
 
 type Handler = (method: string, url: string) => Response | undefined
 const calls: string[] = []
 const stub = (handler: Handler) =>
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const method = init?.method ?? 'GET'
-      calls.push(`${method} ${url}`)
-      return Promise.resolve(handler(method, url) ?? new Response('[]'))
-    }),
-  )
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
-const fail = (status: number, code: string) => json({ code, message: 'server wording' }, status)
+  stubFetch((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    calls.push(`${method} ${url}`)
+    return Promise.resolve(handler(method, url) ?? new Response('[]'))
+  })
+const fail = (status: number, code: string) => refuse(status, code, 'server wording')
 
 const session = { user: ref('dave'), admin: ref(false), expire: () => {} }
 const orgCtx = (frozen = false) => ({

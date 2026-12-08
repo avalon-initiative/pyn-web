@@ -28,6 +28,8 @@ import NewOrgView from '../src/views/NewOrgView.vue'
 import NewRepoView from '../src/views/NewRepoView.vue'
 import OrgMembersView from '../src/views/OrgMembersView.vue'
 import RepoGeneralView from '../src/views/RepoGeneralView.vue'
+import { json, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 vi.mock('../src/state/sign-out.state', async (orig) => ({
   ...(await orig<typeof import('../src/state/sign-out.state')>()),
@@ -43,8 +45,6 @@ const session0 = {
   started_at: '2026-11-01T00:00:00Z',
   expires_at: '2026-11-01T01:00:00Z',
 }
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 let calls: string[] = []
 let signedIn = true
@@ -74,14 +74,11 @@ const server = (url: string, method: string) => {
 }
 
 const stub = () =>
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const method = init?.method ?? 'GET'
-      calls.push(`${method} ${url}`)
-      return Promise.resolve(server(url, method))
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    calls.push(`${method} ${url}`)
+    return Promise.resolve(server(url, method))
+  })
 
 const count = (url: string) => calls.filter((c) => c === `GET ${url}`).length
 const LISTS = ['/v1/me/access-sessions', '/v1/me/invitations', '/v1/repos', '/v1/me/orgs'] as const
@@ -102,12 +99,8 @@ afterEach(() => {
 })
 
 async function openApp() {
-  const router = makeRouter(createMemoryHistory())
-  await router.push('/_/settings/keys')
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { attachTo: document.body, global: { plugins: [router] } })
+  const { w, router } = await mountApp('/_/settings/keys', document.body)
   apps.push(w)
-  await flushPromises()
   await flushPromises()
   return { w, router }
 }

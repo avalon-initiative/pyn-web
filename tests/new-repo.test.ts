@@ -8,9 +8,7 @@ import { sessionKey } from '../src/state/context.state'
 import { describeRepoNameError } from '../src/state/name.state'
 import { ApiError } from '../src/api/client'
 import NewRepoView from '../src/views/NewRepoView.vue'
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+import { json, stubFetch } from './helpers/http'
 
 const bodies: Record<string, unknown>[] = []
 let createStatus = 201
@@ -22,27 +20,24 @@ afterEach(() => {
 })
 
 const mountView = async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const method = init?.method ?? 'GET'
-      if (url === '/v1/repos' && method === 'POST') {
-        bodies.push(JSON.parse(String(init?.body)))
-        return Promise.resolve(
-          createStatus === 201
-            ? json({ id: 'r', owner: 'alice', name: 'test-repo' }, 201)
-            : createStatus === 409
-              ? json({ code: 'repo_exists', message: 'x' }, 409)
-              : json(
-                  { code: 'invalid_branch_name', message: '"a..b" is not a valid branch name' },
-                  400,
-                ),
-        )
-      }
-      if (url === '/v1/me/orgs') return Promise.resolve(json([]))
-      return Promise.resolve(json([]))
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    if (url === '/v1/repos' && method === 'POST') {
+      bodies.push(JSON.parse(String(init?.body)))
+      return Promise.resolve(
+        createStatus === 201
+          ? json({ id: 'r', owner: 'alice', name: 'test-repo' }, 201)
+          : createStatus === 409
+            ? json({ code: 'repo_exists', message: 'x' }, 409)
+            : json(
+                { code: 'invalid_branch_name', message: '"a..b" is not a valid branch name' },
+                400,
+              ),
+      )
+    }
+    if (url === '/v1/me/orgs') return Promise.resolve(json([]))
+    return Promise.resolve(json([]))
+  })
   const router = makeRouter(createMemoryHistory())
   const w = mount(NewRepoView, {
     global: { plugins: [router], provide: { [sessionKey as symbol]: { user: ref('alice') } } },

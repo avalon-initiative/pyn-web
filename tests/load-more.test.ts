@@ -19,8 +19,8 @@ import RepoLocksView from '../src/views/RepoLocksView.vue'
 import ReposView from '../src/views/ReposView.vue'
 import WatchingView from '../src/views/WatchingView.vue'
 import { sampleRepos } from './fixtures/shell-data'
+import { jsonLater as json, stubFetch } from './helpers/http'
 
-const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)))
 const lock = (path: string, owner = 'alice') => ({
   path,
   owner,
@@ -117,17 +117,14 @@ describe('usePagedList', () => {
 describe('members', () => {
   it('follows every cursor of the paged member list', async () => {
     const urls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string) => {
-        urls.push(url)
-        return json(
-          url.includes('after=bo')
-            ? { members: [{ user: 'cy', role: 'reader', source: 'direct' }], next_after: null }
-            : { members: [{ user: 'bo', role: 'reader', source: 'direct' }], next_after: 'bo' },
-        )
-      }),
-    )
+    stubFetch((url: string) => {
+      urls.push(url)
+      return json(
+        url.includes('after=bo')
+          ? { members: [{ user: 'cy', role: 'reader', source: 'direct' }], next_after: null }
+          : { members: [{ user: 'bo', role: 'reader', source: 'direct' }], next_after: 'bo' },
+      )
+    })
     const all = await allMembers({ owner: 'a', name: 'b' })
     expect(all.map((m) => m.user)).toEqual(['bo', 'cy'])
     expect(urls).toEqual(['/v1/repos/a/b/members', '/v1/repos/a/b/members?after=bo'])
@@ -137,14 +134,11 @@ describe('members', () => {
 describe('branches page', () => {
   async function open(url: string) {
     const calls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((u: string) => {
-        calls.push(u)
-        if (u.includes('after=main')) return json({ branches: [branch('zeta')], next_after: null })
-        return json({ branches: [branch('main'), branch('alpha')], next_after: 'main' })
-      }),
-    )
+    stubFetch((u: string) => {
+      calls.push(u)
+      if (u.includes('after=main')) return json({ branches: [branch('zeta')], next_after: null })
+      return json({ branches: [branch('main'), branch('alpha')], next_after: 'main' })
+    })
     const router = makeRouter(createMemoryHistory())
     await router.push(url)
     const w = mount(RepoBranchesView, {
@@ -186,17 +180,14 @@ describe('branches page', () => {
 describe('locks pages', () => {
   async function openRepo(url: string) {
     const calls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((u: string) => {
-        calls.push(u)
-        return json(
-          u.includes('after=a.bin')
-            ? { locks: [lock('b.bin')], next_after: null }
-            : { locks: [lock('a.bin')], next_after: 'a.bin' },
-        )
-      }),
-    )
+    stubFetch((u: string) => {
+      calls.push(u)
+      return json(
+        u.includes('after=a.bin')
+          ? { locks: [lock('b.bin')], next_after: null }
+          : { locks: [lock('a.bin')], next_after: 'a.bin' },
+      )
+    })
     const router = makeRouter(createMemoryHistory())
     await router.push(url)
     const w = mount(RepoLocksView, {
@@ -231,18 +222,15 @@ describe('locks pages', () => {
 
   it('pages Your locks', async () => {
     const calls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((u: string) => {
-        calls.push(u)
-        const row = (path: string) => ({ ...lock(path), owner: 'alice', name: 'game' })
-        return json(
-          u.includes('after=')
-            ? { locks: [row('b.bin')], next_after: null }
-            : { locks: [row('a.bin')], next_after: 'acme/game/a.bin' },
-        )
-      }),
-    )
+    stubFetch((u: string) => {
+      calls.push(u)
+      const row = (path: string) => ({ ...lock(path), owner: 'alice', name: 'game' })
+      return json(
+        u.includes('after=')
+          ? { locks: [row('b.bin')], next_after: null }
+          : { locks: [row('a.bin')], next_after: 'acme/game/a.bin' },
+      )
+    })
     const w = mount(MyLocksView, { global: { provide: { [sessionKey as symbol]: session } } })
     await flushPromises()
     const page = () => w.findComponent(PynLocksPage)
@@ -260,17 +248,14 @@ describe('repository and watching lists', () => {
 
   it('pages the repositories', async () => {
     const calls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((u: string) => {
-        calls.push(u)
-        return json(
-          u.includes('after=')
-            ? { repos: [repoRow('b')], next_after: null }
-            : { repos: [repoRow('a')], next_after: 'alice/a' },
-        )
-      }),
-    )
+    stubFetch((u: string) => {
+      calls.push(u)
+      return json(
+        u.includes('after=')
+          ? { repos: [repoRow('b')], next_after: null }
+          : { repos: [repoRow('a')], next_after: 'alice/a' },
+      )
+    })
     const router = makeRouter(createMemoryHistory())
     await router.push('/_/repos')
     const w = mount(ReposView, {
@@ -293,17 +278,14 @@ describe('repository and watching lists', () => {
       level: 'all',
       updated_at: '2026-11-20T10:00:00Z',
     })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((u: string) => {
-        calls.push(u)
-        return json(
-          u.includes('before=')
-            ? { repos: [watched('b')], next_before: null }
-            : { repos: [watched('a')], next_before: 'cur' },
-        )
-      }),
-    )
+    stubFetch((u: string) => {
+      calls.push(u)
+      return json(
+        u.includes('before=')
+          ? { repos: [watched('b')], next_before: null }
+          : { repos: [watched('a')], next_before: 'cur' },
+      )
+    })
     const w = mount(WatchingView, { global: { provide: { [sessionKey as symbol]: session } } })
     await flushPromises()
     const list = () => w.findComponent(PynWatchedRepos)
@@ -323,27 +305,24 @@ describe('profile counts', () => {
       repo: { ...sampleRepos[0]!, owner: 'bob', name },
       starred_at: '2026-11-01T00:00:00Z',
     })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((u: string) => {
-        calls.push(u)
-        if (u.startsWith('/v1/users/ada/starred'))
-          return json(
-            u.includes('before=')
-              ? { repos: [star('b')], next_before: null }
-              : { repos: [star('a')], next_before: 'cur' },
-          )
-        return json({
-          user: 'ada',
-          created_at: '2026-01-01T00:00:00Z',
-          profile: {},
-          organizations: [],
-          repositories: [],
-          repository_count: 40,
-          starred_count: 75,
-        })
-      }),
-    )
+    stubFetch((u: string) => {
+      calls.push(u)
+      if (u.startsWith('/v1/users/ada/starred'))
+        return json(
+          u.includes('before=')
+            ? { repos: [star('b')], next_before: null }
+            : { repos: [star('a')], next_before: 'cur' },
+        )
+      return json({
+        user: 'ada',
+        created_at: '2026-01-01T00:00:00Z',
+        profile: {},
+        organizations: [],
+        repositories: [],
+        repository_count: 40,
+        starred_count: 75,
+      })
+    })
     const router = makeRouter(createMemoryHistory())
     await router.push('/ada/-/stars')
     const w = mount(OwnerView, {

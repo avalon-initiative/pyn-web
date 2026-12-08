@@ -7,9 +7,7 @@ import { makeRouter } from '../src/router'
 import { sessionKey } from '../src/state/context.state'
 import { resetUpdateNotice } from '../src/state/update-notice.state'
 import AdminView from '../src/views/AdminView.vue'
-
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
+import { jsonLater as json, stubFetch } from './helpers/http'
 
 const newer = {
   enabled: true,
@@ -22,14 +20,11 @@ const newer = {
 
 async function open(update: () => Promise<Response>, admin = true) {
   const fetched: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      fetched.push(url)
-      if (url.startsWith('/v1/admin/update')) return update()
-      return json({ entries: [], next_before: null })
-    }),
-  )
+  stubFetch((url: string) => {
+    fetched.push(url)
+    if (url.startsWith('/v1/admin/update')) return update()
+    return json({ entries: [], next_before: null })
+  })
   const router = makeRouter(createMemoryHistory())
   await router.push('/_/admin/audit')
   await router.isReady()

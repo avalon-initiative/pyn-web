@@ -9,6 +9,7 @@ import { orgKey, sessionKey } from '../src/state/context.state'
 import AdminAccessView from '../src/views/AdminAccessView.vue'
 import AdminTwoFactorView from '../src/views/AdminTwoFactorView.vue'
 import OrgMembersView from '../src/views/OrgMembersView.vue'
+import { stubFetch } from './helpers/http'
 
 const session = { user: ref('alice'), admin: ref(true), expire: vi.fn() }
 const org = {
@@ -26,10 +27,7 @@ describe('a view that cannot load', () => {
     ['two-factor requirement', AdminTwoFactorView],
     ['organization members', OrgMembersView],
   ] as [string, Component][])('says so for %s', async (_, view) => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Response.json({ code: 'error', message: 'it broke' }, { status: 500 })),
-    )
+    stubFetch(async () => Response.json({ code: 'error', message: 'it broke' }, { status: 500 }))
     const router = makeRouter(createMemoryHistory())
     const w = mount(view, {
       global: {

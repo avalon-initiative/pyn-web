@@ -6,6 +6,7 @@ import { ApiError } from '../src/api/client'
 import { sessionKey } from '../src/state/context.state'
 import { toEventTypeOptions, webhookError } from '../src/state/webhooks.state'
 import AdminWebhooksView from '../src/views/AdminWebhooksView.vue'
+import { json, stubFetch } from './helpers/http'
 
 const types = [
   { name: 'repository.created', description: 'A repository was created.' },
@@ -24,8 +25,6 @@ const hook = (over = {}) => ({
   updated_at: '2026-10-01T00:00:00Z',
   ...over,
 })
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 type Sent = { method: string; url: string; body: string }
 
@@ -92,14 +91,11 @@ describe('webhook forms with the server event types', () => {
       if (s.method === 'POST') return json({ webhook: hook(), secret: 'pyn_whsec_x' }, 201)
       return json({})
     }
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string, init: RequestInit) => {
-        const s = { method: init?.method ?? 'GET', url, body: String(init?.body ?? '') }
-        sent.push(s)
-        return handler(s)
-      }),
-    )
+    stubFetch(async (url: string, init: RequestInit) => {
+      const s = { method: init?.method ?? 'GET', url, body: String(init?.body ?? '') }
+      sent.push(s)
+      return handler(s)
+    })
   })
   afterEach(() => {
     vi.unstubAllGlobals()

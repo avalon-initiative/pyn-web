@@ -7,9 +7,9 @@ import { makeRouter } from '../src/router'
 import { sessionKey } from '../src/state/context.state'
 import AdminAnnouncementsView from '../src/views/AdminAnnouncementsView.vue'
 import AdminView from '../src/views/AdminView.vue'
+import { json, refuse, stubFetch } from './helpers/http'
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
-const fail = (status: number, code: string, message = code) => json({ code, message }, status)
+const fail = (status: number, code: string, message = code) => refuse(status, code, message)
 const note = (id: number) => ({
   id,
   title: `Note ${id}`,
@@ -21,14 +21,11 @@ const note = (id: number) => ({
 type Answer = (init?: RequestInit) => Response
 const calls: { key: string; body?: unknown }[] = []
 function stub(answers: Record<string, Answer>) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const key = `${init?.method ?? 'GET'} ${url}`
-      calls.push({ key, body: init?.body ? JSON.parse(String(init.body)) : undefined })
-      return Promise.resolve(answers[key]?.(init) ?? json({}, 404))
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? 'GET'} ${url}`
+    calls.push({ key, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+    return Promise.resolve(answers[key]?.(init) ?? json({}, 404))
+  })
 }
 
 const session = { [sessionKey as symbol]: { user: ref('root'), admin: ref(true), expire: vi.fn() } }

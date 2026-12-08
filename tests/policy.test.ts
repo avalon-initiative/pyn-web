@@ -8,6 +8,7 @@ import {
   usePolicyEditor,
 } from '../src/state/policy.state'
 import type { PolicyDeps } from '../src/state/policy.state'
+import { reply } from './helpers/http'
 
 const entry = (revision: number) => ({ revision, commit: `c${revision}` })
 
@@ -125,7 +126,6 @@ describe('policy editor state', () => {
 
 describe('policy api calls', () => {
   const r = { owner: 'o', name: 'n' }
-  const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
   afterEach(() => vi.unstubAllGlobals())
 
   const lastChange = { id: 2, commit: 'c2' }

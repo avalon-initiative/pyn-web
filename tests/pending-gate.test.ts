@@ -4,16 +4,14 @@ import {
   PynSignIn,
   PynTopBar,
 } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
 import { failure } from '../src/api/http'
-import { makeRouter } from '../src/router'
 import { onPendingDeletion } from '../src/state/pending.state'
 import { ownProfile } from '../src/state/own-profile.state'
+import { reply } from './helpers/http'
+import { mountApp } from './helpers/app'
 
-const reply = (status: number, body: unknown) =>
-  new Response(body === null ? null : JSON.stringify(body), { status })
 const refused = () =>
   reply(403, { code: 'account_pending_deletion', message: 'deletes on 2026-12-15' })
 const pending = {
@@ -40,12 +38,7 @@ const calls = (fn: ReturnType<typeof serve>, line: string) =>
   fn.mock.calls.filter((c) => `${c[1]?.method ?? 'GET'} ${c[0]}` === line).length
 
 async function open() {
-  const router = makeRouter(createMemoryHistory())
-  await router.push('/')
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w } = await mountApp('/')
   return w
 }
 
@@ -87,12 +80,7 @@ describe('pending-deletion gate', () => {
       ...base,
       'GET /v1/account/deletion': () => reply(200, { ...idle, window_days: 14 }),
     })
-    const router = makeRouter(createMemoryHistory())
-    await router.push('/_/settings/delete')
-    await router.isReady()
-    const { default: App } = await import('../src/App.vue')
-    const w = mount(App, { global: { plugins: [router] } })
-    await flushPromises()
+    const { w } = await mountApp('/_/settings/delete')
     expect(w.findComponent(PynAccountDelete).props('recoveryDays')).toBe(14)
     expect(calls(fn, 'GET /v1/account/deletion')).toBe(1)
   })

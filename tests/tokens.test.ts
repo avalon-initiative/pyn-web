@@ -4,9 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { sessionKey } from '../src/state/context.state'
 import TokensView from '../src/views/TokensView.vue'
-
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
+import { jsonLater as json, stubFetch } from './helpers/http'
 
 const info = (id: string, owner = 'ann') => ({
   id,
@@ -26,28 +24,25 @@ describe('TokensView', () => {
 
   const stub = () => {
     calls.length = 0
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((path: string, init: RequestInit = {}) => {
-        const method = init.method ?? 'GET'
-        calls.push({
-          url: path,
-          method,
-          body: init.body ? JSON.parse(String(init.body)) : undefined,
-        })
-        if (path === '/v1/tokens' && method === 'GET') return json([info('t1')])
-        if (path === '/v1/tokens' && method === 'POST')
-          return json({ token: 'pyn_secret', info: info('t2') }, 201)
-        if (path.startsWith('/v1/tokens/') && method === 'DELETE')
-          return Promise.resolve(new Response(null, { status: 204 }))
-        if (path === '/v1/me/orgs') return json([{ name: 'acme', role: 'owner' }])
-        if (path === '/v1/repos?owner=ann')
-          return json({ repos: [repo('ann', 'game')], next_after: null })
-        if (path === '/v1/repos?owner=acme')
-          return json({ repos: [repo('acme', 'tools')], next_after: null })
-        return json({ error: 'unexpected' }, 404)
-      }),
-    )
+    stubFetch((path: string, init: RequestInit = {}) => {
+      const method = init.method ?? 'GET'
+      calls.push({
+        url: path,
+        method,
+        body: init.body ? JSON.parse(String(init.body)) : undefined,
+      })
+      if (path === '/v1/tokens' && method === 'GET') return json([info('t1')])
+      if (path === '/v1/tokens' && method === 'POST')
+        return json({ token: 'pyn_secret', info: info('t2') }, 201)
+      if (path.startsWith('/v1/tokens/') && method === 'DELETE')
+        return Promise.resolve(new Response(null, { status: 204 }))
+      if (path === '/v1/me/orgs') return json([{ name: 'acme', role: 'owner' }])
+      if (path === '/v1/repos?owner=ann')
+        return json({ repos: [repo('ann', 'game')], next_after: null })
+      if (path === '/v1/repos?owner=acme')
+        return json({ repos: [repo('acme', 'tools')], next_after: null })
+      return json({ error: 'unexpected' }, 404)
+    })
   }
 
   const open = async () => {

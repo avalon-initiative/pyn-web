@@ -22,8 +22,8 @@ import { sessionOrgs } from '../src/state/session-data.state'
 import DashboardView from '../src/views/DashboardView.vue'
 import { orgs } from './fixtures/org-data'
 import { sampleRepos } from './fixtures/shell-data'
+import { json, stubFetch } from './helpers/http'
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const NOTE = {
   id: 7,
   title: 'Maintenance on Sunday',
@@ -60,14 +60,11 @@ function stub(over: Answers = {}) {
     'GET /v1/me/activity?limit=10': () => json({ entries: [act(9)], next_before: null }),
     ...over,
   }
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const key = `${init?.method ?? 'GET'} ${url}`
-      calls.push(key)
-      return Promise.resolve(answers[key]?.() ?? json([]))
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? 'GET'} ${url}`
+    calls.push(key)
+    return Promise.resolve(answers[key]?.() ?? json([]))
+  })
 }
 
 const mountNow = (router = makeRouter(createMemoryHistory())) =>

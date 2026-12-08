@@ -1,9 +1,7 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PynRepoLanding, PynTopBar } from '@avalon-initiative/pyn-common-ui'
-import { createMemoryHistory } from 'vue-router'
-import { makeRouter } from '../src/router'
 import { clearSessionData } from '../src/state/session-data.state'
 import { resetTopBar } from '../src/state/top-bar.state'
 import {
@@ -15,9 +13,8 @@ import {
 } from '../src/state/palette.state'
 import { orgs } from './fixtures/org-data'
 import { sampleRepos } from './fixtures/shell-data'
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+import { json, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 const file = (path: string, revision: number | null = 1) => ({ path, mode: 'shared', revision })
 
@@ -66,13 +63,10 @@ beforeEach(() => {
   calls = []
   clearSessionData()
   resetTopBar()
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      calls.push(url)
-      return Promise.resolve(server(url))
-    }),
-  )
+  stubFetch((url: string) => {
+    calls.push(url)
+    return Promise.resolve(server(url))
+  })
 })
 afterEach(() => {
   apps.forEach((a) => a.unmount())
@@ -83,12 +77,8 @@ afterEach(() => {
 })
 
 async function openApp(path = '/') {
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { attachTo: document.body, global: { plugins: [router] } })
+  const { w, router } = await mountApp(path, document.body)
   apps.push(w as unknown as VueWrapper)
-  await flushPromises()
   await flushPromises()
   return { w, router }
 }

@@ -1,14 +1,11 @@
 import { PynBranchBar, PynBranchCompare, PynBranchPicker } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
-import { makeRouter } from '../src/router'
 import { FOCUS_GAP_MS } from '../src/state/refresh.state'
 import { repo as repoInfo, rootListing, summary } from './fixtures/landing-data'
-
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
+import { jsonLater as json, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 const branch = (name: string, isDefault = false, updated_at?: string) => ({
   name,
@@ -43,32 +40,29 @@ const comparison = (over: Record<string, unknown> = {}) => ({
 })
 
 function stubServer(calls: string[], compare: () => Promise<Response>) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      calls.push(url)
-      const [path] = url.split('?')
-      if (url.includes('ref=gone')) return json({ code: 'ref_not_found', message: 'x' }, 404)
-      if (path === '/v1/session')
-        return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
-      if (path === '/v1/setup') return json({ initialised: true })
-      if (path === '/v1/me') return json({ user: 'bob', admin: false })
-      if (path === '/v1/server') return json({ version: '0', revision: 'x' })
-      if (path === '/v1/repos/acme/game') return json(repo)
-      if (path === '/v1/repos/acme/game/me') return json({ permissions: ['read', 'lock'] })
-      if (path === '/v1/repos/acme/game/branches')
-        return json({
-          branches: [branch('main', true, '2026-10-02T09:00:00Z'), branch('feature')],
-          next_after: null,
-        })
-      if (path === '/v1/repos/acme/game/compare') return compare()
-      if (path === '/v1/repos/acme/game/tree') return json(rootListing)
-      if (path === '/v1/repos/acme/game/summary') return json(summary)
-      if (path === '/v1/orgs/acme') return json({ code: 'org_not_found' }, 404)
-      if (path.startsWith('/v1/owners/')) return json({ frozen: false })
-      return json({ code: 'not_found', message: 'x' }, 404)
-    }),
-  )
+  stubFetch((url: string) => {
+    calls.push(url)
+    const [path] = url.split('?')
+    if (url.includes('ref=gone')) return json({ code: 'ref_not_found', message: 'x' }, 404)
+    if (path === '/v1/session')
+      return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
+    if (path === '/v1/setup') return json({ initialised: true })
+    if (path === '/v1/me') return json({ user: 'bob', admin: false })
+    if (path === '/v1/server') return json({ version: '0', revision: 'x' })
+    if (path === '/v1/repos/acme/game') return json(repo)
+    if (path === '/v1/repos/acme/game/me') return json({ permissions: ['read', 'lock'] })
+    if (path === '/v1/repos/acme/game/branches')
+      return json({
+        branches: [branch('main', true, '2026-10-02T09:00:00Z'), branch('feature')],
+        next_after: null,
+      })
+    if (path === '/v1/repos/acme/game/compare') return compare()
+    if (path === '/v1/repos/acme/game/tree') return json(rootListing)
+    if (path === '/v1/repos/acme/game/summary') return json(summary)
+    if (path === '/v1/orgs/acme') return json({ code: 'org_not_found' }, 404)
+    if (path.startsWith('/v1/owners/')) return json({ frozen: false })
+    return json({ code: 'not_found', message: 'x' }, 404)
+  })
 }
 
 const mounted: VueWrapper[] = []
@@ -76,13 +70,8 @@ const mounted: VueWrapper[] = []
 async function open(path: string, compare: () => Promise<Response> = () => json(comparison())) {
   const calls: string[] = []
   stubServer(calls, compare)
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
+  const { w, router } = await mountApp(path)
   mounted.push(w)
-  await flushPromises()
   await flushPromises()
   return { w, router, calls }
 }

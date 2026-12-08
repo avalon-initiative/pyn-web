@@ -1,13 +1,10 @@
 import { PynBranchPicker, PynViewSummary } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
 import { fetchContent, fetchHistory, fetchTree } from '../src/api/repos'
-import { makeRouter } from '../src/router'
 import { repo as repoInfo, rootEntries, rootListing, summary } from './fixtures/landing-data'
-
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
+import { jsonLater as json, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 const branch = (name: string, isDefault = false) => ({
   name,
@@ -20,48 +17,40 @@ const branch = (name: string, isDefault = false) => ({
 const repo = { ...repoInfo, owner: 'acme', name: 'game' }
 
 function stubServer(calls: string[]) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      calls.push(url)
-      const [path] = url.split('?')
-      if (url.includes('ref=gone')) return json({ code: 'ref_not_found', message: 'x' }, 404)
-      if (path === '/v1/session')
-        return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
-      if (path === '/v1/setup') return json({ initialised: true })
-      if (path === '/v1/me') return json({ user: 'bob', admin: false })
-      if (path === '/v1/server') return json({ version: '0', revision: 'x' })
-      if (path === '/v1/repos/acme/game') return json(repo)
-      if (path === '/v1/repos/acme/game/me') return json({ permissions: ['read', 'lock'] })
-      if (path === '/v1/repos/acme/game/branches')
-        return json({ branches: [branch('main', true), branch('feature')], next_after: null })
-      if (path === '/v1/repos/acme/game/tree')
-        return json(
-          url.includes('path=dir')
-            ? {
-                path: 'dir',
-                entries: [{ ...rootEntries[3], name: 'pic.png', path: 'dir/pic.png' }],
-              }
-            : rootListing,
-        )
-      if (path === '/v1/repos/acme/game/summary') return json(summary)
-      if (path === '/v1/repos/acme/game/history') return json({ revisions: [], next_cursor: null })
-      if (path === '/v1/orgs/acme') return json({ code: 'org_not_found' }, 404)
-      if (path.startsWith('/v1/owners/')) return json({ frozen: false })
-      return json({ code: 'not_found', message: 'x' }, 404)
-    }),
-  )
+  stubFetch((url: string) => {
+    calls.push(url)
+    const [path] = url.split('?')
+    if (url.includes('ref=gone')) return json({ code: 'ref_not_found', message: 'x' }, 404)
+    if (path === '/v1/session')
+      return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
+    if (path === '/v1/setup') return json({ initialised: true })
+    if (path === '/v1/me') return json({ user: 'bob', admin: false })
+    if (path === '/v1/server') return json({ version: '0', revision: 'x' })
+    if (path === '/v1/repos/acme/game') return json(repo)
+    if (path === '/v1/repos/acme/game/me') return json({ permissions: ['read', 'lock'] })
+    if (path === '/v1/repos/acme/game/branches')
+      return json({ branches: [branch('main', true), branch('feature')], next_after: null })
+    if (path === '/v1/repos/acme/game/tree')
+      return json(
+        url.includes('path=dir')
+          ? {
+              path: 'dir',
+              entries: [{ ...rootEntries[3], name: 'pic.png', path: 'dir/pic.png' }],
+            }
+          : rootListing,
+      )
+    if (path === '/v1/repos/acme/game/summary') return json(summary)
+    if (path === '/v1/repos/acme/game/history') return json({ revisions: [], next_cursor: null })
+    if (path === '/v1/orgs/acme') return json({ code: 'org_not_found' }, 404)
+    if (path.startsWith('/v1/owners/')) return json({ frozen: false })
+    return json({ code: 'not_found', message: 'x' }, 404)
+  })
 }
 
 async function open(path: string, attachTo?: HTMLElement) {
   const calls: string[] = []
   stubServer(calls)
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { attachTo, global: { plugins: [router] } })
-  await flushPromises()
+  const { w, router } = await mountApp(path, attachTo)
   await flushPromises()
   return { w, router, calls }
 }
@@ -222,13 +211,10 @@ describe('branch-aware file page', () => {
 describe('branch-aware requests', () => {
   it('pass the ref to the tree, content and history reads, and omit it when absent', async () => {
     const calls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string) => {
-        calls.push(url)
-        return json({ path: '', entries: [], revisions: [], next_cursor: null })
-      }),
-    )
+    stubFetch((url: string) => {
+      calls.push(url)
+      return json({ path: '', entries: [], revisions: [], next_cursor: null })
+    })
     const r = { owner: 'acme', name: 'game' }
     await fetchTree(r, 'src', 'feature')
     await fetchContent(r, 'a.txt', 100, undefined, 'feature')

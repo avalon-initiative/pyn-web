@@ -11,14 +11,12 @@ import type { RepoDetails } from '../src/types/repo.types'
 import ExploreView from '../src/views/ExploreView.vue'
 import RepoGeneralView from '../src/views/RepoGeneralView.vue'
 import { sampleRepos } from './fixtures/shell-data'
+import { json } from './helpers/http'
 
 const r = { owner: 'alice', name: 'castle-quest' }
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 255, 13, 10])
 const icon = '/v1/repos/alice/castle-quest/icon?v=0123456789abcdef'
 const base: RepoDetails = sampleRepos[0]!
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 function stub(res: (url: string, init?: RequestInit) => Response) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => res(url, init))

@@ -5,9 +5,7 @@ import { createPynApp } from '../src/index'
 import { makeRouter } from '../src/router'
 import { openSignedOut } from '../src/state/sign-in.state'
 import { COMMUNITY_FILES, REPOSITORIES } from '../src/state/site.state'
-
-const reply = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+import { reply, stubFetch } from './helpers/http'
 
 // No session, on a server in private access mode.
 const privateSignedOut = (url: string): Response => {
@@ -18,10 +16,7 @@ const privateSignedOut = (url: string): Response => {
 }
 
 async function open(path: string) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => Promise.resolve(privateSignedOut(url))),
-  )
+  stubFetch((url: string) => Promise.resolve(privateSignedOut(url)))
   const history = createMemoryHistory()
   history.replace(path)
   const el = document.createElement('div')

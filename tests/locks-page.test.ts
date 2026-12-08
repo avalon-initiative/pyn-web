@@ -8,6 +8,7 @@ import { repoKey, sessionKey } from '../src/state/context.state'
 import MyLocksView from '../src/views/MyLocksView.vue'
 import RepoLocksView from '../src/views/RepoLocksView.vue'
 import { LEASE_LIMIT_NOTE } from '../src/state/my-locks.state'
+import { jsonLater as json, stubFetch } from './helpers/http'
 
 const lock = (path: string, owner: string) => ({
   path,
@@ -15,7 +16,6 @@ const lock = (path: string, owner: string) => ({
   acquired_at: '2026-10-08T10:00:00Z',
   expires_at: '2099-10-08T18:00:00Z',
 })
-const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)))
 const refused = (code: string, status = 409) =>
   Promise.resolve(new Response(JSON.stringify({ code, message: 'x' }), { status }))
 
@@ -24,17 +24,14 @@ afterEach(() => vi.unstubAllGlobals())
 describe('repository locks page', () => {
   async function open(url = '/acme/game/locks') {
     const calls: { url: string; method?: string; body?: string }[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((u: string, init?: RequestInit) => {
-        calls.push({ url: u, method: init?.method, body: init?.body as string | undefined })
-        return json(
-          init?.method === 'POST'
-            ? {}
-            : { locks: [lock('a.umap', 'alice'), lock('b.umap', 'bob')], next_after: null },
-        )
-      }),
-    )
+    stubFetch((u: string, init?: RequestInit) => {
+      calls.push({ url: u, method: init?.method, body: init?.body as string | undefined })
+      return json(
+        init?.method === 'POST'
+          ? {}
+          : { locks: [lock('a.umap', 'alice'), lock('b.umap', 'bob')], next_after: null },
+      )
+    })
     const router = makeRouter(createMemoryHistory())
     await router.push(url)
     const w = mount(RepoLocksView, {
@@ -87,23 +84,20 @@ describe('repository locks page', () => {
 
   it('turns on bulk selection and releases each chosen lock once, reporting failures per row', async () => {
     const calls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((u: string, init?: RequestInit) => {
-        if (init?.method !== 'POST')
-          return json({
-            locks: [lock('a.umap', 'alice'), lock('c.umap', 'alice')],
-            next_after: null,
-          })
-        const path = JSON.parse(init.body as string).path
-        calls.push(path)
-        return path === 'c.umap'
-          ? Promise.resolve(
-              new Response(JSON.stringify({ code: 'not_found', message: 'gone' }), { status: 404 }),
-            )
-          : json({})
-      }),
-    )
+    stubFetch((u: string, init?: RequestInit) => {
+      if (init?.method !== 'POST')
+        return json({
+          locks: [lock('a.umap', 'alice'), lock('c.umap', 'alice')],
+          next_after: null,
+        })
+      const path = JSON.parse(init.body as string).path
+      calls.push(path)
+      return path === 'c.umap'
+        ? Promise.resolve(
+            new Response(JSON.stringify({ code: 'not_found', message: 'gone' }), { status: 404 }),
+          )
+        : json({})
+    })
     const router = makeRouter(createMemoryHistory())
     await router.push('/acme/game/locks')
     const w = mount(RepoLocksView, {
@@ -138,18 +132,15 @@ describe('repository locks page', () => {
 describe('renewing on the repository locks page', () => {
   async function open(renew: () => Promise<Response>, frozen = false) {
     const posts: { url: string; body: unknown }[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((u: string, init?: RequestInit) => {
-        if (init?.method !== 'POST')
-          return json({
-            locks: [lock('a.umap', 'alice'), lock('b.umap', 'alice')],
-            next_after: null,
-          })
-        posts.push({ url: u, body: JSON.parse(init.body as string) })
-        return renew()
-      }),
-    )
+    stubFetch((u: string, init?: RequestInit) => {
+      if (init?.method !== 'POST')
+        return json({
+          locks: [lock('a.umap', 'alice'), lock('b.umap', 'alice')],
+          next_after: null,
+        })
+      posts.push({ url: u, body: JSON.parse(init.body as string) })
+      return renew()
+    })
     const router = makeRouter(createMemoryHistory())
     await router.push('/acme/game/locks')
     const w = mount(RepoLocksView, {
@@ -207,14 +198,11 @@ describe('renewing on the repository locks page', () => {
 describe('personal locks page', () => {
   it('lists the held locks as rows with their repository and releases one', async () => {
     const calls: { url: string; body?: string }[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((u: string, init?: RequestInit) => {
-        calls.push({ url: u, body: init?.body as string | undefined })
-        if (init?.method === 'POST') return json({})
-        return json({ locks: [{ ...lock('hero.png', 'acme'), name: 'game' }], next_after: null })
-      }),
-    )
+    stubFetch((u: string, init?: RequestInit) => {
+      calls.push({ url: u, body: init?.body as string | undefined })
+      if (init?.method === 'POST') return json({})
+      return json({ locks: [{ ...lock('hero.png', 'acme'), name: 'game' }], next_after: null })
+    })
     const router = makeRouter(createMemoryHistory())
     await router.push('/_/locks')
     const w = mount(MyLocksView, {
@@ -243,22 +231,19 @@ describe('personal locks page', () => {
 
   it('releases the chosen locks once each from the bulk bar', async () => {
     const posts: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((u: string, init?: RequestInit) => {
-        if (init?.method === 'POST') {
-          posts.push(`${u} ${init.body}`)
-          return json({})
-        }
-        return json({
-          locks: [
-            { ...lock('a.png', 'acme'), name: 'game' },
-            { ...lock('b.png', 'acme'), name: 'game' },
-          ],
-          next_after: null,
-        })
-      }),
-    )
+    stubFetch((u: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posts.push(`${u} ${init.body}`)
+        return json({})
+      }
+      return json({
+        locks: [
+          { ...lock('a.png', 'acme'), name: 'game' },
+          { ...lock('b.png', 'acme'), name: 'game' },
+        ],
+        next_after: null,
+      })
+    })
     const router = makeRouter(createMemoryHistory())
     await router.push('/_/locks')
     const w = mount(MyLocksView, {
@@ -280,24 +265,21 @@ describe('personal locks page', () => {
 
   it('renews a held lock and notes one the lease limit holds back', async () => {
     const posts: { url: string; body: unknown }[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((u: string, init?: RequestInit) => {
-        if (init?.method !== 'POST')
-          return json({
-            locks: [
-              { ...lock('a.png', 'acme'), name: 'game' },
-              { ...lock('b.png', 'acme'), name: 'game' },
-            ],
-            next_after: null,
-          })
-        const body = JSON.parse(init.body as string)
-        posts.push({ url: u, body })
-        return body.paths[0] === 'b.png'
-          ? refused('lease_limit_reached')
-          : json({ renewed: [], at_limit: [] })
-      }),
-    )
+    stubFetch((u: string, init?: RequestInit) => {
+      if (init?.method !== 'POST')
+        return json({
+          locks: [
+            { ...lock('a.png', 'acme'), name: 'game' },
+            { ...lock('b.png', 'acme'), name: 'game' },
+          ],
+          next_after: null,
+        })
+      const body = JSON.parse(init.body as string)
+      posts.push({ url: u, body })
+      return body.paths[0] === 'b.png'
+        ? refused('lease_limit_reached')
+        : json({ renewed: [], at_limit: [] })
+    })
     const router = makeRouter(createMemoryHistory())
     await router.push('/_/locks')
     const w = mount(MyLocksView, {

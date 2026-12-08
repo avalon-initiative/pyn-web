@@ -12,6 +12,7 @@ import { makeRouter } from '../src/router'
 import { commitPath } from '../src/state/commit.state'
 import { repoKey } from '../src/state/context.state'
 import RepoCommitView from '../src/views/RepoCommitView.vue'
+import { stubFetch } from './helpers/http'
 
 const id = 'a1b2c3d4e5'.repeat(4)
 const parent = 'p'.repeat(40)
@@ -64,14 +65,11 @@ type Reply = (url: string) => { status?: number; body: unknown }
 
 async function mountAt(url: string, reply: Reply) {
   const calls: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((u: string) => {
-      calls.push(u)
-      const { status = 200, body } = reply(u)
-      return Promise.resolve(new Response(JSON.stringify(body), { status }))
-    }),
-  )
+  stubFetch((u: string) => {
+    calls.push(u)
+    const { status = 200, body } = reply(u)
+    return Promise.resolve(new Response(JSON.stringify(body), { status }))
+  })
   const router = makeRouter(createMemoryHistory())
   await router.push(url)
   const w = mount(RepoCommitView, {

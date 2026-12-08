@@ -30,6 +30,7 @@ import { makeRouter } from '../src/router'
 import { hashId, scrollToHash } from '../src/state/hash.state'
 import { codeText, fileEntry, imageSrc, lockedEntry, readmeText } from './fixtures/file-data'
 import { now, repo, rootEntries, rootListing, summary } from './fixtures/landing-data'
+import { stubFetch } from './helpers/http'
 
 const r = { owner: 'acme', name: 'castle-quest' }
 const bytes = (s: string) => new TextEncoder().encode(s)
@@ -204,10 +205,7 @@ describe('content api', () => {
     )
 
   it('reads a whole small file', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => stream('hello ', 'world')),
-    )
+    stubFetch(async () => stream('hello ', 'world'))
     const got = await fetchContent(r, 'a.txt', 100)
     expect(new TextDecoder().decode(got.bytes)).toBe('hello world')
     expect(got.truncated).toBe(false)
@@ -223,14 +221,11 @@ describe('content api', () => {
   })
 
   it('throws the server error', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(JSON.stringify({ code: 'revision_not_found', message: 'no' }), {
-            status: 404,
-          }),
-      ),
+    stubFetch(
+      async () =>
+        new Response(JSON.stringify({ code: 'revision_not_found', message: 'no' }), {
+          status: 404,
+        }),
     )
     await expect(fetchContent(r, 'a.txt', 10)).rejects.toMatchObject({
       status: 404,

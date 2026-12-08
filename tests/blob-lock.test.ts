@@ -6,8 +6,8 @@ import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { repoKey, sessionKey } from '../src/state/context.state'
 import RepoBlobView from '../src/views/RepoBlobView.vue'
+import { jsonLater as json, stubFetch } from './helpers/http'
 
-const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)))
 const entry = {
   name: 'a.bin',
   path: 'a.bin',
@@ -41,27 +41,24 @@ async function open(
   } = {},
 ) {
   const calls: { url: string; body?: string }[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      calls.push({ url, body: init?.body as string | undefined })
-      if (url.includes('/tree')) return json({ path: '', entries: [entry] })
-      if (url.includes('/policy')) return json({ paths: [] })
-      if (url.includes('/content')) return Promise.resolve(new Response(new Uint8Array([1])))
-      if (url.endsWith('/checkout')) return lockReply()
-      if (url.endsWith('/release'))
-        return shared.releaseReply?.() ?? Promise.resolve(new Response(null, { status: 204 }))
-      if (url.endsWith('/locks/summary')) return json({ live: (shared.live ?? []).length })
-      if (url.includes('/locks?path='))
-        return json({
-          locks: (shared.live ?? []).filter((l) =>
-            url.includes(`path=${(l as { path: string }).path}&`),
-          ),
-          next_after: null,
-        })
-      return json({})
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    calls.push({ url, body: init?.body as string | undefined })
+    if (url.includes('/tree')) return json({ path: '', entries: [entry] })
+    if (url.includes('/policy')) return json({ paths: [] })
+    if (url.includes('/content')) return Promise.resolve(new Response(new Uint8Array([1])))
+    if (url.endsWith('/checkout')) return lockReply()
+    if (url.endsWith('/release'))
+      return shared.releaseReply?.() ?? Promise.resolve(new Response(null, { status: 204 }))
+    if (url.endsWith('/locks/summary')) return json({ live: (shared.live ?? []).length })
+    if (url.includes('/locks?path='))
+      return json({
+        locks: (shared.live ?? []).filter((l) =>
+          url.includes(`path=${(l as { path: string }).path}&`),
+        ),
+        next_after: null,
+      })
+    return json({})
+  })
   const router = makeRouter(createMemoryHistory())
   await router.push(at)
   const w = mount(RepoBlobView, {
