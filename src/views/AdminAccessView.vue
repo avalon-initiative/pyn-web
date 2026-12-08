@@ -11,19 +11,22 @@ import { computed, onMounted, ref } from 'vue'
 import {
   fetchAccessMode,
   fetchAdminSettings,
+  fetchRegistrationSettings,
   sendTestEmail,
   setAccessMode,
   setRegistrationMode,
 } from '../api/admin'
 import { fetchRegistration } from '../api/auth'
 import { useAction } from '../state/action.state'
-import { accessChecklist, openProtections } from '../state/access.state'
+import { accessChecklist, signUpProtections } from '../state/access.state'
 import type { AccessMode, RegistrationMode } from '@avalon-initiative/pyn-common-ui'
 import type { RegistrationInfo } from '../types/auth.types'
 import type { AdminSettings, ServerSetup } from '../types/admin.types'
 
 const setup = ref<ServerSetup | null>(null)
 const registration = ref<RegistrationInfo | null>(null)
+// Whether `registration` came from the administrator endpoint.
+const configured = ref(false)
 const emailSettings = ref<AdminSettings['email'] | null>(null)
 const load = useAction()
 const save = useAction()
@@ -34,16 +37,22 @@ const testResult = ref<{ delivered: boolean; error: string | null } | null>(null
 const checklist = computed(() =>
   setup.value ? accessChecklist(setup.value, registration.value) : [],
 )
-const protections = computed(() => openProtections(registration.value))
+const protections = computed(() => signUpProtections(registration.value, configured.value))
 
 const readEmail = async () => {
   emailSettings.value = (await fetchAdminSettings().catch(() => null))?.email ?? null
 }
 
+const readRegistration = async () => {
+  const settings = await fetchRegistrationSettings().catch(() => null)
+  configured.value = !!settings
+  registration.value = settings ?? (await fetchRegistration().catch(() => null))
+}
+
 onMounted(() =>
   load.attempt(async () => {
     setup.value = await fetchAccessMode()
-    registration.value = await fetchRegistration().catch(() => null)
+    await readRegistration()
     await readEmail()
   }),
 )

@@ -77,8 +77,9 @@ The **Server access** page also sets who can create an account, separately from 
 **open**, **invite only** or **closed**. A public server that is invite only is a valid combination. Opening
 registration asks you to confirm.
 
-While registration is open the page shows whether sign-up has email verification and administrator approval, and warns
-when it has neither. Both are settings of the server itself, not changed here. See
+The page shows whether sign-up has email verification and administrator approval, in every mode, so they can be checked
+before registration is opened, and warns when sign-up has neither. A server that predates this reports them only while
+registration is open. Both are settings of the server itself, not changed here. See
 [joining a server](https://docs.pynlab.cloud/server/latest/concepts/access/joining#joining-a-server).
 
 ## Audit log
