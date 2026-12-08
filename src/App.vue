@@ -48,7 +48,7 @@ import {
   accessEnded,
   acting,
   announceAccessChange,
-  checkAccessSession,
+  checkIdentity,
   clearActing,
   closedPath,
   closedToSession,
@@ -266,7 +266,7 @@ function setTheme(choice: ThemeChoice) {
 
 /** Loads the page again, so it shows whoever the browser now is. */
 const reload = () => reloadAt(window.location.href)
-const verifyIdentity = () => checkAccessSession(fetchMe, reload)
+const verifyIdentity = () => checkIdentity(fetchMe, () => user.value, reload)
 
 function startRefreshes() {
   // Catches a tab that missed another tab's announcement.
@@ -388,6 +388,12 @@ async function leaveAccess() {
 
 const beginSession = (s: Session) => begin(s.user, s.password_change_required === true)
 
+/** A sign-in made on this page, which the other tabs have to follow. */
+function signedIn(s: Session) {
+  announceAccessChange()
+  return beginSession(s)
+}
+
 const typedName = ref('')
 async function attempt(action: () => Promise<void>) {
   busy.value = true
@@ -445,7 +451,7 @@ const submitSignIn = (form: SignInForm) =>
   attempt(async () => {
     pendingUser.value = form.username
     try {
-      await beginSession(await signIn(form))
+      await signedIn(await signIn(form))
       rememberUser(form.username, remember.value)
     } catch (e) {
       if (!needsSecondFactor(e)) throw e
@@ -456,7 +462,7 @@ const submitSignIn = (form: SignInForm) =>
 const submitChallenge = (second: SecondFactorForm) =>
   attempt(async () => {
     if (!challenge.value) return
-    await beginSession(await signIn(challenge.value, second.code.trim()))
+    await signedIn(await signIn(challenge.value, second.code.trim()))
     rememberUser(challenge.value.username, remember.value)
     challenge.value = null
   })
@@ -482,7 +488,7 @@ const signInWithPasskey = () =>
         staySignedIn.value,
       )
       challenge.value = null
-      await beginSession(session)
+      await signedIn(session)
     }),
   )
 
@@ -528,7 +534,7 @@ const join = (form: RegisterForm) =>
     const named = { ...form, username: typedName.value }
     pendingUser.value = named.username
     const { status } = await register(named)
-    if (status === 'active') await beginSession(await signIn(named))
+    if (status === 'active') await signedIn(await signIn(named))
     else
       notice.value = {
         status: status === 'disabled' ? 'account_disabled' : status,
@@ -558,13 +564,13 @@ function dismissNotice() {
 
 /** Drops everything of the ended session and loads `path` as a new page. */
 function forget(path: string) {
+  announceAccessChange()
   expire()
   reloadAt(router.resolve(path).href)
 }
 
 const signOutError = ref('')
 async function leave() {
-  const wasActing = isActing()
   signOutError.value = ''
   try {
     await signOut()
@@ -575,7 +581,6 @@ async function leave() {
       return
     }
   }
-  if (wasActing) announceAccessChange()
   forget(props.home ? '/' : LOGIN_PATH)
 }
 

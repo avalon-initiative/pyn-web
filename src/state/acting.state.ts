@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import type { ActiveAccessSession } from '@avalon-initiative/pyn-common-ui'
+import { ApiError } from '../api/client'
 import { setAccessToken } from './csrf.state'
 
 /** The access session this page shows: the account acted as and the session; null otherwise. */
@@ -52,13 +53,21 @@ export function onAccessChange(handler: (() => void) | null) {
   if (channel) channel.onmessage = handler
 }
 
-/** Calls `changed` when `GET /v1/me` reports another access session than this page shows. */
-export async function checkAccessSession(
-  read: () => Promise<{ access_session?: { id: string } | null }>,
+/** Calls `changed` when `GET /v1/me` reports no session, or another account or access session than the
+ *  page shows. `shown` is read after the answer and is empty once the page has no account. */
+export async function checkIdentity(
+  read: () => Promise<{ user: string; access_session?: { id: string } | null }>,
+  shown: () => string,
   changed: () => void,
 ) {
-  const seen = (await read()).access_session?.id ?? null
-  if (seen !== (acting.value?.session.id ?? null)) changed()
+  const me = await read().catch((e) => {
+    if (e instanceof ApiError && e.status === 401) return null
+    throw e
+  })
+  const user = shown()
+  if (!user) return
+  const session = me?.access_session?.id ?? null
+  if (me?.user !== user || session !== (acting.value?.session.id ?? null)) changed()
 }
 
 // Account, organization, server administration and creation pages: the server refuses all of them to a session.
