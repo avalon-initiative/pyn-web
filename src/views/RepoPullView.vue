@@ -11,6 +11,7 @@ import type { PullTab } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject } from 'vue'
 import { useRoute } from 'vue-router'
 import {
+  allReviewerCandidates,
   closePull,
   commentPull,
   createThread,
@@ -108,6 +109,7 @@ const {
 } = usePullPage({
   api: {
     allMembers,
+    allReviewerCandidates,
     closePull,
     commentPull,
     createThread,
