@@ -359,7 +359,8 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    get?: never
+    /** Get who can create an account and how sign-up is protected */
+    get: operations['registration_settings']
     /** Set who can create an account */
     put: operations['set_registration_mode']
     post?: never
@@ -1040,6 +1041,23 @@ export interface paths {
     }
     /** List your activity feed */
     get: operations['my_activity']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/me/audit/verify': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Verify your account's security log */
+    get: operations['my_verify_audit']
     put?: never
     post?: never
     delete?: never
@@ -4727,6 +4745,11 @@ export interface components {
       /** @description One line, at most 350 characters; blank means none. */
       description?: string | null
       /**
+       * @description `pyn.toml` text for importing history: it replaces the server's initial policy until the default branch has a
+       *     `.pyn/pyn.toml`. Needs `starter_policy` `false`.
+       */
+      import_policy?: string | null
+      /**
        * Format: int32
        * @description Defaults to 8.
        */
@@ -5308,7 +5331,7 @@ export interface components {
       repo: string
       repo_id: string
     }
-    /** @description `lock.expired`: a lease had lapsed when the path was locked again; observed lazily, not at the expiry instant. */
+    /** @description `lock.expired`: a lease ran out. A periodic sweep raises it, or a new lock on the path if that comes first. */
     LockExpiredData: {
       /**
        * Format: date-time
@@ -6627,11 +6650,11 @@ export interface components {
       user: string
     }
     RegistrationInfo: {
-      /** @description With `open` registration: an administrator approves each new account after it is verified. */
+      /** @description With `open` registration: an administrator approves each new account after it is verified. Reported as above. */
       approval?: boolean
       /**
        * @description With `open` registration: sign-up needs an email address, and the account stays inactive until its
-       *     link is followed.
+       *     link is followed. `/v1/registration` reports false in other modes; `/v1/admin/registration` does not.
        */
       email_verification?: boolean
       registration: components['schemas']['RegistrationMode']
@@ -8229,7 +8252,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_admin_required: also for any service credential */
+      /** @description server_admin_required (also for any service credential), or fresh_check_required */
       403: {
         headers: {
           [name: string]: unknown
@@ -9076,6 +9099,35 @@ export interface operations {
       }
     }
   }
+  registration_settings: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description email_verification and approval are the configured values in every mode, so they can be checked before registration is opened */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RegistrationInfo']
+        }
+      }
+      /** @description server_admin_required (also for any service credential) */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   set_registration_mode: {
     parameters: {
       query?: never
@@ -9089,7 +9141,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description what is now in force, as `GET /v1/registration` reports it; setting the stored mode again changes nothing */
+      /** @description the stored mode and the configured protections, as `GET /v1/admin/registration` reports them; setting the stored mode again changes nothing */
       200: {
         headers: {
           [name: string]: unknown
@@ -11351,6 +11403,58 @@ export interface operations {
         }
       }
       401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  my_verify_audit: {
+    parameters: {
+      query?: {
+        /** @description the previous step's next_cursor; omit for the first step */
+        cursor?: string
+        /** @description true to accept a partial report with next_cursor; otherwise a log that needs more than one step is invalid_request */
+        paged?: boolean
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description hash and link breaks, by event id */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VerifyReport']
+        }
+      }
+      /** @description invalid_request for a bad cursor, or when the check needs more than one step and paged is not set */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description forbidden for a token that is not full scope; access_session_not_allowed for an access session */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts */
+      429: {
         headers: {
           [name: string]: unknown
         }
@@ -15218,7 +15322,7 @@ export interface operations {
           'application/json': components['schemas']['RepoInfo']
         }
       }
-      /** @description invalid_repo_name, invalid_branch_name or invalid_request (a lease or lock limit out of range, a description or link that does not validate) */
+      /** @description invalid_repo_name, invalid_branch_name or invalid_request (a lease or lock limit out of range, a description or link that does not validate, import_policy without starter_policy false) or invalid_rules (import_policy does not parse) */
       400: {
         headers: {
           [name: string]: unknown
@@ -16784,8 +16888,10 @@ export interface operations {
         branch?: string
         /** @description a branch, tag or commit id (or unique abbreviation) to read at, tried in that order; excludes branch */
         ref?: string
-        /** @description one path's revisions, oldest first, paged; excludes filter */
+        /** @description one path's revisions, oldest first unless order says otherwise, paged; excludes filter */
         path?: string
+        /** @description `oldest` (the default) or `newest`, the order of one path's revisions; with path only */
+        order?: string
         /** @description glob over paths for repository history; no slash matches at any depth */
         filter?: string
         /** @description the previous page's next_cursor, for repository history and for path */
@@ -16818,7 +16924,7 @@ export interface operations {
           'application/json': components['schemas']['HistoryPage']
         }
       }
-      /** @description invalid_request for a bad filter, cursor or timestamp, path combined with filter, path combined with author, since or until, or ref with branch; ambiguous_commit for a ref abbreviating several commits */
+      /** @description invalid_request for a bad filter, cursor, order or timestamp, order without path, path combined with filter, path combined with author, since or until, or ref with branch; ambiguous_commit for a ref abbreviating several commits */
       400: {
         headers: {
           [name: string]: unknown

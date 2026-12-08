@@ -314,6 +314,25 @@ minfile main; ref; refuses "not a full commit hash" "a branch name is not a comm
 minfile "$pin"; ref; expect "openapi: fails when the comparison fails" $([[ $? -ne 0 ]] && echo 0 || echo 1)
 GH_API_FAIL=1 ref; expect "openapi: fails on an API error" $([[ $? -ne 0 ]] && echo 0 || echo 1)
 ref --nonsense; refuses "unknown option" "rejects an unknown option"
+
+# optional API ahead of a released min_server
+flag() { jq -r '.openapi_optional // "none"' min-server.json; }
+releases v0.1.5; blob v0.1.5 bbb; blob "$tip" ccc; minfile
+ref --optional; gives "$tip" "optional records main's head although min_server is released"
+[[ "$(recorded) $(flag)" == "$tip true" ]]; expect "openapi: optional marks the recorded commit" $?
+[[ "$(bash scripts/min-server.sh)" == "0.1.5" ]]; expect "openapi: optional keeps min_server" $?
+status "$tip...v0.1.5" diverged; status "$tip...main" ahead
+ref; gives "$tip" "an optional commit outside the release passes"
+ref --update; gives "$tip" "update keeps an optional commit the release lacks"
+[[ "$(recorded)" == "$tip" ]]; expect "openapi: update leaves the optional commit recorded" $?
+status "$tip...main" diverged
+ref; refuses "is not on pyn main" "an optional commit off main fails"
+status "$tip...v0.1.5" ahead
+ref; gives "$tip" "a release that includes the optional commit still passes"
+ref --update; gives v0.1.5 "update uses a release that includes the optional commit"
+[[ "$(recorded) $(flag)" == "none none" ]]; expect "openapi: update drops the commit and the mark" $?
+blob "$tip" bbb
+ref --optional; gives v0.1.5 "optional with the release's API gives the release"
 printf '{"min_server": "0.1.5"}\n' >min-server.json
 
 # verify-release-version
