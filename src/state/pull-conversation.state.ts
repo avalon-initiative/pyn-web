@@ -1,0 +1,132 @@
+import { ref } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
+import type { PullEvent, RepoRef } from '@avalon-initiative/pyn-common-ui'
+import type * as pullsApi from '../api/pulls'
+import type { ServerPull } from '../types/pull.types'
+import { toPullEvent } from './pull.state'
+import type { PullAction, PullScope, Stale } from './pull-scope.state'
+
+export type PullConversationApi = Pick<
+  typeof pullsApi,
+  'closePull' | 'commentPull' | 'pullEvents' | 'reopenPull' | 'updatePull'
+>
+
+const EVENTS_PAGE = 100
+
+const nextAfter = (batch: { id: string }[]) =>
+  batch.length < EVENTS_PAGE ? null : (batch.at(-1)?.id ?? null)
+
+/** The timeline, the comment form and edits to the pull request itself. */
+export function usePullConversation(opts: {
+  api: PullConversationApi
+  target: ComputedRef<RepoRef>
+  number: ComputedRef<number>
+  scope: PullScope
+  server: Ref<ServerPull | null>
+  refresh: (p: ServerPull) => Promise<void>
+  reloadPulls?: () => Promise<void>
+}) {
+  const { api, target, number, scope, server } = opts
+  const events = ref<PullEvent[] | null>(null)
+  const draft = ref('')
+  const manage = scope.action()
+  const titleAction = scope.action()
+  const bodyAction = scope.action()
+  const comment = scope.action()
+  const moreEvents = scope.action()
+
+  // The next page starts after this id; null once a page came back short.
+  const eventsAfter = ref<string | null>(null)
+  // Events from the server; those after it were posted here and move behind each loaded page.
+  let served = 0
+  let eventLoads = 0
+
+  async function loadEvents(stale: Stale) {
+    const mine = ++eventLoads
+    const batch = await api.pullEvents(target.value, number.value, undefined, EVENTS_PAGE)
+    if (stale() || mine !== eventLoads) return
+    events.value = batch.map(toPullEvent)
+    served = batch.length
+    eventsAfter.value = nextAfter(batch)
+  }
+
+  function loadMoreEvents() {
+    const after = eventsAfter.value
+    if (!after || moreEvents.busy.value) return
+    return scope.forPull(moreEvents, async (stale) => {
+      const mine = eventLoads
+      const batch = await api.pullEvents(target.value, number.value, after, EVENTS_PAGE)
+      if (stale() || mine !== eventLoads || !events.value) return
+      const shown = new Set(events.value.slice(0, served).map((e) => e.id))
+      const fresh = batch.map(toPullEvent).filter((e) => !shown.has(e.id))
+      const ids = new Set(fresh.map((e) => e.id))
+      const posted = events.value.slice(served).filter((e) => !ids.has(e.id))
+      events.value = [...events.value.slice(0, served), ...fresh, ...posted]
+      served += fresh.length
+      // A cursor that does not move would ask for the same page forever.
+      const next = nextAfter(batch)
+      eventsAfter.value = next === after ? null : next
+    })
+  }
+
+  const onState = (action: PullConversationApi['reopenPull']) => {
+    if (manage.busy.value) return
+    return scope.forPull(manage, async (stale) => {
+      const p = await action(target.value, number.value)
+      if (stale()) return
+      void opts.reloadPulls?.()
+      await opts.refresh(p)
+    })
+  }
+
+  // The page's editors close when the saved value comes back on the pull request.
+  const save = (action: PullAction, change: { title: string } | { body: string }) =>
+    scope.forPull(action, async (stale) => {
+      const p = await api.updatePull(target.value, number.value, change)
+      if (!stale()) server.value = p
+    })
+
+  async function postComment(body: string, stale: Stale) {
+    const event = await api.commentPull(target.value, number.value, { body })
+    if (stale()) return
+    draft.value = ''
+    if (events.value) events.value = [...events.value, toPullEvent(event)]
+    if (server.value) server.value = { ...server.value, comments: server.value.comments + 1 }
+  }
+
+  const onComment = (body: string) => scope.forPull(comment, (stale) => postComment(body, stale))
+
+  // The comment is posted first, so a refused comment leaves the pull request open.
+  const closeWithComment = (body: string) =>
+    scope.forPull(comment, async (stale) => {
+      if (body.trim()) await postComment(body, stale)
+      if (stale()) return
+      const p = await api.closePull(target.value, number.value)
+      if (stale()) return
+      void opts.reloadPulls?.()
+      await opts.refresh(p)
+    })
+
+  function reset() {
+    events.value = null
+    draft.value = ''
+  }
+
+  return {
+    events,
+    eventsAfter,
+    draft,
+    manage,
+    titleAction,
+    bodyAction,
+    comment,
+    moreEvents,
+    loadEvents,
+    loadMoreEvents,
+    onState,
+    save,
+    onComment,
+    closeWithComment,
+    reset,
+  }
+}

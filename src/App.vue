@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { computed, inject, onMounted, provide, ref, watch } from 'vue'
 import type { Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -23,90 +23,37 @@ import {
 } from './api/two-factor'
 import { fetchMe } from './api/admin'
 import { fetchDeletionStatus, restoreAccount } from './api/account-deletion'
-import type { AccountDeletionStatus } from './api/account-deletion'
-import { ApiError, describeError } from './api/client'
 import { fetchServerBuild } from './api/server'
 import { webRevision, webVersion } from './state/version.state'
 import { minServerVersion, serverTooOld } from './state/server-compat.state'
 import type { ServerBuild } from './types/version.types'
-import { blockedStatus } from './state/account.state'
 import { paletteKey, sessionKey } from './state/context.state'
 import { freshPrompt } from './state/fresh.state'
-import {
-  SECURITY_PATH,
-  needsSecondFactor,
-  onEnrolmentRequired,
-  twoFactorDue,
-} from './state/two-factor.state'
-import { getPasskey, passkeyBrowserError, passkeysSupported } from './state/webauthn.state'
-import { passwordChangeRequired } from './state/password-change.state'
-import { onPendingDeletion } from './state/pending.state'
+import { SECURITY_PATH, helpHint, recoveryHint } from './state/two-factor.state'
 import { ownProfile } from './state/own-profile.state'
 import { ownAccessSessions } from './state/access-session.state'
 import { leaveAccessSession } from './api/access-sessions'
-import {
-  accessEnded,
-  acting,
-  announceAccessChange,
-  checkIdentity,
-  clearActing,
-  closedPath,
-  closedToSession,
-  isActing,
-  onAccessChange,
-  onStaleIdentity,
-  setLeaving,
-  startActing,
-} from './state/acting.state'
-import { startRefresh } from './state/refresh.state'
-import { useAction } from './state/action.state'
-import { toActiveSession } from './types/access-session.types'
-import type { AccountMe } from './types/admin.types'
-import { canonicalName, describeNameError, nameProblem, useNameCheck } from './state/name.state'
-import { rememberedUser, rememberUser } from './state/remember.state'
-import { internalPath } from './state/links.state'
-import { railRepos } from './state/repo.state'
-import { WATCHING_PATH } from './state/watching.state'
-import {
-  clearSessionData,
-  sessionOrgs,
-  sessionRepos,
-  startSessionRefresh,
-} from './state/session-data.state'
-import {
-  loadTopBar,
-  resetTopBar,
-  topBarExtras,
-  topBarOwners,
-  bellActions,
-  useTopBar,
-} from './state/top-bar.state'
-import { recentItems, setRecentUser } from './state/recent.state'
-import { clearPrivateStorage, reloadAt } from './state/sign-out.state'
-import { useTopBarSearch } from './state/top-bar-search.state'
-import { usePalette } from './state/palette.state'
-import { breadcrumbs } from './state/breadcrumbs.state'
-import {
-  dismissSecurityNotice,
-  loadSecurityNotice,
-  resetSecurityNotice,
-  securityNotice,
-} from './state/security-notice.state'
+import { accessEnded, acting } from './state/acting.state'
+import { rememberedUser } from './state/remember.state'
+import { clearPrivateStorage } from './state/sign-out.state'
+import { dismissSecurityNotice, securityNotice } from './state/security-notice.state'
 import { selectAccountItem, signedOutBar } from './state/extension.state'
 import {
   LOGIN_PATH,
   SIGNUP_PATH,
-  focusFirstField,
   isSignInRoute,
-  openSignedOut,
   PLATFORM_LINK,
-  safeReturnTo,
   sessionRedirect,
   signInHref,
 } from './state/sign-in.state'
-import type { SessionView } from './state/sign-in.state'
 import { linkFailureRedirect } from './state/identity-link.state'
 import { hostSupportKey, supportOptions } from './state/support.state'
+import { useAppSession } from './state/app-session.state'
+import { useAppShell } from './state/app-shell.state'
+import { useSecondFactorPrompts } from './state/second-factor-prompts.state'
+import { useSetupWizard } from './state/setup-wizard.state'
+import { useSignInForm } from './state/sign-in-form.state'
+import { useSignInPage } from './state/sign-in-page.state'
 import SiteFooterView from './views/SiteFooterView.vue'
 import type { AccountMenuItem, InviteAction, PublicPage } from './types/extension.types'
 import {
@@ -127,24 +74,9 @@ import {
   PynSecurityNotice,
   PynViewError,
   PynViewNotice,
-  applyTheme,
-  loadTheme,
-  orgPath,
-  repoSlug,
-  saveTheme,
   PynSetup,
 } from '@avalon-initiative/pyn-common-ui'
-import type { NavItem, SignInView, ThemeChoice } from '@avalon-initiative/pyn-common-ui'
-import type {
-  BlockedStatus,
-  RegisterForm,
-  SetupForm,
-  SetupStatus,
-  SecondFactorForm,
-  SignInForm,
-} from '@avalon-initiative/pyn-common-ui'
-import { helpHint, recoveryHint } from './state/two-factor.state'
-import type { RegistrationInfo, Session, SignInOptions } from './types/auth.types'
+import type { NavItem } from '@avalon-initiative/pyn-common-ui'
 
 const props = withDefaults(
   defineProps<{
@@ -170,158 +102,125 @@ const router = useRouter()
 const route = useRoute()
 const user = ref('')
 const admin = ref(false)
-const error = ref('')
 const serverBuild = ref<ServerBuild | null>(null)
 const serverOutdated = computed(() => serverTooOld(serverBuild.value?.version))
-const { nameMessage, nameCanonical, checkName } = useNameCheck()
-const remember = ref(!!rememberedUser())
 const STAY_SIGNED_IN = true
-const staySignedIn = ref(false)
-const busy = ref(false)
-const registration = ref<RegistrationInfo | null>(null)
-const signInOptions = ref<SignInOptions | null>(null)
 const callbackError = new URLSearchParams(window.location.search).get('error') ?? ''
-const notice = ref<{ status: BlockedStatus; user?: string } | null>(null)
-const resent = ref(false)
 const ready = ref(false)
-const deletion = ref<AccountDeletionStatus | null>(null)
-const recoveryDays = ref<number | undefined>()
-const theme = ref<ThemeChoice>(loadTheme())
-applyTheme(theme.value)
-
 const accessMode = ref<string>()
-const sessionView = computed<SessionView>(() => ({
-  signedIn: !!user.value,
-  privateServer: accessMode.value === 'private',
+
+const {
+  theme,
+  setTheme,
+  trail,
+  wide,
+  onDashboard,
+  homeShown,
+  siteFooter,
+  flush,
+  railProps,
+  exploreLinks,
+  slugs,
+  accountHrefs,
+  owners,
+  extras,
+  closed,
+  locksHeld,
+  locksExpiring,
+  bellEntries,
+  topSearch,
+  bell,
+  currentRepo,
+  currentOwner,
+  palette,
+  paletteProps,
+  paletteEvents,
+  followLink,
+} = useAppShell({ route, router, user, admin, props })
+
+const form = useSignInForm()
+const { busy, error, notice, challenge, setupUsername, nameMessage, nameCanonical, checkName } =
+  form
+
+const {
+  deletion,
+  recoveryDays,
+  leaving,
+  signOutError,
+  expire,
+  beginSession,
+  signedIn,
+  restore,
+  forget,
+  leave,
+  leaveAccess,
+} = useAppSession({
+  api: { fetchMe, fetchDeletionStatus, restoreAccount, leaveAccessSession, signOut },
+  router,
+  user,
+  admin,
+  form,
   home: !!props.home,
-  registration: ['open', 'invite'].includes(registration.value?.registration ?? ''),
-}))
-const shownSignedOut = computed(() => openSignedOut(route, sessionView.value))
-const signInPage = computed(() => ready.value && !user.value && isSignInRoute(route))
-const returnTo = computed(() => safeReturnTo(route.query.return_to) ?? '/')
-const signInMain = ref<HTMLElement>()
-const baseTitle = document.title
-const signUpView = computed(() => route.name === 'signup')
+})
+
+const {
+  remember,
+  staySignedIn,
+  registration,
+  signInOptions,
+  resent,
+  sessionView,
+  shownSignedOut,
+  signInPage,
+  returnTo,
+  signInMain,
+  signUpView,
+  passkeysOffered,
+  syncView,
+  loadOptions,
+  submitSignIn,
+  submitChallenge,
+  signInWithPasskey,
+  join,
+  resend,
+  dismissNotice,
+} = useSignInPage({
+  api: {
+    beginPasskeySignIn,
+    fetchRegistration,
+    fetchSignInOptions,
+    finishPasskeySignIn,
+    register,
+    resendVerification,
+    signIn,
+  },
+  route,
+  router,
+  form,
+  user,
+  ready,
+  accessMode,
+  home: !!props.home,
+  signedIn,
+})
 const signedOutTop = computed(() =>
   signedOutBar(registration.value?.registration, signInHref(route.fullPath, SIGNUP_PATH), props),
 )
-watch([signInPage, signUpView], ([on, up]) => {
-  document.title = on ? `${up ? 'Create an account' : 'Sign in'} · ${baseTitle}` : baseTitle
-})
-/** Keeps the address on /login or /signup as the form switches, with return_to. */
-function syncView(view: SignInView) {
-  const name = view === 'register' ? 'signup' : 'login'
-  if (route.name !== name) void router.replace({ name, query: route.query })
-}
-const trail = computed(() => breadcrumbs(route))
-const wide = computed(() => route.matched.some((r) => r.meta.wide === true))
-const onDashboard = computed(() => route.name === 'dashboard')
-const homeShown = computed(() => !!props.home && onDashboard.value && !user.value)
-const siteFooter = computed(() => route.matched.some((r) => r.meta.siteFooter === true))
-const flush = computed(() =>
-  homeShown.value ? !!props.home?.flush : route.matched.some((r) => r.meta.flush === true),
-)
-const railItems: NavItem[] = [{ id: 'home', label: 'Home', href: '/' }]
-const exploreLinks = [{ id: 'explore', label: 'Explore', href: '/_/explore' }]
-const slugs = computed(() => sessionRepos.value.map(repoSlug))
-const rail = computed(() => railRepos(sessionRepos.value))
-const accountHrefs = computed(() => ({
-  stars: orgPath(user.value, 'stars'),
-  watching: WATCHING_PATH,
-}))
-const owners = computed(() => topBarOwners(user.value, sessionOrgs.value))
-const extras = computed(() => {
-  const all = topBarExtras(props.navItems, props.accountMenuItems)
-  return acting.value ? all.filter((i) => i.href && !closedPath(i.href)) : all
-})
-const closed = computed(() => isActing() && closedToSession(route))
-const { locksHeld, locksExpiring, bellEntries } = useTopBar()
-const topSearch = useTopBarSearch(sessionRepos, sessionOrgs)
-const bell = bellActions((path) => router.push(path))
-const currentRepo = computed(() => {
-  const owner = String(route.params.owner ?? '')
-  const name = String(route.params.name ?? '')
-  return owner && name && route.name !== 'not-found' ? { owner, name } : null
-})
-// A repository page names its owner, whoever views it; other pages only one of the viewer's.
-const currentOwner = computed(() => {
-  const owner = String(route.params.owner ?? '')
-  return currentRepo.value || owners.value.some((o) => o.name === owner) ? owner : undefined
-})
-const palette = usePalette({
-  user,
-  admin,
-  repos: sessionRepos,
-  orgs: sessionOrgs,
-  recent: recentItems,
-  repo: currentRepo,
-  go: (path) => router.push(path),
+
+const { setup, setupDone, finishSetup, leaveSetup } = useSetupWizard({
+  api: { completeSetup },
+  router,
+  form,
+  loadOptions,
 })
 
-function setTheme(choice: ThemeChoice) {
-  theme.value = choice
-  applyTheme(choice)
-  saveTheme(choice)
-}
-
-/** Loads the page again, so it shows whoever the browser now is. */
-const reload = () => reloadAt(window.location.href)
-const verifyIdentity = () => checkIdentity(fetchMe, () => user.value, reload)
-
-function startRefreshes() {
-  // Catches a tab that missed another tab's announcement.
-  const identity = startRefresh(verifyIdentity, { focus: true, focusGap: 5_000 })
-  const stop = startSessionRefresh()
-  return () => {
-    identity.stop()
-    stop()
-  }
-}
-
-let stopRefresh = () => {}
-watch([user, accessEnded], ([name, ended], [before]) => {
-  // A visit to someone's account leaves nothing in this browser's recent list.
-  setRecentUser(isActing() ? '' : (name ?? ''))
-  if (name === before && !ended) return
-  stopRefresh()
-  if (name && !ended) {
-    stopRefresh = startRefreshes()
-    void loadTopBar()
-  } else {
-    stopRefresh = () => {}
-    clearSessionData()
-    resetTopBar()
-  }
+const { freshPasskeys, submitFresh, freshWithPasskey, cancelFresh } = useSecondFactorPrompts({
+  api: { beginPasskeyVerify, fetchTwoFactor, finishPasskeyVerify, verifySecondFactor },
+  route,
+  router,
+  form,
 })
-onUnmounted(() => stopRefresh())
 
-const expire = () => {
-  clearPrivateStorage()
-  twoFactorDue.value = null
-  resetSecurityNotice()
-  challenge.value = null
-  deletion.value = null
-  freshPrompt.value?.settle(false)
-  user.value = ''
-  admin.value = false
-  passwordChangeRequired.value = false
-  ownProfile.value = {}
-  clearActing()
-}
-const paletteProps = computed(() => {
-  const finding = palette.finding.value
-  return {
-    open: palette.open.value,
-    items: palette.items.value,
-    loading: palette.loading.value,
-    initialText: palette.text.value,
-    label: finding ? 'Go to file' : 'Command palette',
-    placeholder: finding ? 'Search files by name or path' : 'Search repositories, people and pages',
-    emptyLabel: finding ? palette.fileError.value || 'No matching files' : undefined,
-    unfiltered: true,
-  }
-})
-const paletteEvents = { input: palette.input, select: palette.select, close: palette.close }
 provide(paletteKey, { show: palette.show, showFiles: palette.showFiles })
 provide(sessionKey, {
   requestSignIn: () => router.push(signInHref(route.fullPath)),
@@ -331,279 +230,6 @@ provide(sessionKey, {
   signedOut: () => forget(LOGIN_PATH),
   recoveryDays,
   scheduled: (status) => (deletion.value = status),
-})
-
-/** Reads the admin flag before the user is set, so admin pages do not flash as not found. */
-async function begin(name: string, mustChangePassword?: boolean) {
-  const seen = await fetchMe().catch(() => null)
-  if (seen?.access_session) return beginActing(seen, seen.access_session)
-  if (accessEnded.value) return
-  if (mustChangePassword !== undefined) passwordChangeRequired.value = mustChangePassword
-  const status = await fetchDeletionStatus().catch((e) => {
-    // The browser holds an access session that can no longer even say so: leaving it is the way out.
-    if (e instanceof ApiError && e.code === 'access_session_not_allowed') accessEnded.value = true
-    return null
-  })
-  if (accessEnded.value) return
-  recoveryDays.value = status?.window_days
-  deletion.value = status?.pending ? status : null
-  const me = deletion.value ? null : seen
-  admin.value = me?.admin === true
-  twoFactorDue.value = me?.two_factor_required ?? null
-  ownProfile.value = me?.profile ?? {}
-  user.value = name
-  setupUsername.value = ''
-  if (!deletion.value) void loadSecurityNotice()
-  if (passwordChangeRequired.value) await router.push({ name: 'password' })
-}
-
-/** Shows the account acted as; none of its security or settings reads are open to the session. */
-function beginActing(me: AccountMe, session: NonNullable<AccountMe['access_session']>) {
-  startActing(me.user, toActiveSession(session), session.csrf_token)
-  admin.value = false
-  twoFactorDue.value = null
-  passwordChangeRequired.value = false
-  deletion.value = null
-  ownProfile.value = me.profile ?? {}
-  user.value = me.user
-}
-
-const leaving = useAction()
-/** Returns to the administrator's own account; the buttons stay busy until the page has loaded. */
-async function leaveAccess() {
-  leaving.busy.value = true
-  leaving.error.value = ''
-  setLeaving(true)
-  try {
-    await leaveAccessSession()
-  } catch (e) {
-    setLeaving(false)
-    leaving.error.value = describeError(e)
-    leaving.busy.value = false
-    return
-  }
-  announceAccessChange()
-  reloadAt(router.resolve('/_/admin/access-sessions').href)
-}
-
-const beginSession = (s: Session) => begin(s.user, s.password_change_required === true)
-
-/** A sign-in made on this page, which the other tabs have to follow. */
-function signedIn(s: Session) {
-  announceAccessChange()
-  return beginSession(s)
-}
-
-const typedName = ref('')
-async function attempt(action: () => Promise<void>) {
-  busy.value = true
-  error.value = ''
-  try {
-    await action()
-  } catch (e) {
-    const status = blockedStatus(e)
-    if (status) notice.value = { status, user: pendingUser.value }
-    else error.value = describeNameError(e, typedName.value)
-  } finally {
-    busy.value = false
-  }
-}
-
-/** The sign-in page's options; an uninitialised server refuses them, so they are read again after setup. */
-async function loadOptions() {
-  registration.value = await fetchRegistration().catch(() => null)
-  signInOptions.value = await fetchSignInOptions().catch(() => null)
-}
-
-const pendingUser = ref('')
-const challenge = ref<SignInForm | null>(null)
-const freshPasskeys = ref(false)
-const passkeysOffered = computed(() => !!signInOptions.value?.passkeys && passkeysSupported())
-
-/** Shows the format problem and returns true when the name cannot be valid. */
-function refuseName(name: string): boolean {
-  error.value = nameProblem(name)
-  return error.value !== ''
-}
-const setup = ref<SetupStatus | null>(null)
-const setupDone = ref(false)
-const setupUsername = ref('')
-
-const finishSetup = (form: SetupForm) =>
-  attempt(async () => {
-    if (refuseName(form.username)) return
-    typedName.value = canonicalName(form.username)
-    const username = typedName.value
-    await completeSetup({ ...form, username })
-    setupUsername.value = username
-    setupDone.value = true
-  })
-
-// Setup creates no session: leaving the wizard lands on the normal sign-in page, at `to` once signed in.
-const leaveSetup = async (to?: string) => {
-  setup.value = null
-  setupDone.value = false
-  await loadOptions()
-  if (to) await router.push(to)
-}
-
-const submitSignIn = (form: SignInForm) =>
-  attempt(async () => {
-    pendingUser.value = form.username
-    try {
-      await signedIn(await signIn(form))
-      rememberUser(form.username, remember.value)
-    } catch (e) {
-      if (!needsSecondFactor(e)) throw e
-      challenge.value = form
-    }
-  })
-
-const submitChallenge = (second: SecondFactorForm) =>
-  attempt(async () => {
-    if (!challenge.value) return
-    await signedIn(await signIn(challenge.value, second.code.trim()))
-    rememberUser(challenge.value.username, remember.value)
-    challenge.value = null
-  })
-
-/** Runs a passkey ceremony, turning a dismissed browser prompt into the error text. */
-async function ceremony(run: () => Promise<void>) {
-  try {
-    await run()
-  } catch (e) {
-    const text = passkeyBrowserError(e)
-    if (!text) throw e
-    error.value = text
-  }
-}
-
-const signInWithPasskey = () =>
-  attempt(() =>
-    ceremony(async () => {
-      const begun = await beginPasskeySignIn(challenge.value?.username)
-      const session = await finishPasskeySignIn(
-        begun.ceremony,
-        await getPasskey(begun.public_key),
-        staySignedIn.value,
-      )
-      challenge.value = null
-      await signedIn(session)
-    }),
-  )
-
-const submitFresh = (second: SecondFactorForm) =>
-  attempt(async () => {
-    await verifySecondFactor(second.code.trim())
-    freshPrompt.value?.settle(true)
-  })
-
-const freshWithPasskey = () =>
-  attempt(() =>
-    ceremony(async () => {
-      const begun = await beginPasskeyVerify()
-      await finishPasskeyVerify(begun.ceremony, await getPasskey(begun.public_key))
-      freshPrompt.value?.settle(true)
-    }),
-  )
-
-const cancelFresh = () => {
-  error.value = ''
-  freshPrompt.value?.settle(false)
-}
-
-watch(freshPrompt, async (prompt) => {
-  error.value = ''
-  freshPasskeys.value = false
-  if (!prompt) return
-  const status = await fetchTwoFactor().catch(() => null)
-  freshPasskeys.value =
-    !!status?.passkeys_available && (status.passkeys?.length ?? 0) > 0 && passkeysSupported()
-})
-
-onEnrolmentRequired(async () => {
-  if (!twoFactorDue.value)
-    twoFactorDue.value = (await fetchTwoFactor().catch(() => null))?.required ?? null
-  if (route.path !== SECURITY_PATH) await router.push(SECURITY_PATH)
-})
-
-const join = (form: RegisterForm) =>
-  attempt(async () => {
-    if (refuseName(form.username)) return
-    typedName.value = canonicalName(form.username)
-    const named = { ...form, username: typedName.value }
-    pendingUser.value = named.username
-    const { status } = await register(named)
-    if (status === 'active') await signedIn(await signIn(named))
-    else
-      notice.value = {
-        status: status === 'disabled' ? 'account_disabled' : status,
-        user: named.username,
-      }
-  })
-
-const resend = (email: string) =>
-  attempt(async () => {
-    resent.value = false
-    await resendVerification(email)
-    resent.value = true
-  })
-
-const restore = () =>
-  attempt(async () => {
-    await restoreAccount()
-    deletion.value = null
-    await begin(user.value)
-  })
-
-function dismissNotice() {
-  notice.value = null
-  resent.value = false
-  error.value = ''
-}
-
-/** Drops everything of the ended session and loads `path` as a new page. */
-function forget(path: string) {
-  announceAccessChange()
-  expire()
-  reloadAt(router.resolve(path).href)
-}
-
-const signOutError = ref('')
-async function leave() {
-  signOutError.value = ''
-  try {
-    await signOut()
-  } catch (e) {
-    // A 401 means there is no session left to end.
-    if (!(e instanceof ApiError && e.status === 401)) {
-      signOutError.value = `Signing out failed, so you are still signed in. ${describeError(e)}`
-      return
-    }
-  }
-  forget(props.home ? '/' : LOGIN_PATH)
-}
-
-function followLink(e: MouseEvent) {
-  const path = internalPath(e, window.location.origin)
-  if (path === null) return
-  e.preventDefault()
-  router.push(path)
-}
-
-onPendingDeletion(async () => {
-  if (user.value && !deletion.value) {
-    const status = await fetchDeletionStatus().catch(() => null)
-    if (status?.pending) deletion.value = status
-  }
-})
-onAccessChange(reload)
-onStaleIdentity(() => void verifyIdentity().catch(() => undefined))
-onUnmounted(() => {
-  onAccessChange(null)
-  onStaleIdentity(null)
-  onPendingDeletion(null)
-  onEnrolmentRequired(null)
 })
 
 onMounted(async () => {
@@ -632,13 +258,6 @@ watch(
     if (to) void router.replace(to)
   },
   { immediate: true },
-)
-watch(
-  [signInPage, () => !!challenge.value],
-  () => {
-    if (signInPage.value) focusFirstField(signInMain.value)
-  },
-  { flush: 'post' },
 )
 </script>
 
@@ -768,15 +387,10 @@ watch(
         </template>
         <template v-if="onDashboard" #side>
           <PynSideRail
+            v-bind="railProps"
             :hide-account="!!acting"
-            :account="user"
             :display-name="ownProfile.display_name"
             :avatar-url="ownProfile.avatar_url"
-            :items="railItems"
-            current="home"
-            :repos="rail"
-            :orgs="sessionOrgs"
-            create-org-href="/_/new-org"
           />
         </template>
         <template #top>
@@ -810,15 +424,7 @@ watch(
             @sign-out="leave"
           >
             <template v-if="onDashboard" #drawer>
-              <PynSideRail
-                hide-account
-                :account="user"
-                :items="railItems"
-                current="home"
-                :repos="rail"
-                :orgs="sessionOrgs"
-                create-org-href="/_/new-org"
-              />
+              <PynSideRail v-bind="railProps" hide-account />
             </template>
           </PynTopBar>
         </template>
