@@ -2,6 +2,7 @@ import {
   PynAccessSessionEnded,
   PynActingAsBanner,
   PynSideRail,
+  PynSignIn,
   PynTopBar,
   PynViewNotice,
 } from '@avalon-initiative/pyn-common-ui'
@@ -272,6 +273,78 @@ describe('several tabs', () => {
     const other = new BroadcastChannel(ACCESS_CHANNEL)
     other.onmessage = heard
     w.findComponent(PynActingAsBanner).vm.$emit('end')
+    await flushPromises()
+    await settle()
+    other.close()
+    expect(heard).toHaveBeenCalledTimes(1)
+  })
+
+  const refocus = async () => {
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now + 60_000)
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    vi.mocked(Date.now).mockRestore()
+  }
+
+  it.each([
+    ['another account', () => json({ user: 'wendy', admin: false })],
+    ['no session', () => json({ code: 'unauthenticated', message: 'x' }, 401)],
+  ])('reloads a tab that finds %s', async (_, me) => {
+    server.me = asRoot
+    await open()
+    server.me = me
+    await refocus()
+    expect(reloadAt).toHaveBeenCalledWith(window.location.href)
+  })
+
+  it('stays when the server cannot say who is signed in', async () => {
+    server.me = asRoot
+    await open()
+    server.me = () => json({ code: 'internal', message: 'x' }, 500)
+    await refocus()
+    expect(reloadAt).not.toHaveBeenCalled()
+  })
+
+  const listen = () => {
+    const heard = vi.fn()
+    const other = new BroadcastChannel(ACCESS_CHANNEL)
+    other.onmessage = heard
+    return { heard, other }
+  }
+
+  it('announces signing out of its own account', async () => {
+    server.me = asRoot
+    const w = await open()
+    const { heard, other } = listen()
+    w.findComponent(PynTopBar).vm.$emit('sign-out')
+    await flushPromises()
+    await settle()
+    other.close()
+    expect(heard).toHaveBeenCalledTimes(1)
+  })
+
+  it('announces signing in, but not restoring a session at start', async () => {
+    server.me = asRoot
+    const restored = listen()
+    await open()
+    await settle()
+    restored.other.close()
+    expect(restored.heard).not.toHaveBeenCalled()
+
+    const fetch = vi.mocked(globalThis.fetch)
+    const base = fetch.getMockImplementation()!
+    fetch.mockImplementation((url, init) => {
+      if (String(url) !== '/v1/session') return base(url, init)
+      return Promise.resolve(
+        init?.method === 'POST'
+          ? json({ user: 'root', csrf_token: 'web' })
+          : json({ code: 'unauthenticated', message: 'x' }, 401),
+      )
+    })
+    const w = await open('/login')
+    const { heard, other } = listen()
+    w.findComponent(PynSignIn).vm.$emit('signIn', { username: 'root', password: 'pw' })
     await flushPromises()
     await settle()
     other.close()
