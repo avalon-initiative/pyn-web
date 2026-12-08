@@ -147,8 +147,8 @@ describe('repository api', () => {
     )
     const rows = await fetchFiles({ owner: 'alice', name: 'game' })
     expect(rows.map((r) => r.path)).toEqual(['a', 'b'])
-    expect(fn.mock.calls[0][0]).toBe('/v1/repos/alice/game/files')
-    expect(fn.mock.calls[1][0]).toBe('/v1/repos/alice/game/files?after=a')
+    expect(fn.mock.calls[0][0]).toBe('/v1/repos/alice/game/files?limit=1000')
+    expect(fn.mock.calls[1][0]).toBe('/v1/repos/alice/game/files?after=a&limit=1000')
   })
 
   it('creates with the owner and patches only what is sent', async () => {

@@ -124,11 +124,13 @@ export const fetchPolicy = (r: Repo, paths: string[] = []) =>
     api.GET('/v1/repos/{owner}/{name}/policy', { params: { path: r, query: { path: paths } } }),
   )
 
-export const fetchFiles = (r: Repo): Promise<FileRow[]> =>
+export const fetchFiles = (r: Repo, on?: string): Promise<FileRow[]> =>
   everyPage(
     (after) =>
       call<FilePage>(
-        api.GET('/v1/repos/{owner}/{name}/files', { params: { path: r, query: { after } } }),
+        api.GET('/v1/repos/{owner}/{name}/files', {
+          params: { path: r, query: { after, ref: blank(on), limit: 1000 } },
+        }),
       ),
     (p) => p.entries,
   )

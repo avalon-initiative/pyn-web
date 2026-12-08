@@ -2,9 +2,17 @@
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '../api/client'
-import { archiveHref, fetchContent, fetchSummary, fetchTree, updateRepo } from '../api/repos'
+import {
+  archiveHref,
+  fetchContent,
+  fetchFiles,
+  fetchSummary,
+  fetchTree,
+  updateRepo,
+} from '../api/repos'
 import { useAction } from '../state/action.state'
 import { canWrite } from '../state/freeze.state'
+import { fileItems } from '../state/palette.state'
 import { aboutRequest } from '../state/repo-about.state'
 import { isRepoOwner } from '../state/repo-access.state'
 import { refreshRepos } from '../state/session-data.state'
@@ -13,6 +21,7 @@ import { useRefName } from '../state/branch.state'
 import { useHashScroll } from '../state/hash.state'
 import { REFRESH_MS, useRefresh } from '../state/refresh.state'
 import {
+  blobPath,
   fileBody,
   folderParam,
   repoPath,
@@ -166,6 +175,12 @@ const saveAbout = (v: RepoAboutValue) =>
     await reload()
   })
 
+function goToFile() {
+  const t = target.value
+  const b = branch.value
+  palette?.showFiles(async () => fileItems(await fetchFiles(t, b), (p) => blobPath(t, p, b)))
+}
+
 /** A plain link: the server's 413 and 429 answers show as a failed download, not inline. */
 function download() {
   const a = document.createElement('a')
@@ -220,7 +235,7 @@ onMounted(() => void poll.run())
     :about-error="savingAbout.error.value || undefined"
     go-to-file
     @select="(name, kind) => selectBranch?.(name, kind)"
-    @go-to-file="palette?.show()"
+    @go-to-file="goToFile"
     @download="download"
     @about-save="saveAbout"
   >

@@ -306,7 +306,21 @@ const expire = () => {
   ownProfile.value = {}
   clearActing()
 }
-provide(paletteKey, { show: palette.show })
+const paletteProps = computed(() => {
+  const finding = palette.finding.value
+  return {
+    open: palette.open.value,
+    items: palette.items.value,
+    loading: palette.loading.value,
+    initialText: palette.text.value,
+    label: finding ? 'Go to file' : 'Command palette',
+    placeholder: finding ? 'Search files by name or path' : 'Search repositories, people and pages',
+    emptyLabel: finding ? palette.fileError.value || 'No matching files' : undefined,
+    unfiltered: true,
+  }
+})
+const paletteEvents = { input: palette.input, select: palette.select, close: palette.close }
+provide(paletteKey, { show: palette.show, showFiles: palette.showFiles })
 provide(sessionKey, {
   requestSignIn: () => router.push(signInHref(route.fullPath)),
   user,
@@ -705,6 +719,7 @@ watch(
       <template v-if="banner" #banner><component :is="banner" /></template>
       <component :is="home.component" v-if="home && homeShown" />
       <RouterView v-else />
+      <PynCommandPalette v-bind="paletteProps" v-on="paletteEvents" />
       <template v-if="footer || siteFooter" #footer>
         <component :is="footer" v-if="footer" />
         <SiteFooterView v-else :server-version="serverBuild?.version" :support="showSupport" />
@@ -817,18 +832,7 @@ watch(
             @cancel="cancelFresh"
           />
         </PynDialog>
-        <PynCommandPalette
-          :open="palette.open.value"
-          :items="palette.items.value"
-          :loading="palette.loading.value"
-          :initial-text="palette.text.value"
-          label="Command palette"
-          placeholder="Search repositories, people and pages"
-          unfiltered
-          @input="palette.input"
-          @select="palette.select"
-          @close="palette.close"
-        />
+        <PynCommandPalette v-bind="paletteProps" v-on="paletteEvents" />
         <PynShortcutsHelp
           :open="palette.helpOpen.value"
           :groups="palette.help.value"
