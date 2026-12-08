@@ -14,8 +14,13 @@ vi.mock('../src/state/sign-out.state', async (orig) => ({
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 let calls: string[] = []
+let sessionStatus = 200
+let refuseWrites = false
 
 const server = (url: string, method: string) => {
+  if (url === '/v1/session' && method === 'GET' && sessionStatus !== 200)
+    return json({ code: 'x', message: 'x' }, sessionStatus)
+  if (refuseWrites && method !== 'GET') return json({ code: 'unauthorized', message: 'x' }, 401)
   if (url === '/v1/session' && method === 'GET') return json({ user: 'alice', csrf_token: 'c' })
   if (url === '/v1/me') return json({ user: 'alice', admin: false })
   if (url === '/v1/setup') return json({ initialised: true })
@@ -37,6 +42,8 @@ const seed = {
 
 beforeEach(() => {
   calls = []
+  sessionStatus = 200
+  refuseWrites = false
   localStorage.clear()
   for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, v)
   vi.stubGlobal(
@@ -92,6 +99,43 @@ describe('sign-out', () => {
     expect(calls).toContain('DELETE /v1/me/sessions')
     expect(kept()).toEqual(['pyn.remembered-user', 'pyn.diff-layout', 'pyn-theme'])
     expect(reloadAt).toHaveBeenCalledWith('/login')
+    w.unmount()
+  })
+})
+
+describe('a session that ended without signing out', () => {
+  const open = async (path: string) => {
+    const router = makeRouter(createMemoryHistory())
+    await router.push(path)
+    const { default: App } = await import('../src/App.vue')
+    const w = mount(App, { attachTo: document.body, global: { plugins: [router] } })
+    await flushPromises()
+    await flushPromises()
+    return w
+  }
+  const preferences = ['pyn.remembered-user', 'pyn.diff-layout', 'pyn-theme']
+
+  it('clears private storage when a request is refused with 401', async () => {
+    const w = await open('/_/settings/security')
+    expect(kept()).toContain('pyn.recent.alice')
+    refuseWrites = true
+    w.findComponent(PynSessionList).vm.$emit('end-all')
+    await flushPromises()
+    expect(kept()).toEqual(preferences)
+    w.unmount()
+  })
+
+  it('clears private storage when no session is restored at start', async () => {
+    sessionStatus = 401
+    const w = await open('/login')
+    expect(kept()).toEqual(preferences)
+    w.unmount()
+  })
+
+  it('keeps it when the server cannot say whether there is a session', async () => {
+    sessionStatus = 500
+    const w = await open('/login')
+    expect(kept()).toEqual(Object.keys(seed))
     w.unmount()
   })
 })
