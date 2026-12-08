@@ -7,7 +7,7 @@ import { useAuditLog } from '../state/audit.state'
 import { orgKey } from '../state/context.state'
 
 const { name, org } = inject(orgKey)!
-const { entries, next, busy, error, load } = useAuditLog((before) =>
+const { entries, next, busy, error, load, more } = useAuditLog((before) =>
   listOrgAudit(name.value, before),
 )
 const labelled = computed(() =>
@@ -27,7 +27,7 @@ onMounted(() => {
     :has-more="next !== null"
     :busy="busy"
     :error="error"
-    @more="load(true)"
+    @more="more"
   />
   <NotFoundView v-else />
 </template>

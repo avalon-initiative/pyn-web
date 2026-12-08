@@ -4,9 +4,9 @@ import { onMounted } from 'vue'
 import { listServerAudit } from '../api/admin'
 import { useAuditLog } from '../state/audit.state'
 
-const { entries, next, busy, error, load } = useAuditLog(listServerAudit)
+const { entries, next, busy, error, load, more } = useAuditLog(listServerAudit)
 
-onMounted(() => load())
+onMounted(load)
 </script>
 
 <template>
@@ -18,7 +18,7 @@ onMounted(() => load())
       :has-more="next !== null"
       :busy="busy"
       :error="error"
-      @more="load(true)"
+      @more="more"
     />
   </PynViewStack>
 </template>
