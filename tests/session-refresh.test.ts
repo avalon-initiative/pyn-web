@@ -200,7 +200,14 @@ describe('mutations refresh the list they change', () => {
           [sessionKey as symbol]: session,
           [repoKey as symbol]: {
             target: computed(() => ({ owner: 'alice', name: 'game' })),
-            repo: ref({ id: 'r', owner: 'alice', name: 'game', max_locks_per_user: 0 }),
+            repo: ref({
+              id: 'r',
+              owner: 'alice',
+              name: 'game',
+              default_branch: 'main',
+              max_locks_per_user: 0,
+            }),
+            branches: computed(() => []),
             permissions: ref([]),
             org: ref(null),
             frozen: ref(false),

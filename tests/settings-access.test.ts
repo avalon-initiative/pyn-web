@@ -12,6 +12,7 @@ vi.mock('../src/api/repos')
 const repo = {
   owner: 'acme',
   name: 'game',
+  default_branch: 'main',
   visibility: 'private' as const,
   lease_hours: 8,
   max_locks_per_user: 10,
@@ -32,6 +33,7 @@ function mountSettings(user: string, permissions: string[]) {
           permissions: ref(permissions),
           org: ref(null),
           frozen: ref(false),
+          branches: computed(() => []),
           reload: vi.fn(),
         },
       },

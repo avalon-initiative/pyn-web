@@ -85,6 +85,7 @@ function mountSettings(repo: RepoDetails, frozen = false) {
           org: ref(null),
           frozen: ref(frozen),
           ownerAvatar: ref('/v1/users/alice/avatar?v=1'),
+          branches: computed(() => []),
           reload: vi.fn(),
         },
       },
