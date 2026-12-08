@@ -37,15 +37,16 @@ The header shows the state, the author, `base ← head` and the size of the chan
 - **Checks**: shown but not supported yet.
 - **Files changed**: the diff, unified or split. Mark a file viewed to fold it away.
 
-The side panel lists activity, reviewers and participants. The author, and people who can check in, can request
-reviewers, edit the title and description, close or reopen the pull request, and mark a draft ready for review.
+The side panel lists activity, reviewers and participants. The author, and people who can check in, can edit the
+title and description, close or reopen the pull request, and mark a draft ready for review. They can also request
+reviewers; picking new ones by name in the web app needs permission to manage collaborators too.
 
 ## Reviewing
 
 - **Line comments**: on **Files changed**, comment on a line. **Add single comment** posts it now; **Start a review**
   holds it as pending until you submit the review. Replies and resolving threads happen inline.
-- **Review changes** (on the Overview) finishes a review: **Comment**, **Approve** or **Request changes**. Approving
-  and requesting changes need the checkin permission, and an author cannot approve their own pull request.
+- **Review changes** (on the Overview and on Files changed) finishes a review: **Comment**, **Approve** or **Request
+  changes**. Approving and requesting changes need the checkin permission, and an author cannot approve their own pull request.
 - People who manage roles can dismiss a review.
 
 Below its status, the merge box tracks resolved comment threads and approvals.
@@ -71,9 +72,9 @@ If a changed path is locked by someone other than you, the merge box lists it un
 holder and time left, and the merge waits: **Locked paths block this merge**. Wait for the lock to be released, or talk
 to whoever holds it.
 
-People who may both check in and force-unlock see **Merging will override locks** instead, and the button becomes
-**Merge over locks**. It asks for confirmation first: the holders may still be editing those files, and their next
-check-in can conflict with the merge.
+Nobody merges over another person's lock. People with the force-unlock permission see **Force unlock** on each listed
+path (and **Force unlock all** when there are several). It asks for a reason, which goes into the audit log; once the
+locks are gone the merge can go ahead. The holders may still be editing those files, so talk to them first.
 
 ## Merging
 

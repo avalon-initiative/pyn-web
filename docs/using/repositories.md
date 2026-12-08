@@ -47,9 +47,10 @@ Branches and how exclusive paths behave across them:
 
 ## History
 
-**History** lists the commits on the branch, newest first. Filter by text, by author, or by a time range; open a file's
-history from the file's History link and the list narrows to that path. Each entry links to the repository, or the file, as it was
-at that commit.
+**History** lists the commits on the branch, newest first. Filter by a path pattern (such as `*.ts`; a trailing `/`
+matches a folder), by author, or by a time range; open a file's history from the file's History link and the list
+narrows to that path. A commit's hash opens the commit with its changes, and each entry also links to the repository,
+or the file, as it was at that commit.
 
 ## Policy
 

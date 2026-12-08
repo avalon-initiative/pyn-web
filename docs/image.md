@@ -63,8 +63,8 @@ released full-stack Compose file and the Helm chart's default, is not affected.
 
 ### Upgrading an install with a private authority
 
-Earlier versions did not check the certificate. Before upgrading, an install whose server uses a private or self-signed
-certificate must give the container that authority (for a self-signed certificate, the certificate itself):
+Web releases before v0.4.3 did not check the certificate. Before upgrading from one, an install whose server uses a
+private or self-signed certificate must give the container that authority (for a self-signed certificate, the certificate itself):
 
 ```bash
 docker run ... \
@@ -77,10 +77,12 @@ docker run ... \
 - The file must be readable by uid 101.
 - The certificate must name the host in `PYN_API_URL`. If it names another, change the address or reissue the certificate:
   a CA file does not excuse a wrong name.
-- With Compose, add the variable and the volume to the `web` service, for example in an override file; the released
-  web-only file passes neither through.
-- With the Helm chart and an `https://` `web.apiUrl`, `web.env` sets variables but the chart mounts no file into the web
-  pod: use an image built from this one that contains the authority.
+- With the web-only Compose file released with server v0.4.2 or later, set `PYN_API_CA_FILE` in `.env` to the file's
+  path on the host: the file mounts it and points the container at it
+  ([Compose](https://docs.pynlab.cloud/server/latest/deployment/compose#web-app-only-and-the-server-connection)). With
+  an older file, add the variable and the volume to the `web` service in an override file.
+- With the Helm chart and an `https://` `web.apiUrl`, mount the file with `web.extraVolumes` and
+  `web.extraVolumeMounts` and set `web.env.PYN_API_CA_FILE` to its path.
 - A server or proxy that offers only TLS 1.2 also needs `PYN_API_ALLOW_TLS12=true`.
 
 ## Paths
@@ -97,7 +99,7 @@ docker run ... \
 A load balancer or orchestrator that should take a container out of rotation when the server is not ready checks `/readyz`
 through this container; `/nginx-health` only says the container is up.
 
-## Behind a proxy and `PYN_TRUSTED_PROXIES`
+## Behind a proxy and `PYN_TRUSTED_PROXY_ADDRESSES`
 
 The container passes `Host` unchanged and sends `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host` to the API.
 By default the container is the edge: `X-Forwarded-Proto` is the scheme it was reached by and `X-Forwarded-Host` the request's
@@ -107,19 +109,22 @@ do that when every request reaches the container through that proxy, and the pro
 passing on the client's. `X-Forwarded-For` is the incoming value with the address the container saw the connection from appended
 (`$proxy_add_x_forwarded_for`), so the container is one more hop that appends.
 
-The server reads the client from the right of `X-Forwarded-For` (`PYN_TRUSTED_PROXIES` entries from the end, default 1) and
-only when `PYN_TRUST_FORWARDED_FOR=true`. The value to set is therefore 1 plus the number of proxies in front of the web
-container that append to the header:
+The server reads `X-Forwarded-For` only when the connection comes from an address listed in its
+`PYN_TRUSTED_PROXY_ADDRESSES` (comma-separated IP addresses and CIDR blocks, default none). It walks the entries from
+the right past every listed address and takes the first other one as the client. The list must therefore hold this
+container and every proxy in front of it, each by the address the next hop sees, and nothing else:
 
-| In front of the web container                                       | Server sees          | `PYN_TRUSTED_PROXIES` |
-| ------------------------------------------------------------------- | -------------------- | --------------------- |
-| Nothing (clients connect to the container directly)                 | `client`             | `1` (default)         |
-| One TLS proxy or balancer that sets or appends the client's address | `client, proxy`      | `2`                   |
-| A CDN and then such a proxy, both appending                         | `client, cdn, proxy` | `3`                   |
+| In front of the web container      | `PYN_TRUSTED_PROXY_ADDRESSES`                   |
+| ---------------------------------- | ----------------------------------------------- |
+| Nothing (clients connect directly) | the web container                               |
+| One TLS proxy or balancer          | the web container and the proxy                 |
+| A CDN and then such a proxy        | the web container, the proxy and the CDN ranges |
 
-A proxy that does not touch the header adds no entry. Count only proxies you trust to append, and set the server's
-`PYN_PUBLIC_URL` to the public `https://` address. No `PYN_ALLOWED_ORIGINS` entry is needed: the app and the API share one
-origin.
+With the setting unset, every client looks like the web container to the server's rate limits. A proxy listed there
+must set or append the client's address. The released Compose files set the value, and the addresses for each layout are
+in [HTTPS](https://docs.pynlab.cloud/server/latest/deployment/https#public-address-and-client-addresses-per-layout).
+Set the server's `PYN_PUBLIC_URL` to the public `https://` address. No `PYN_ALLOWED_ORIGINS` entry is needed: the app
+and the API share one origin.
 
 ## Checks
 

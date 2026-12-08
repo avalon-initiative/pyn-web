@@ -12,8 +12,8 @@ invite link to the standard app. There is
 no runtime loading: nothing is fetched from an address, and the extras are compiled into the consumer's own web build
 (decision pyn#816). With nothing registered the app is exactly the standard one.
 
-While an administrator [acts as an account](using/settings.md#acting-as-an-account), added nav and account-menu entries
-are left out and pages under the reserved prefix do not open; the added banner shows below the session banner.
+While an administrator [acts as an account](using/settings.md#acting-as-an-account), added buttons and entries pointing
+under the reserved prefix are left out and pages there do not open; the added banner shows below the session banner.
 
 ## Entry point
 
@@ -34,10 +34,10 @@ const app = createPynApp({
     { id: 'help', label: 'Get help', onSelect: () => openHelp() },
   ],
   home: { component: LandingView, flush: true },
-  publicPages: { pricing: { component: PricingView, flush: true }, terms: TermsView },
-  signedOutNav: [{ id: 'pricing', label: 'Pricing', href: '/pricing' }],
+  publicPages: { help: { component: HelpView, flush: true }, terms: TermsView },
+  signedOutNav: [{ id: 'help', label: 'Help', href: '/help' }],
   footer: SiteFooter,
-  banner: PromoBanner,
+  banner: MaintenanceBanner,
   inviteAction: { label: 'Request an invite', href: '/contact' },
 })
 void configureHost(app).then(() => app.mount('#app'))
@@ -52,7 +52,7 @@ as the standard app does; skip it when the build is not served by the image.
 | Field              | Type                                      | Notes                                                                                                                                                                                                                                                      |
 | ------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `routes`           | `RouteRecordRaw[]`                        | Top-level records. `path` must be `EXTENSION_PREFIX` or below it; no `alias`.                                                                                                                                                                              |
-| `navItems`         | `NavItem[]`                               | `{ id, label, href, icon? }`, listed after the built-in entries. The entry is marked current on `href` and below it.                                                                                                                                       |
+| `navItems`         | `NavItem[]`                               | `{ id, label, href, icon? }`, listed in the account menu after the built-in entries.                                                                                                                                                                       |
 | `accountMenuItems` | `AccountMenuItem[]`                       | `MenuItem` plus `onSelect`. With `href` the item is a link; without it a button that runs `onSelect`. Listed after the built-in entries.                                                                                                                   |
 | `support`          | `boolean`                                 | `false` hides the footer's support button. Shown by default.                                                                                                                                                                                               |
 | `home`             | `Component \| PublicPage`                 | Shown at `/` to signed-out visitors, in the signed-out shell. Signed in, `/` stays the dashboard.                                                                                                                                                          |
@@ -91,7 +91,7 @@ core does not reserve could shadow an account, so it is refused; a new public na
 ## Footer and banner
 
 The extension's `footer` and `banner` render in every page that uses the shell: signed in and signed out, public pages
-and the rest. One footer keeps a hosted site's links (terms, privacy, contact) on every page, and the stock footer
+and the rest. One footer keeps a site's own links (terms, privacy, contact) on every page, and the stock footer
 only carried the versions and the support button, which a build that replaces it takes over or drops. They do not show
 on the full-screen sign-in, setup and pending-deletion screens. Use `PynSiteFooter` and `PynBanner` from
 `pyn-common-ui`; a banner that should show only signed out reads the session (`inject(sessionKey)`) and the banner owns
@@ -107,7 +107,7 @@ replaces the stock one, button included.
 
 ## Reserved prefix
 
-Extra routes live under `/_/x`. A user, organization or repository name must match `[a-z0-9_-]{2,39}`, so `_` can never
+Extra routes live under `/_/x`. A user or organization name starts with a letter or digit, so `_` can never
 be an owner: everything under `/_/` is outside `/:owner/:name`, the same convention the account pages use. `x` is
 reserved for extensions; a built-in page never takes it.
 
