@@ -295,6 +295,7 @@ watch([user, accessEnded], ([name, ended], [before]) => {
 onUnmounted(() => stopRefresh())
 
 const expire = () => {
+  clearPrivateStorage()
   twoFactorDue.value = null
   resetSecurityNotice()
   challenge.value = null
@@ -557,7 +558,6 @@ function dismissNotice() {
 /** Drops everything of the ended session and loads `path` as a new page. */
 function forget(path: string) {
   expire()
-  clearPrivateStorage()
   reloadAt(router.resolve(path).href)
 }
 
@@ -596,7 +596,9 @@ onMounted(async () => {
   if (status && !status.initialised) setup.value = status
   accessMode.value = status?.access_mode
   await loadOptions()
-  const session = await restoreSession().catch(() => null)
+  // Undefined when the server could not say; only a plain "signed out" clears what was kept.
+  const session = await restoreSession().catch(() => undefined)
+  if (session === null) clearPrivateStorage()
   if (session) {
     await beginSession(session)
     // Before `ready`, which would send a signed-in person from the sign-in page to home.

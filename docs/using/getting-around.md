@@ -48,7 +48,8 @@ An account with no repositories and no organizations sees a page that starts wit
 
 `Ctrl+K` (`Cmd+K` on a Mac) opens the command palette: pages, your repositories, your organizations, recently visited
 places and people, all in one fuzzy search. The recently visited list and the files marked viewed in pull requests are
-kept in this browser and removed when you sign out; the theme, the diff layout and a remembered user name stay. Press `?` for the list of keyboard shortcuts. The `g` chords jump
+kept in this browser and removed when you sign out, when your session ends, or when the app opens signed out; the theme,
+the diff layout and a remembered user name stay. Press `?` for the list of keyboard shortcuts. The `g` chords jump
 straight to a page:
 
 | Keys    | Goes to                                           |
