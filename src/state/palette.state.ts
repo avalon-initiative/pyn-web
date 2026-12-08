@@ -5,7 +5,6 @@ import {
   filterCommands,
   orgPath,
   repoPath,
-  repoSettingsPath,
 } from '@avalon-initiative/pyn-common-ui'
 import type {
   CommandItem,
@@ -58,7 +57,7 @@ const CHORDS: Chord[] = [
     id: 'policy',
     keys: ['g', 'p'],
     label: 'Go to policy',
-    to: inRepo((r) => repoSettingsPath(r, 'policy')),
+    to: inRepo((r) => repoPath(r, 'policy')),
   },
   // Outside a repository `g s` opens account settings.
   {
