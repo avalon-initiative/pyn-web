@@ -237,15 +237,15 @@ const closed = computed(() => isActing() && closedToSession(route))
 const { locksHeld, locksExpiring, bellEntries } = useTopBar()
 const topSearch = useTopBarSearch(sessionRepos, sessionOrgs)
 const bell = bellActions((path) => router.push(path))
-const currentOwner = computed(() => {
-  const owner = String(route.params.owner ?? '')
-  return owners.value.some((o) => o.name === owner) ? owner : undefined
-})
-
 const currentRepo = computed(() => {
   const owner = String(route.params.owner ?? '')
   const name = String(route.params.name ?? '')
   return owner && name && route.name !== 'not-found' ? { owner, name } : null
+})
+// A repository page names its owner, whoever views it; other pages only one of the viewer's.
+const currentOwner = computed(() => {
+  const owner = String(route.params.owner ?? '')
+  return currentRepo.value || owners.value.some((o) => o.name === owner) ? owner : undefined
 })
 const palette = usePalette({
   user,
