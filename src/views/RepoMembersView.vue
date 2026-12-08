@@ -10,6 +10,7 @@ import {
   type TeamInfo,
   PynLoading,
   PynRepoCollaborators,
+  PynViewError,
   orgPath,
   personGrantees,
   repoPath,
@@ -198,6 +199,6 @@ onMounted(async () => {
     @create-invite="invite"
     @revoke-invite="dropInvite"
   />
-  <p v-else-if="loading.error.value" role="alert">{{ loading.error.value }}</p>
+  <PynViewError v-else-if="loading.error.value">{{ loading.error.value }}</PynViewError>
   <PynLoading v-else />
 </template>

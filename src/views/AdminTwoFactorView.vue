@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   PynTwoFactorRequirement,
+  PynViewError,
   PynViewHeader,
   PynViewStack,
 } from '@avalon-initiative/pyn-common-ui'
@@ -28,7 +29,7 @@ const change = (c: TwoFactorRequirementChange) =>
 <template>
   <PynViewStack>
     <PynViewHeader title="Two-factor authentication" />
-    <p v-if="load.error.value" role="alert">{{ load.error.value }}</p>
+    <PynViewError v-if="load.error.value">{{ load.error.value }}</PynViewError>
     <PynTwoFactorRequirement
       v-else-if="setting"
       :setting="setting"

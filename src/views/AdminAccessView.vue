@@ -73,7 +73,7 @@ const changeRegistration = (mode: RegistrationMode) =>
 <template>
   <PynViewStack>
     <PynViewHeader title="Server access" />
-    <p v-if="load.error.value" role="alert">{{ load.error.value }}</p>
+    <PynViewError v-if="load.error.value">{{ load.error.value }}</PynViewError>
     <PynAccessMode
       v-else-if="setup"
       :mode="setup.access_mode"
