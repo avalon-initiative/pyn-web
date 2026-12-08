@@ -46,12 +46,15 @@ people's locks; it asks for a reason, which goes into the audit log.
 already ends at the cap is not renewed and its row reads "Held as long as the policy allows; commit or unlock." The
 page shows how many locks you hold against the repository's per-person limit.
 
-## Taking a lock
+## Taking and releasing a lock
 
 Open an exclusive file that nobody holds: the file bar has **Lock**. It takes the lock on the branch you are viewing,
 for the repository's lease length. Once you hold as many locks as the repository allows each person, **Lock** is
 disabled with the reason and links to the locks you hold. Most locking happens from the command line (`pyn lock`);
 the web button is there for a quick claim.
+
+On a file you hold the lock of, the file bar has **Release**, which gives the lock up. Like **Lock**, it needs a branch
+view (not a tag or a commit), a role that may lock, and an owner that is not frozen.
 
 ## Your locks
 

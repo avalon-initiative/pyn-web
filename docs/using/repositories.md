@@ -26,8 +26,8 @@ someone holds a lock, a yellow strip under the tabs names them, with a link to t
 
 Open a file to read it: text with line numbers (click a number to link to a line or a range), images shown inline,
 and a folder tree on the side. A line above the file names the policy rule that applies to it. On an exclusive file
-that nobody has locked, **Lock** takes the lock for you, if your role allows it. A tag or a commit is read-only: no
-locking and no new branches from there.
+that nobody has locked, **Lock** takes the lock for you, if your role allows it; on one you hold, **Release** gives it
+up. A tag or a commit is read-only: no locking, releasing or new branches from there.
 
 On a branch other than the default, the page also shows how far the branch is ahead of and behind the default branch,
 with the files it changes.

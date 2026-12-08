@@ -32,7 +32,13 @@ async function open(
   frozen = false,
   at = '/acme/game/blob/a.bin',
   lockReply: () => Promise<Response> = () => json({ path: 'a.bin', owner: 'alice' }),
-  shared: { repo?: unknown; locks?: unknown[] | null; live?: unknown[] } = {},
+  shared: {
+    repo?: unknown
+    locks?: unknown[] | null
+    live?: unknown[]
+    tag?: boolean
+    releaseReply?: () => Promise<Response>
+  } = {},
 ) {
   const calls: { url: string; body?: string }[] = []
   vi.stubGlobal(
@@ -43,6 +49,8 @@ async function open(
       if (url.includes('/policy')) return json({ paths: [] })
       if (url.includes('/content')) return Promise.resolve(new Response(new Uint8Array([1])))
       if (url.endsWith('/checkout')) return lockReply()
+      if (url.endsWith('/release'))
+        return shared.releaseReply?.() ?? Promise.resolve(new Response(null, { status: 204 }))
       if (url.endsWith('/locks/summary')) return json({ live: (shared.live ?? []).length })
       if (url.includes('/locks?path='))
         return json({
@@ -67,6 +75,9 @@ async function open(
           lockCount: ref(undefined),
           permissions: ref(permissions),
           frozen: ref(frozen),
+          viewing: shared.tag
+            ? { kind: ref('tag'), onBranch: ref(false), see: () => {}, fail: () => false }
+            : undefined,
         },
         [sessionKey as symbol]: { user: ref('alice'), admin: ref(false) },
       },
@@ -157,5 +168,53 @@ describe('file view locking', () => {
       repo: { max_locks_per_user: 2 },
     })
     expect(w.findComponent(PynFileView).props('lockLimit')).toBeUndefined()
+  })
+})
+
+describe('file view releasing', () => {
+  const mine = { path: 'a.bin', owner: 'alice', expires_at: '2099-01-01T00:00:00Z' }
+  const releasable = async (...args: Parameters<typeof open>) =>
+    (await open(...args)).w.findComponent(PynFileView).props('releasable')
+
+  it('is releasable only on a branch, with the lock permission and an unfrozen owner', async () => {
+    expect(await releasable(['read', 'lock'])).toBe(true)
+    expect(await releasable(['read'])).toBe(false)
+    expect(await releasable(['read', 'lock'], true)).toBe(false)
+    expect(await releasable(['read', 'lock'], false, undefined, undefined, { tag: true })).toBe(
+      false,
+    )
+  })
+
+  it('releases the file, then rereads it and its lock', async () => {
+    const { w, calls } = await open(['read', 'lock'], false, undefined, undefined, {
+      repo: { max_locks_per_user: 2 },
+      locks: [mine],
+    })
+    expect(w.findComponent(PynFileView).props('lockLimit')?.held).toHaveLength(1)
+    const before = calls.length
+    w.findComponent(PynFileView).vm.$emit('release')
+    await flushPromises()
+    const after = calls.slice(before)
+    expect(JSON.parse(after.find((c) => c.url.endsWith('/release'))!.body!)).toEqual({
+      path: 'a.bin',
+    })
+    expect(after.some((c) => c.url.includes('/tree'))).toBe(true)
+    expect(after.some((c) => c.url.includes('/locks?path=a.bin'))).toBe(true)
+    expect(w.findComponent(PynFileView).props('lockLimit')?.held).toEqual([])
+  })
+
+  it('shows a refused release and reloads the file', async () => {
+    const message = 'You do not hold this lock.'
+    const { w, calls } = await open(['read', 'lock'], false, undefined, undefined, {
+      releaseReply: () =>
+        Promise.resolve(
+          new Response(JSON.stringify({ code: 'not_lock_holder', message }), { status: 403 }),
+        ),
+    })
+    const before = calls.filter((c) => c.url.includes('/tree')).length
+    w.findComponent(PynFileView).vm.$emit('release')
+    await flushPromises()
+    expect(w.findComponent(PynViewError).text()).toBe(message)
+    expect(calls.filter((c) => c.url.includes('/tree')).length).toBeGreaterThan(before)
   })
 })
