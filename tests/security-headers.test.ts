@@ -27,6 +27,14 @@ describe('security headers', () => {
     expect(csp).not.toContain('unsafe-eval')
   })
 
+  it('marks only files it finds under /assets/ as immutable', () => {
+    const conf = readFileSync(join(root, 'docker', 'nginx', 'default.conf.template'), 'utf8')
+    const lines = conf.split('\n').filter((l) => l.includes('immutable'))
+    expect(lines.map((l) => l.trim())).toEqual([
+      'add_header Cache-Control "public, max-age=31536000, immutable";',
+    ])
+  })
+
   it('documents every header the image sends with the same value', () => {
     for (const [name, value] of fixed) {
       expect(doc).toContain(`| \`${name}\``)
