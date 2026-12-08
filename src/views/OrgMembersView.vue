@@ -6,7 +6,6 @@ import {
   orgPath,
   type NewOrgMember,
   PynLoading,
-  PynViewError,
   PynViewStack,
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted, ref } from 'vue'
@@ -107,6 +106,5 @@ onMounted(async () => {
       :busy="busy"
       @cancel="cancel"
     />
-    <PynViewError v-else-if="error">{{ error }}</PynViewError>
   </PynViewStack>
 </template>

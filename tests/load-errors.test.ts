@@ -21,21 +21,29 @@ const org = {
 
 afterEach(() => vi.unstubAllGlobals())
 
+async function broken(view: Component) {
+  stubFetch(async () => Response.json({ code: 'error', message: 'it broke' }, { status: 500 }))
+  const w = mount(view, {
+    global: {
+      plugins: [makeRouter(createMemoryHistory())],
+      provide: { [sessionKey as symbol]: session, [orgKey as symbol]: org },
+    },
+  })
+  await flushPromises()
+  return w
+}
+
 describe('a view that cannot load', () => {
   it.each([
     ['server access', AdminAccessView],
     ['two-factor requirement', AdminTwoFactorView],
-    ['organization members', OrgMembersView],
   ] as [string, Component][])('says so for %s', async (_, view) => {
-    stubFetch(async () => Response.json({ code: 'error', message: 'it broke' }, { status: 500 }))
-    const router = makeRouter(createMemoryHistory())
-    const w = mount(view, {
-      global: {
-        plugins: [router],
-        provide: { [sessionKey as symbol]: session, [orgKey as symbol]: org },
-      },
-    })
-    await flushPromises()
+    const w = await broken(view)
     expect(w.findComponent(PynViewError).text()).toContain('it broke')
+  })
+
+  it('says so once for organization members seen by a non-owner', async () => {
+    const w = await broken(OrgMembersView)
+    expect(w.text().split('it broke')).toHaveLength(2)
   })
 })
