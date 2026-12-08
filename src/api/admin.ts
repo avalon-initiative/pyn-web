@@ -66,6 +66,10 @@ export const fetchAccessMode = () => call<Schemas['SetupStatus']>(api.GET('/v1/s
 export const setAccessMode = (access_mode: Schemas['AccessMode']) =>
   call<Schemas['ServerAccess']>(api.PUT('/v1/admin/access', { body: { access_mode } }))
 
+/** The mode with the configured protections, whatever the mode; older servers refuse it. */
+export const fetchRegistrationSettings = () =>
+  call<Schemas['RegistrationInfo']>(api.GET('/v1/admin/registration'))
+
 export const setRegistrationMode = (registration: Schemas['RegistrationMode']) =>
   call<Schemas['RegistrationInfo']>(api.PUT('/v1/admin/registration', { body: { registration } }))
 

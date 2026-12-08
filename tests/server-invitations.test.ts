@@ -250,6 +250,7 @@ describe('email status on Server access', () => {
     vi.mocked(admin.fetchAdminSettings).mockResolvedValue({
       email: { mailer, verification, ...extra },
     } as never)
+    vi.mocked(admin.fetchRegistrationSettings).mockResolvedValue({ registration: 'invite' })
     const w = mount(AdminAccessView, { global: { provide } })
     await flushPromises()
     return w

@@ -2,9 +2,12 @@ import type { AccessCheckItem, SignUpProtections } from '@avalon-initiative/pyn-
 import type { RegistrationInfo } from '../types/auth.types'
 import type { ServerSetup } from '../types/admin.types'
 
-/** The public registration answer reports the protections only while registration is open. */
-export const openProtections = (reg: RegistrationInfo | null): SignUpProtections | undefined =>
-  reg?.registration === 'open'
+/** The administrator's answer holds the protections in every mode, the public one only while open. */
+export const signUpProtections = (
+  reg: RegistrationInfo | null,
+  configured: boolean,
+): SignUpProtections | undefined =>
+  reg && (configured || reg.registration === 'open')
     ? { email_verification: !!reg.email_verification, approval: !!reg.approval }
     : undefined
 

@@ -52,6 +52,7 @@ describe('AdminAccessView', () => {
         const method = (typeof req === 'string' ? init?.method : req.method) ?? 'GET'
         calls.push({ url: u, method })
         if (method === 'PUT') return put()
+        if (u.startsWith('/v1/admin/registration')) return json({ code: 'x', message: 'x' }, 405)
         if (u.startsWith('/v1/registration')) return json({ registration: 'invite' })
         return json(setup('private'))
       }),
@@ -114,6 +115,60 @@ describe('AdminAccessView', () => {
     })
     expect(w.findComponent(PynAccessMode).props('checklist')![1]!.status).toBe('todo')
     expect(w.findComponent(PynAccessMode).props('mode')).toBe('private')
+  })
+
+  const registrationServer = (admin: boolean) => {
+    let mode = 'closed'
+    const reads: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((u: string, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        const on = () => ({ registration: mode, email_verification: true, approval: false })
+        const publicly = () => (mode === 'open' ? on() : { registration: mode })
+        if (method === 'PUT') {
+          mode = (JSON.parse(String(init?.body)) as { registration: string }).registration
+          return json(admin ? on() : publicly())
+        }
+        if (u.startsWith('/v1/admin/registration')) {
+          reads.push('admin')
+          return admin ? json(on()) : json({ code: 'method_not_allowed', message: 'x' }, 405)
+        }
+        if (u.startsWith('/v1/registration')) {
+          reads.push('public')
+          return json(publicly())
+        }
+        return json(setup('private', { registration: mode }))
+      }),
+    )
+    return reads
+  }
+
+  const protectionsAfter = async (w: ReturnType<typeof mount>, mode?: string) => {
+    const panel = w.findComponent(PynRegistrationMode)
+    if (mode) panel.vm.$emit('change', mode)
+    await flushPromises()
+    return panel.props('protections')
+  }
+
+  it('shows the configured protections in every mode, before and after a change', async () => {
+    const reads = registrationServer(true)
+    const w = mount(AdminAccessView)
+    await flushPromises()
+    const configured = { email_verification: true, approval: false }
+    expect(await protectionsAfter(w)).toEqual(configured)
+    expect(await protectionsAfter(w, 'invite')).toEqual(configured)
+    expect(reads).toEqual(['admin'])
+  })
+
+  it('shows them only while open on a server without the administrator endpoint', async () => {
+    const reads = registrationServer(false)
+    const w = mount(AdminAccessView)
+    await flushPromises()
+    expect(await protectionsAfter(w)).toBeUndefined()
+    expect(await protectionsAfter(w, 'open')).toEqual({ email_verification: true, approval: false })
+    expect(await protectionsAfter(w, 'invite')).toBeUndefined()
+    expect(reads).toEqual(['admin', 'public'])
   })
 
   it('keeps the registration mode and shows the server error on a refusal', async () => {
