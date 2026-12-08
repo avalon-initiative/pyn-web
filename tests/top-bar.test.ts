@@ -155,6 +155,14 @@ describe('top bar data', () => {
     expect(w.findComponent(PynTopBar).props('currentOwner')).toBeUndefined()
   })
 
+  it("names a repository's own owner when someone else views it", async () => {
+    const { w } = await openApp('/lv/test/history')
+    const bar = w.findComponent(PynTopBar)
+    expect(bar.props('currentOwner')).toBe('lv')
+    expect(bar.find('[data-owner]').text()).toBe('lv')
+    expect(bar.find('[data-repo]').attributes('href')).toBe('/lv/test')
+  })
+
   it('offers Explore in the signed-in menu', async () => {
     const { w } = await openApp()
     expect(w.findComponent(PynTopBar).props('extraLinks')).toContainEqual({
