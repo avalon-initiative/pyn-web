@@ -1,6 +1,6 @@
 // Generates src/api/schema.gen.ts from pyn-server's OpenAPI document.
 // Source: the pyn ref from openapi-ref.sh; PYN_OPENAPI (path or URL) overrides it except under `--check`.
-// `--check` fails on drift; `--main` regenerates from pyn main and records the commit.
+// `--check` fails on drift; `--main` and `--optional` regenerate from pyn main and record the commit.
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -11,11 +11,11 @@ const target = resolve(root, 'src/api/schema.gen.ts')
 const bin = (name) => resolve(root, 'node_modules/.bin', name)
 
 const check = process.argv.includes('--check')
-const main = process.argv.includes('--main')
+const main = ['--main', '--optional'].find((flag) => process.argv.includes(flag))
 const override = check ? undefined : process.env.PYN_OPENAPI
 
 function recordedSource() {
-  const mode = check ? [] : [main ? '--main' : '--update']
+  const mode = check ? [] : [main ?? '--update']
   let ref
   try {
     ref = execFileSync('bash', [resolve(root, 'scripts/openapi-ref.sh'), ...mode], {
@@ -30,7 +30,7 @@ function recordedSource() {
 }
 
 if (override && main) {
-  console.error('--main and PYN_OPENAPI exclude each other')
+  console.error(`${main} and PYN_OPENAPI exclude each other`)
   process.exit(1)
 }
 const source = override || recordedSource()

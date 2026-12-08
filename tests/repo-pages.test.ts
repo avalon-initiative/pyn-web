@@ -452,6 +452,30 @@ describe('history view', () => {
     expect(w.text()).not.toContain('Load more')
   })
 
+  it("keeps a file's history newest first across pages", async () => {
+    const fn = vi.fn((url: string) =>
+      Promise.resolve(
+        reply(
+          url.includes('/authors')
+            ? { authors: [] }
+            : url.includes('before=')
+              ? page([1], null)
+              : page([3, 2], 'c1'),
+        ),
+      ),
+    )
+    const { w } = await mountView(fn, '/alice/game/history?path=a.ts')
+    await w
+      .findAll('button')
+      .find((b) => b.text() === 'Load more')!
+      .trigger('click')
+    await flushPromises()
+    expect(historyUrls(fn)).toEqual([
+      '/v1/repos/alice/game/history?path=a.ts&order=newest',
+      '/v1/repos/alice/game/history?path=a.ts&order=newest&before=c1',
+    ])
+  })
+
   it('wires the branch picker and browses each row at its commit', async () => {
     const select = vi.fn()
     const fn = vi.fn((url: string, _init?: RequestInit) =>
@@ -524,7 +548,7 @@ describe('history view', () => {
     await flushPromises()
     expect(historyUrls(fn)[1]).toBe('/v1/repos/alice/game/history?filter=Content%2F*.uasset')
     await mountView(fn, '/alice/game/history?path=a.ts')
-    expect(historyUrls(fn)[2]).toBe('/v1/repos/alice/game/history?path=a.ts')
+    expect(historyUrls(fn)[2]).toBe('/v1/repos/alice/game/history?path=a.ts&order=newest')
   })
 
   it('filters by author and range through the route and the request', async () => {
@@ -584,7 +608,7 @@ describe('history view', () => {
     )
     const { w } = await mountView(fn, '/alice/game/history?path=a.ts&author=bob')
     const history = w.findComponent(PynHistory)
-    expect(historyUrls(fn)[0]).toBe('/v1/repos/alice/game/history?path=a.ts')
+    expect(historyUrls(fn)[0]).toBe('/v1/repos/alice/game/history?path=a.ts&order=newest')
     expect(history.props('users')).toBeUndefined()
     expect(history.props('range')).toBeUndefined()
     const { w: w2 } = await mountView(fn)

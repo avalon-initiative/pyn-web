@@ -1,4 +1,5 @@
 {
   "min_server": "0.4.2",
-  "openapi_commit": "de207bb9ed1c5a33909ec5306233dbbeb1a8b345"
+  "openapi_commit": "93823703850eac2b0202a0c44bc078620efbb5c0",
+  "openapi_optional": true
 }

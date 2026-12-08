@@ -27,7 +27,7 @@ requires a specific server version. What the app needs is stated as `min_server`
 
 Bump `min_server` in the same pull request that starts using an API an older server lacks (a new endpoint or field the
 app depends on), setting it to the first server release that has it, or to the next planned one while that is unreleased.
-Leave it alone otherwise: a UI-only change needs no bump, and a server that is ahead is always fine because the API only
+Leave it alone otherwise: a UI-only change needs no bump, nor does [optional API](#optional-api-ahead-of-min_server), and a server that is ahead is always fine because the API only
 grows within `/v1`.
 
 ## The server spec behind the API client
@@ -40,6 +40,7 @@ the release job all run `npm run api:check`, which takes it from `scripts/openap
 | `min_server` released, no commit      | that `pyn` release                                 |
 | `min_server` unreleased               | `openapi_commit`, a full commit hash on `main`     |
 | `min_server` released, commit present | the commit, if the release includes it (see below) |
+| `openapi_optional` set                | `openapi_commit`, a full commit hash on `main`     |
 
 Neither a release tag nor a commit moves, so a server merge does not fail unrelated web pull requests and the tag build
 checks what the pull request checked.
@@ -50,6 +51,13 @@ checks what the pull request checked.
   same command picks up later server changes. It is refused while `min_server` is released and `main`'s API differs.
 - `PYN_OPENAPI=<path or URL> npm run api:generate` generates from a local spec while the server change is not merged.
   `api:check` ignores it, so regenerate with `--main` before merging.
+
+### Optional API ahead of `min_server`
+
+For server API the app can do without (a parameter an older server ignores, an endpoint with a fallback), run
+`npm run api:generate -- --optional`: it records the head of `pyn` `main` with `openapi_optional` in `min-server.json`,
+regenerates from it and leaves `min_server` alone. Use it only when every use works against a `min_server` server. Plain
+`api:generate` keeps that commit until a `min_server` release includes it, then drops both entries.
 
 When the server release appears, nothing needs to change. The one failure it can cause is a release that does not include
 `openapi_commit` and has another API: the app would claim a server that lacks what it was built against, so raise

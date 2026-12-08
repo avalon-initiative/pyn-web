@@ -279,6 +279,7 @@ export const fetchHistory = (r: RepoRef, q: HistoryQuery = {}) =>
         path: r,
         query: {
           path: blank(q.path),
+          order: q.path ? 'newest' : undefined,
           filter: blank(q.filter),
           before: blank(q.before),
           ref: blank(q.ref),
