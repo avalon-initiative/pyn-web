@@ -5,6 +5,7 @@ import { ApiError } from '../api/client'
 import {
   checkout,
   fetchContent,
+  fetchFiles,
   fetchPolicy,
   fetchTree,
   lockOn,
@@ -21,6 +22,7 @@ import { createAndSelect, useBranchDialog } from '../state/branch-dialog.state'
 import { useHashScroll } from '../state/hash.state'
 import { REFRESH_MS, useRefresh } from '../state/refresh.state'
 import { toggled } from '../state/file-tree.state'
+import { useFileSearch } from '../state/file-search.state'
 import { ruleLine } from '../state/policy.state'
 import {
   PynBranchDialog,
@@ -67,6 +69,18 @@ const loaded = ref<Record<string, TreeEntry[]>>({})
 const expanded = ref<string[]>([])
 const treeLoading = ref<string[]>([])
 const tree = computed(() => Object.values(loaded.value).flat())
+const {
+  files,
+  loading: filesLoading,
+  error: filesError,
+  search,
+} = useFileSearch(
+  async () =>
+    (await fetchFiles(target.value, branch.value))
+      .filter((f) => f.revision != null)
+      .map((f) => f.path),
+  [() => target.value.owner, () => target.value.name, branch],
+)
 // A tag or a commit is read-only: no locking, releasing or branching from the picker.
 const onBranch = computed(() => viewing?.onBranch.value ?? true)
 const creatable = computed(
@@ -254,6 +268,9 @@ onMounted(() => void poll.run())
     :tree="tree"
     :expanded="expanded"
     :tree-loading="treeLoading"
+    :files="files"
+    :files-loading="filesLoading"
+    :files-error="filesError || undefined"
     v-bind="picker"
     :creatable="creatable"
     :new-branch-button="creatable"
@@ -261,6 +278,7 @@ onMounted(() => void poll.run())
     @lock="lock"
     @release="release"
     @toggle-folder="toggleFolder"
+    @search="search"
     @open="open"
     @select-branch="(name, kind) => selectBranch?.(name, kind)"
     @create-branch="create"

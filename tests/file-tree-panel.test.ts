@@ -1,7 +1,7 @@
 import { PynFileView, ancestorFolders } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { toggled } from '../src/state/file-tree.state'
@@ -43,10 +43,16 @@ const listings: Record<string, unknown[]> = {
 }
 const mounted: { unmount: () => void }[] = []
 
-async function open(url: string, permissions = ['read', 'checkin']) {
+async function open(
+  url: string,
+  permissions = ['read', 'checkin'],
+  extra?: (url: string) => Promise<Response> | undefined,
+) {
   const calls: { url: string; method?: string; body?: string }[] = []
   stubFetch((u: string, init?: RequestInit) => {
     calls.push({ url: u, method: init?.method, body: init?.body as string | undefined })
+    const reply = extra?.(u)
+    if (reply) return reply
     if (u.includes('/tree')) {
       const folderPath = new URL(u, 'http://x').searchParams.get('path') ?? ''
       return json({ path: folderPath, entries: listings[folderPath] ?? [] })
@@ -60,12 +66,13 @@ async function open(url: string, permissions = ['read', 'checkin']) {
   const reloadBranches = vi.fn(() => Promise.resolve())
   const router = makeRouter(createMemoryHistory())
   await router.push(url)
+  const target = ref({ owner: 'acme', name: 'game' })
   const w = mount(RepoBlobView, {
     global: {
       plugins: [router],
       provide: {
         [repoKey as symbol]: {
-          target: ref({ owner: 'acme', name: 'game' }),
+          target,
           repo: ref(null),
           locks: ref(null),
           permissions: ref(permissions),
@@ -80,7 +87,7 @@ async function open(url: string, permissions = ['read', 'checkin']) {
   })
   mounted.push(w)
   await flushPromises()
-  return { w, calls, router, selectBranch, reloadBranches }
+  return { w, calls, router, selectBranch, reloadBranches, target }
 }
 
 afterEach(() => {
@@ -203,5 +210,99 @@ describe('file view refresh', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     await flushPromises()
     expect(trees(calls)).toEqual(['src'])
+  })
+})
+
+describe('file view search', () => {
+  const rows = (...paths: string[]) => ({
+    entries: paths.map((path) => ({ path, mode: 'shared', revision: 1 })),
+    next_after: null,
+  })
+  const listed = (calls: { url: string }[]) => calls.filter((c) => c.url.includes('/files'))
+  const held = () => {
+    const answers: ((r: Response) => void)[] = []
+    const reply = (u: string) =>
+      u.includes('/files') ? new Promise<Response>((done) => answers.push(done)) : undefined
+    return { answers, reply }
+  }
+  const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+
+  it('reads every file once, on the first search, without paths that have no revision', async () => {
+    const { answers, reply } = held()
+    const { w, calls } = await open('/acme/game/blob/README.md?branch=dev', undefined, reply)
+    const view = w.findComponent(PynFileView)
+    expect(listed(calls)).toHaveLength(0)
+    view.vm.$emit('search', '')
+    view.vm.$emit('search', 'a')
+    await nextTick()
+    expect(view.props('filesLoading')).toBe(true)
+    view.vm.$emit('search', 'ab')
+    await flushPromises()
+    expect(view.props('files')).toBeUndefined()
+    const body = rows('src/deep/b.ts')
+    body.entries.push({ path: 'locked.bin', mode: 'exclusive', revision: null as never })
+    answers[0]!(answer(body))
+    await flushPromises()
+    expect(view.props('files')).toEqual(['src/deep/b.ts'])
+    expect(view.props('filesLoading')).toBe(false)
+    view.vm.$emit('search', 'abc')
+    await flushPromises()
+    expect(listed(calls).map((c) => c.url)).toEqual([
+      '/v1/repos/acme/game/files?ref=dev&limit=1000',
+    ])
+  })
+
+  it('drops the list and a late answer on a branch or repository change', async () => {
+    const { answers, reply } = held()
+    const { w, router, target } = await open('/acme/game/blob/README.md', undefined, reply)
+    const view = w.findComponent(PynFileView)
+    view.vm.$emit('search', 'a')
+    await flushPromises()
+    await router.push('/acme/game/blob/README.md?branch=dev')
+    await flushPromises()
+    expect(view.props('filesLoading')).toBe(false)
+    view.vm.$emit('search', 'a')
+    await flushPromises()
+    answers[1]!(answer(rows('dev.ts')))
+    await flushPromises()
+    answers[0]!(answer(rows('old.ts')))
+    await flushPromises()
+    expect(view.props('files')).toEqual(['dev.ts'])
+    target.value = { owner: 'acme', name: 'other' }
+    await flushPromises()
+    expect(view.props('files')).toBeUndefined()
+  })
+
+  it('searches the new branch when the panel still holds a query', async () => {
+    const reply = (u: string) =>
+      u.includes('/files')
+        ? Promise.resolve(answer(rows(u.includes('ref=dev') ? 'dev.ts' : 'main.ts')))
+        : undefined
+    const { w, router } = await open('/acme/game/blob/README.md', undefined, reply)
+    await w.find('input[type="search"]').setValue('ts')
+    await flushPromises()
+    const view = w.findComponent(PynFileView)
+    expect(view.props('files')).toEqual(['main.ts'])
+    await router.push('/acme/game/blob/README.md?branch=dev')
+    await flushPromises()
+    expect(view.props('files')).toEqual(['dev.ts'])
+  })
+
+  it('reports a failed read and retries on the next search', async () => {
+    const { answers, reply } = held()
+    const { w } = await open('/acme/game/blob/README.md', undefined, reply)
+    const view = w.findComponent(PynFileView)
+    view.vm.$emit('search', 'a')
+    await flushPromises()
+    answers[0]!(answer({ code: 'internal', message: 'broke' }, 500))
+    await flushPromises()
+    expect(view.props('filesError')).toContain('broke')
+    expect(view.props('files')).toBeUndefined()
+    view.vm.$emit('search', 'ab')
+    await flushPromises()
+    answers[1]!(answer(rows('ab.ts')))
+    await flushPromises()
+    expect(view.props('filesError')).toBeUndefined()
+    expect(view.props('files')).toEqual(['ab.ts'])
   })
 })
