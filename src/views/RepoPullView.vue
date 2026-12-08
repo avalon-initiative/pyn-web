@@ -10,7 +10,6 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import type {
   DiffDiscussion,
-  DiffExpand,
   DiffLayout,
   DiffLineRef,
   PullCommit,
@@ -50,8 +49,7 @@ import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { commentOrder, ensurePreferences } from '../state/preferences.state'
 import {
-  applyExpand,
-  expandRange,
+  diffExpander,
   readLayout,
   readViewed,
   toDiffFile,
@@ -536,18 +534,11 @@ function setViewed(paths: string[]) {
   if (diff.value) writeViewed(viewedKey.value, paths, diff.value.files)
 }
 
-async function onExpand(e: DiffExpand) {
-  const d = diff.value
-  const file = d?.files.find((f) => f.path === e.path)
-  const range = file && expandRange(file, e)
-  if (!d || !file || !range) return
-  await forPull(expand, async () => {
-    const got = await fileLines(target.value, file.path, d.head_commit, range.start, range.end)
-    if (diff.value !== d) return
-    const next = applyExpand(file, e, got.start, got.lines)
-    diff.value = { ...d, files: d.files.map((f) => (f === file ? next : f)) }
-  })
-}
+const onExpand = diffExpander(
+  diff,
+  (d, path, start, end) => fileLines(target.value, path, d.head_commit, start, end),
+  (work) => forPull(expand, work),
+)
 
 const pageError = computed(() => page.error.value || undefined)
 </script>

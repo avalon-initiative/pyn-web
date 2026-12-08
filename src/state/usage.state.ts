@@ -5,10 +5,9 @@ import type {
   RepoUsage,
   RepoUsageBreakdown,
   SetRepoStorageCapRequest,
+  RepoRef,
 } from '@avalon-initiative/pyn-common-ui'
 import { useAction } from './action.state'
-
-type Repo = { owner: string; name: string }
 
 /** Loads the usage of `owner`, again when it changes; a refusal is kept as text. */
 export function useOwnerUsage(owner: Ref<string>, read: (owner: string) => Promise<OwnerUsage>) {
@@ -33,14 +32,14 @@ export function useOwnerUsage(owner: Ref<string>, read: (owner: string) => Promi
 }
 
 export interface RepoStorageApi {
-  usage: (r: Repo) => Promise<RepoUsage>
-  breakdown: (r: Repo) => Promise<RepoUsageBreakdown>
-  setCap: (r: Repo, body: SetRepoStorageCapRequest) => Promise<SetRepoStorageCapRequest>
+  usage: (r: RepoRef) => Promise<RepoUsage>
+  breakdown: (r: RepoRef) => Promise<RepoUsageBreakdown>
+  setCap: (r: RepoRef, body: SetRepoStorageCapRequest) => Promise<SetRepoStorageCapRequest>
 }
 
 /** Storage of one repository: the cap, the breakdown for administrators, and saving or clearing the cap. */
 export function useRepoStorage(
-  target: Ref<Repo>,
+  target: Ref<RepoRef>,
   withBreakdown: Ref<boolean>,
   remote: RepoStorageApi,
 ) {

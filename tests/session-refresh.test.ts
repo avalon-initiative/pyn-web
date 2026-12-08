@@ -12,7 +12,7 @@ import { computed, ref } from 'vue'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { orgKey, repoKey, sessionKey } from '../src/state/context.state'
-import { pendingInvitations } from '../src/state/invitations.state'
+import { myInvitations } from '../src/state/invitations.state'
 import {
   SESSION_FAST_MS,
   SESSION_SLOW_MS,
@@ -122,7 +122,7 @@ describe('session-level lists', () => {
     await flushPromises()
     expect(snapshot()).toEqual([1, 1, 1, 1])
     expect(sessionOrgs.value).toHaveLength(orgs.length)
-    expect(pendingInvitations.value).toBe(invitations.length)
+    expect(myInvitations.value.length).toBe(invitations.length)
   })
 
   it('refreshes every list on window focus at most once per gap', async () => {
@@ -157,7 +157,7 @@ describe('session-level lists', () => {
     await flushPromises()
     expect(sessionOrgs.value).toEqual([])
     expect(sessionRepos.value).toEqual([])
-    expect(pendingInvitations.value).toBe(0)
+    expect(myInvitations.value.length).toBe(0)
     const before = snapshot()
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(Date.now() + FOCUS_GAP_MS)

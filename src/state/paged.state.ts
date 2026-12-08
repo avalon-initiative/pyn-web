@@ -1,9 +1,24 @@
-import { getCurrentInstance, inject, ref } from 'vue'
-import type { Ref } from 'vue'
+import { getCurrentInstance, inject, ref, watch } from 'vue'
+import type { Ref, WatchSource } from 'vue'
 import { ApiError, describeError } from '../api/client'
 import { sessionKey } from './context.state'
 
 export type PageOf<T> = { items: T[]; next: string | null }
+
+/** Starts the list over now and whenever a source changes. */
+export function reloadOn(
+  list: { reset: () => void; load: () => Promise<void> },
+  sources: WatchSource[],
+) {
+  watch(
+    sources,
+    () => {
+      list.reset()
+      void list.load()
+    },
+    { immediate: true },
+  )
+}
 
 /** Cursor paging of one list. A newer request supersedes an older one, so a slow answer never lands late;
  *  `refresh` rereads the pages already loaded, so Load more survives an action. */

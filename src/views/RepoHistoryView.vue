@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { createBranch, fetchHistory, historyAuthors } from '../api/repos'
+import { fetchHistory, historyAuthors } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { useRefName } from '../state/branch.state'
+import { useRefPicker } from '../state/ref-picker.state'
 import { commitPath } from '../state/commit.state'
-import { useBranchDialog } from '../state/branch-dialog.state'
+import { createAndSelect, useBranchDialog } from '../state/branch-dialog.state'
 import { repoKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
 import {
@@ -23,25 +24,12 @@ import {
   blobPath,
   historyQuery,
   parentOf,
-  repoPath,
   treePath,
 } from '@avalon-initiative/pyn-common-ui'
 
-const {
-  target,
-  permissions,
-  frozen,
-  branches,
-  branchesLoading,
-  branchesError,
-  selectBranch,
-  viewing,
-  reloadBranches,
-  tags,
-  tagsLoading,
-  tagsError,
-  tagsHref,
-} = inject(repoKey)!
+const context = inject(repoKey)!
+const { target, permissions, frozen, branches, selectBranch, viewing } = context
+const picker = useRefPicker(context)
 const route = useRoute()
 const router = useRouter()
 const branch = useRefName()
@@ -51,11 +39,7 @@ const creatable = computed(
     canWrite(permissions.value.includes('checkin'), frozen.value),
 )
 const dialog = useBranchDialog({
-  create: async (name, from) => {
-    await createBranch(target.value, name, from)
-    await reloadBranches?.()
-    await selectBranch?.(name)
-  },
+  create: (name, from) => createAndSelect(context, name, from),
 })
 const path = ref(String(route.query.path ?? ''))
 const filter = ref(path.value ? '' : String(route.query.filter ?? ''))
@@ -161,18 +145,10 @@ onMounted(() => {
     title="History"
     :revisions="revisions"
     :branch="branch"
-    :branches="branches"
-    :branches-loading="branchesLoading"
-    :branches-error="branchesError || undefined"
-    :tags="tags"
-    :tags-loading="tagsLoading"
-    :tags-error="tagsError || undefined"
-    :tags-href="tagsHref"
-    :current-kind="viewing?.kind.value"
+    v-bind="picker"
     :browse-href="browseHref"
     :commit-href="commitHref"
     :new-branch-button="creatable"
-    :branches-href="branches?.length ? repoPath(target, 'branches') : undefined"
     :filter="filter"
     :path="path"
     :users="users"

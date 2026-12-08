@@ -68,7 +68,6 @@ const CHORDS: Chord[] = [
   },
 ]
 
-export const OPEN_PALETTE = 'palette'
 export const OPEN_HELP = 'help'
 
 export const shortcutBindings = (): ShortcutBinding[] => [

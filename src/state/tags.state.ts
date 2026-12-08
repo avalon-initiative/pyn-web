@@ -1,6 +1,11 @@
 import { computed, ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import { treePath, type TagItem, type TagOption } from '@avalon-initiative/pyn-common-ui'
+import {
+  treePath,
+  type RepoRef,
+  type TagItem,
+  type TagOption,
+} from '@avalon-initiative/pyn-common-ui'
 import { describeError } from '../api/client'
 import type { Tag } from '../types/repo.types'
 
@@ -17,7 +22,7 @@ export function tagItem(t: Tag): TagItem {
 }
 
 /** The tag's tree; by commit when a branch of the same name would be read instead. */
-export function tagHref(r: { owner: string; name: string }, t: Tag, branches: string[]): string {
+export function tagHref(r: RepoRef, t: Tag, branches: string[]): string {
   return treePath(r, '', branches.includes(t.name) ? t.commit : t.name)
 }
 
@@ -27,10 +32,7 @@ export function newestFirst(tags: Tag[]): Tag[] {
 }
 
 /** The repository's tags for the picker, the toolbar count and the tags page. */
-export function useTags(
-  target: Ref<{ owner: string; name: string }>,
-  read: (t: { owner: string; name: string }) => Promise<Tag[]>,
-) {
+export function useTags(target: Ref<RepoRef>, read: (t: RepoRef) => Promise<Tag[]>) {
   const tags = ref<Tag[]>([])
   const loading = ref(true)
   const error = ref('')

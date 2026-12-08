@@ -6,21 +6,20 @@ import {
   repoPath,
   ownerChoices,
 } from '@avalon-initiative/pyn-common-ui'
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { listMyOrgs } from '../api/orgs'
+import { useOwnerOrgs } from '../state/owner-orgs.state'
 import { createRepo } from '../api/repos'
 import { refreshRepos } from '../state/session-data.state'
 import { useAction } from '../state/action.state'
 import { sessionKey } from '../state/context.state'
 import { canonicalName, describeRepoNameError } from '../state/name.state'
 import { suggestRepoName } from '../state/repo-suggestion.state'
-import type { OrgInfo } from '@avalon-initiative/pyn-common-ui'
 
 const user = inject(sessionKey)!.user
 const route = useRoute()
 const router = useRouter()
-const orgs = ref<OrgInfo[]>([])
+const orgs = useOwnerOrgs()
 const chosen = ref('')
 const starterPolicy = ref(true)
 const suggestion = suggestRepoName()
@@ -36,13 +35,6 @@ const nameCanonical = computed(() => (typed.value.trim() ? canonicalName(typed.v
 const sent = ref('')
 const { busy, error, attempt } = useAction(true, (e) =>
   describeRepoNameError(e, owner.value, sent.value),
-)
-
-onMounted(() =>
-  listMyOrgs().then(
-    (o) => (orgs.value = o),
-    () => undefined,
-  ),
 )
 
 const create = (settings: RepoSettings) => {

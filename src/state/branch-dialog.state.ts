@@ -1,11 +1,24 @@
 import { ref } from 'vue'
 import { ApiError, describeError } from '../api/client'
+import { createBranch } from '../api/repos'
+import type { RepoContext } from './context.state'
 
 type Mode = 'create' | 'delete'
 
 interface Operations {
   create: (name: string, from: string) => Promise<void>
   remove?: (name: string, force: boolean) => Promise<void>
+}
+
+/** Creates a branch from `from` and switches the repository page to it. */
+export async function createAndSelect(
+  repo: Pick<RepoContext, 'target' | 'reloadBranches' | 'selectBranch'>,
+  name: string,
+  from?: string,
+) {
+  await createBranch(repo.target.value, name, from)
+  await repo.reloadBranches?.()
+  await repo.selectBranch?.(name)
 }
 
 /** State of the create and delete branch dialog; a `branch_not_merged` answer asks for the force step. */

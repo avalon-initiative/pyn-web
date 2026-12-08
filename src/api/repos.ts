@@ -1,4 +1,4 @@
-import type { FileRow, LockInfo } from '@avalon-initiative/pyn-common-ui'
+import type { FileRow, LockInfo, RepoRef } from '@avalon-initiative/pyn-common-ui'
 import type { FileHead, FilePage, Me, RenewResponse } from '../types/lock.types'
 import type { CheckinBody, CheckinResult, PolicyPreview } from '../types/policy.types'
 import type { InviteInfo, Member, RoleGrant } from '@avalon-initiative/pyn-common-ui'
@@ -26,9 +26,7 @@ import type { Schemas } from './schema'
 
 type Role = Schemas['Role']
 
-type Repo = { owner: string; name: string }
-
-const at = (r: Repo) => ({ params: { path: r } })
+const at = (r: RepoRef) => ({ params: { path: r } })
 const blank = (v: string | null | undefined) => v || undefined
 
 type After = { after?: string; limit?: number }
@@ -37,6 +35,12 @@ type Before = { before?: string; limit?: number }
 export const listRepos = (owner?: string, page: After = {}) =>
   call<Schemas['RepoPage']>(
     api.GET('/v1/repos', { params: { query: { owner: blank(owner), ...page } } }),
+  )
+
+export const allRepos = () =>
+  everyPage(
+    (after) => listRepos(undefined, { after }),
+    (p) => p.repos,
   )
 
 export const exploreRepos = (query: After = {}) =>
@@ -54,57 +58,57 @@ export const createRepo = (owner: string, s: RepoSettings, starterPolicy?: boole
     }),
   )
 
-export const getRepo = (r: Repo) => call<RepoDetails>(api.GET('/v1/repos/{owner}/{name}', at(r)))
+export const getRepo = (r: RepoRef) => call<RepoDetails>(api.GET('/v1/repos/{owner}/{name}', at(r)))
 
-export const putStar = (r: Repo) =>
+export const putStar = (r: RepoRef) =>
   call<Schemas['StarState']>(api.PUT('/v1/repos/{owner}/{name}/star', at(r)))
 
-export const deleteStar = (r: Repo) =>
+export const deleteStar = (r: RepoRef) =>
   call<Schemas['StarState']>(api.DELETE('/v1/repos/{owner}/{name}/star', at(r)))
 
-export const putWatch = (r: Repo, level: Schemas['WatchLevel']) =>
+export const putWatch = (r: RepoRef, level: Schemas['WatchLevel']) =>
   call<Schemas['WatchState']>(
     api.PUT('/v1/repos/{owner}/{name}/watch', { ...at(r), body: { level } }),
   )
 
-export const deleteWatch = (r: Repo) =>
+export const deleteWatch = (r: RepoRef) =>
   call<Schemas['WatchState']>(api.DELETE('/v1/repos/{owner}/{name}/watch', at(r)))
 
 export const listWatching = (query: Before = {}) =>
   call<Schemas['WatchedRepoPage']>(api.GET('/v1/me/watching', { params: { query } }))
 
-export const listForks = (r: Repo, query: After = {}) =>
+export const listForks = (r: RepoRef, query: After = {}) =>
   call<Schemas['RepoPage']>(
     api.GET('/v1/repos/{owner}/{name}/forks', { params: { path: r, query } }),
   )
 
-export const forkRepo = (r: Repo, body: Schemas['ForkRepoRequest']) =>
+export const forkRepo = (r: RepoRef, body: Schemas['ForkRepoRequest']) =>
   call<RepoDetails>(api.POST('/v1/repos/{owner}/{name}/forks', { ...at(r), body }))
 
-export const updateRepo = (r: Repo, s: UpdateRepoRequest) =>
+export const updateRepo = (r: RepoRef, s: UpdateRepoRequest) =>
   call<RepoDetails>(api.PATCH('/v1/repos/{owner}/{name}', { ...at(r), body: s }))
 
-export const uploadRepoIcon = (r: Repo, file: File) =>
+export const uploadRepoIcon = (r: RepoRef, file: File) =>
   call<RepoDetails>(
     api.PUT('/v1/repos/{owner}/{name}/icon', { ...at(r), ...binaryBody(file, file.type) }),
   )
 
-export const removeRepoIcon = (r: Repo) =>
+export const removeRepoIcon = (r: RepoRef) =>
   call<RepoDetails>(api.DELETE('/v1/repos/{owner}/{name}/icon', at(r)))
 
-export const deleteRepo = (r: Repo) => call<void>(api.DELETE('/v1/repos/{owner}/{name}', at(r)))
+export const deleteRepo = (r: RepoRef) => call<void>(api.DELETE('/v1/repos/{owner}/{name}', at(r)))
 
-export const repoMe = (r: Repo) => call<Me>(api.GET('/v1/repos/{owner}/{name}/me', at(r)))
+export const repoMe = (r: RepoRef) => call<Me>(api.GET('/v1/repos/{owner}/{name}/me', at(r)))
 
-export const listBranches = (r: Repo, query: After & { filter?: string } = {}) =>
+export const listBranches = (r: RepoRef, query: After & { filter?: string } = {}) =>
   call<Schemas['BranchPage']>(
     api.GET('/v1/repos/{owner}/{name}/branches', { params: { path: r, query } }),
   )
 
-export const createBranch = (r: Repo, name: string, start?: string) =>
+export const createBranch = (r: RepoRef, name: string, start?: string) =>
   call<Branch>(api.POST('/v1/repos/{owner}/{name}/branches', { ...at(r), body: { name, start } }))
 
-export const renameBranch = (r: Repo, branch: string, name: string) =>
+export const renameBranch = (r: RepoRef, branch: string, name: string) =>
   call<Branch>(
     api.PATCH('/v1/repos/{owner}/{name}/branches/{branch}', {
       params: { path: { ...r, branch } },
@@ -112,19 +116,19 @@ export const renameBranch = (r: Repo, branch: string, name: string) =>
     }),
   )
 
-export const deleteBranch = (r: Repo, branch: string, force = false) =>
+export const deleteBranch = (r: RepoRef, branch: string, force = false) =>
   call<void>(
     api.DELETE('/v1/repos/{owner}/{name}/branches/{branch}', {
       params: { path: { ...r, branch }, query: { force: force || undefined } },
     }),
   )
 
-export const fetchPolicy = (r: Repo, paths: string[] = []) =>
+export const fetchPolicy = (r: RepoRef, paths: string[] = []) =>
   call<ActivePolicy>(
     api.GET('/v1/repos/{owner}/{name}/policy', { params: { path: r, query: { path: paths } } }),
   )
 
-export const fetchFiles = (r: Repo, on?: string): Promise<FileRow[]> =>
+export const fetchFiles = (r: RepoRef, on?: string): Promise<FileRow[]> =>
   everyPage(
     (after) =>
       call<FilePage>(
@@ -135,14 +139,14 @@ export const fetchFiles = (r: Repo, on?: string): Promise<FileRow[]> =>
     (p) => p.entries,
   )
 
-export const fetchTree = (r: Repo, path = '', on?: string) =>
+export const fetchTree = (r: RepoRef, path = '', on?: string) =>
   call<Schemas['TreeListing']>(
     api.GET('/v1/repos/{owner}/{name}/tree', {
       params: { path: r, query: { path: blank(path), ref: blank(on) } },
     }),
   )
 
-export const fetchSummary = (r: Repo, activity = 6, on?: string) =>
+export const fetchSummary = (r: RepoRef, activity = 6, on?: string) =>
   call<RepoSummary>(
     api.GET('/v1/repos/{owner}/{name}/summary', {
       params: { path: r, query: { activity, ref: blank(on) } },
@@ -150,19 +154,19 @@ export const fetchSummary = (r: Repo, activity = 6, on?: string) =>
   )
 
 /** A plain link to the ZIP of `on` (default branch when omitted); the server names the file. */
-export function archiveHref(r: Repo, on?: string): string {
+export function archiveHref(r: RepoRef, on?: string): string {
   const q = on ? `?ref=${encodeURIComponent(on)}` : ''
   return `/v1/repos/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.name)}/archive${q}`
 }
 
-export const compareBranch = (r: Repo, head: string) =>
+export const compareBranch = (r: RepoRef, head: string) =>
   call<BranchComparison>(
     api.GET('/v1/repos/{owner}/{name}/compare', { params: { path: r, query: { head } } }),
   )
 
 /** Reads at most `limit` bytes of a file's head content, then stops the download. */
 export async function fetchContent(
-  r: Repo,
+  r: RepoRef,
   path: string,
   limit: number,
   revision?: number,
@@ -195,7 +199,7 @@ export async function fetchContent(
 }
 
 /** The head revision of one path and the commit it belongs to, or null when the branch has none. */
-export async function fetchFileHead(r: Repo, path: string): Promise<FileHead | null> {
+export async function fetchFileHead(r: RepoRef, path: string): Promise<FileHead | null> {
   const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
   try {
     const listing = await fetchTree(r, folder)
@@ -208,7 +212,7 @@ export async function fetchFileHead(r: Repo, path: string): Promise<FileHead | n
 }
 
 /** Uploads the text (as UTF-8) as an object and returns its blob id. */
-export async function putObject(r: Repo, text: string): Promise<string> {
+export async function putObject(r: RepoRef, text: string): Promise<string> {
   const { content } = await call<{ content: string }>(
     api.PUT('/v1/repos/{owner}/{name}/objects', {
       ...at(r),
@@ -218,15 +222,15 @@ export async function putObject(r: Repo, text: string): Promise<string> {
   return content
 }
 
-export const checkin = (r: Repo, body: CheckinBody) =>
+export const checkin = (r: RepoRef, body: CheckinBody) =>
   call<CheckinResult>(api.POST('/v1/repos/{owner}/{name}/checkin', { ...at(r), body }))
 
-export const previewPolicy = (r: Repo, content: string) =>
+export const previewPolicy = (r: RepoRef, content: string) =>
   call<PolicyPreview>(
     api.POST('/v1/repos/{owner}/{name}/policy/preview', { ...at(r), body: { content } }),
   )
 
-export const listLocks = (r: Repo, query: After & { filter?: string; path?: string } = {}) =>
+export const listLocks = (r: RepoRef, query: After & { filter?: string; path?: string } = {}) =>
   call<Schemas['LockPage']>(
     api.GET('/v1/repos/{owner}/{name}/locks', { params: { path: r, query } }),
   )
@@ -236,15 +240,15 @@ export const listMyLocks = (query: After = {}) =>
 
 export const myLockSummary = () => call<Schemas['MyLockSummary']>(api.GET('/v1/me/locks/summary'))
 
-export const repoLockSummary = (r: Repo) =>
+export const repoLockSummary = (r: RepoRef) =>
   call<Schemas['RepoLockSummary']>(api.GET('/v1/repos/{owner}/{name}/locks/summary', at(r)))
 
 /** The live lock on `path`, or null when it is not locked. */
-export const lockOn = async (r: Repo, path: string) =>
+export const lockOn = async (r: RepoRef, path: string) =>
   (await listLocks(r, { path, limit: 1 })).locks[0] ?? null
 
 /** Locks `path` on `branch` (the default when omitted) for a copy based on `baseCommit`, if any. */
-export const checkout = (r: Repo, path: string, baseCommit?: string | null, branch?: string) =>
+export const checkout = (r: RepoRef, path: string, baseCommit?: string | null, branch?: string) =>
   call<LockInfo>(
     api.POST('/v1/repos/{owner}/{name}/checkout', {
       ...at(r),
@@ -256,19 +260,19 @@ export const checkout = (r: Repo, path: string, baseCommit?: string | null, bran
     }),
   )
 
-export const releaseLock = (r: Repo, path: string) =>
+export const releaseLock = (r: RepoRef, path: string) =>
   call<void>(api.POST('/v1/repos/{owner}/{name}/release', { ...at(r), body: { path } }))
 
 /** Renews the caller's leases on `paths`; none renews every lock the caller holds in the repository. */
-export const renewLocks = (r: Repo, paths: string[]) =>
+export const renewLocks = (r: RepoRef, paths: string[]) =>
   call<RenewResponse>(api.POST('/v1/repos/{owner}/{name}/renew', { ...at(r), body: { paths } }))
 
-export const forceUnlock = (r: Repo, path: string, reason: string) =>
+export const forceUnlock = (r: RepoRef, path: string, reason: string) =>
   call<LockInfo>(
     api.POST('/v1/repos/{owner}/{name}/force-unlock', { ...at(r), body: { path, reason } }),
   )
 
-export const fetchHistory = (r: Repo, q: HistoryQuery = {}) =>
+export const fetchHistory = (r: RepoRef, q: HistoryQuery = {}) =>
   call<HistoryPage>(
     api.GET('/v1/repos/{owner}/{name}/history', {
       params: {
@@ -286,22 +290,22 @@ export const fetchHistory = (r: Repo, q: HistoryQuery = {}) =>
     }),
   )
 
-export const historyAuthors = (r: Repo, on?: string) =>
+export const historyAuthors = (r: RepoRef, on?: string) =>
   call<Schemas['HistoryAuthors']>(
     api.GET('/v1/repos/{owner}/{name}/history/authors', {
       params: { path: r, query: { ref: blank(on) } },
     }),
   )
 
-const atCommit = (r: Repo, commit: string) => ({ params: { path: { ...r, commit } } })
+const atCommit = (r: RepoRef, commit: string) => ({ params: { path: { ...r, commit } } })
 
-export const getCommit = (r: Repo, commit: string) =>
+export const getCommit = (r: RepoRef, commit: string) =>
   call<ServerCommit>(api.GET('/v1/repos/{owner}/{name}/commits/{commit}', atCommit(r, commit)))
 
-export const commitDiff = (r: Repo, commit: string) =>
+export const commitDiff = (r: RepoRef, commit: string) =>
   call<CommitDiff>(api.GET('/v1/repos/{owner}/{name}/commits/{commit}/diff', atCommit(r, commit)))
 
-export const listAudit = (r: Repo, f: Partial<AuditFilter>, before?: number) =>
+export const listAudit = (r: RepoRef, f: Partial<AuditFilter>, before?: number) =>
   call<AuditPage>(
     api.GET('/v1/repos/{owner}/{name}/audit', {
       params: {
@@ -311,18 +315,18 @@ export const listAudit = (r: Repo, f: Partial<AuditFilter>, before?: number) =>
     }),
   )
 
-export const listMembers = (r: Repo, query: After = {}) =>
+export const listMembers = (r: RepoRef, query: After = {}) =>
   call<Schemas['MemberPage']>(
     api.GET('/v1/repos/{owner}/{name}/members', { params: { path: r, query } }),
   )
 
-export const allMembers = (r: Repo): Promise<Member[]> =>
+export const allMembers = (r: RepoRef): Promise<Member[]> =>
   everyPage(
     (after) => listMembers(r, { after }),
     (p) => p.members,
   )
 
-export const setMember = (r: Repo, user: string, role: string) =>
+export const setMember = (r: RepoRef, user: string, role: string) =>
   call<void>(
     api.PUT('/v1/repos/{owner}/{name}/members/{user}', {
       params: { path: { ...r, user } },
@@ -330,17 +334,17 @@ export const setMember = (r: Repo, user: string, role: string) =>
     }),
   )
 
-export const addUser = (r: Repo, u: NewUser) =>
+export const addUser = (r: RepoRef, u: NewUser) =>
   call<Registered>(
     api.POST('/v1/repos/{owner}/{name}/users', { ...at(r), body: { ...u, role: u.role as Role } }),
   )
 
 /** The role every member of the owning organization holds; null for none. */
-export const getBaseRole = async (r: Repo) =>
+export const getBaseRole = async (r: RepoRef) =>
   (await call<Schemas['RepoBaseRole']>(api.GET('/v1/repos/{owner}/{name}/base-role', at(r))))
     .role ?? null
 
-export const setBaseRole = async (r: Repo, role: string | null) =>
+export const setBaseRole = async (r: RepoRef, role: string | null) =>
   (
     await call<Schemas['RepoBaseRole']>(
       api.PUT('/v1/repos/{owner}/{name}/base-role', {
@@ -350,10 +354,10 @@ export const setBaseRole = async (r: Repo, role: string | null) =>
     )
   ).role ?? null
 
-export const listRoles = (r: Repo) =>
+export const listRoles = (r: RepoRef) =>
   call<RoleGrant[]>(api.GET('/v1/repos/{owner}/{name}/roles', at(r)))
 
-export const setRole = (r: Repo, role: string, permissions: string[]) =>
+export const setRole = (r: RepoRef, role: string, permissions: string[]) =>
   call<void>(
     api.PUT('/v1/repos/{owner}/{name}/roles/{role}', {
       params: { path: { ...r, role } },
@@ -361,15 +365,15 @@ export const setRole = (r: Repo, role: string, permissions: string[]) =>
     }),
   )
 
-export const listInvites = (r: Repo) =>
+export const listInvites = (r: RepoRef) =>
   call<InviteInfo[]>(api.GET('/v1/repos/{owner}/{name}/invites', at(r)))
 
-export const createInvite = (r: Repo, role: string, hours: number) =>
+export const createInvite = (r: RepoRef, role: string, hours: number) =>
   call<{ code: string; info: InviteInfo }>(
     api.POST('/v1/repos/{owner}/{name}/invites', { ...at(r), body: { role: role as Role, hours } }),
   )
 
-export const revokeInvite = (r: Repo, id: string) =>
+export const revokeInvite = (r: RepoRef, id: string) =>
   call<void>(
     api.DELETE('/v1/repos/{owner}/{name}/invites/{id}', { params: { path: { ...r, id } } }),
   )

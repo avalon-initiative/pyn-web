@@ -1,4 +1,5 @@
 import {
+  type RepoRef,
   matchesPullQuery,
   parsePullQuery,
   pullCounts,
@@ -57,10 +58,7 @@ export const toPull = (p: ServerPull): PullRequest => ({
 })
 
 /** With `repo`, each row links to its commit page. */
-export const toPullCommit = (
-  c: ServerPullCommit,
-  repo?: { owner: string; name: string },
-): PullCommit => ({
+export const toPullCommit = (c: ServerPullCommit, repo?: RepoRef): PullCommit => ({
   id: c.id,
   href: repo ? commitPath(repo, c.id) : undefined,
   message: c.message,

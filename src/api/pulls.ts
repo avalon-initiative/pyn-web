@@ -1,3 +1,4 @@
+import type { RepoRef } from '@avalon-initiative/pyn-common-ui'
 import type {
   DiffQuery,
   FileLines,
@@ -21,65 +22,63 @@ import type {
 } from '../types/pull.types'
 import { api, call } from './http'
 
-type Repo = { owner: string; name: string }
+const at = (r: RepoRef, number: number) => ({ params: { path: { ...r, number } } })
 
-const at = (r: Repo, number: number) => ({ params: { path: { ...r, number } } })
-
-export const listPulls = (r: Repo, query: PullListQuery = {}) =>
+export const listPulls = (r: RepoRef, query: PullListQuery = {}) =>
   call<ServerPullPage>(api.GET('/v1/repos/{owner}/{name}/pulls', { params: { path: r, query } }))
 
-export const createPull = (r: Repo, body: NewPull) =>
+export const createPull = (r: RepoRef, body: NewPull) =>
   call<ServerPull>(api.POST('/v1/repos/{owner}/{name}/pulls', { params: { path: r }, body }))
 
-export const getPull = (r: Repo, n: number) =>
+export const getPull = (r: RepoRef, n: number) =>
   call<ServerPull>(api.GET('/v1/repos/{owner}/{name}/pulls/{number}', at(r, n)))
 
-export const updatePull = (r: Repo, n: number, body: PullUpdate) =>
+export const updatePull = (r: RepoRef, n: number, body: PullUpdate) =>
   call<ServerPull>(api.PATCH('/v1/repos/{owner}/{name}/pulls/{number}', { ...at(r, n), body }))
 
-export const pullCommits = (r: Repo, n: number) =>
+export const pullCommits = (r: RepoRef, n: number) =>
   call<ServerPullCommit[]>(api.GET('/v1/repos/{owner}/{name}/pulls/{number}/commits', at(r, n)))
 
-export const pullDiff = (r: Repo, n: number) =>
+export const pullDiff = (r: RepoRef, n: number) =>
   call<ServerRepoDiff>(api.GET('/v1/repos/{owner}/{name}/pulls/{number}/diff', at(r, n)))
 
-export const pullEvents = (r: Repo, n: number, after?: string, limit = 100) =>
+export const pullEvents = (r: RepoRef, n: number, after?: string, limit = 100) =>
   call<ServerPullEvent[]>(
     api.GET('/v1/repos/{owner}/{name}/pulls/{number}/events', {
       params: { path: { ...r, number: n }, query: { after, limit } },
     }),
   )
 
-export const commentPull = (r: Repo, n: number, body: PullComment) =>
+export const commentPull = (r: RepoRef, n: number, body: PullComment) =>
   call<ServerPullEvent>(
     api.POST('/v1/repos/{owner}/{name}/pulls/{number}/comments', { ...at(r, n), body }),
   )
 
-export const closePull = (r: Repo, n: number) =>
+export const closePull = (r: RepoRef, n: number) =>
   call<ServerPull>(api.POST('/v1/repos/{owner}/{name}/pulls/{number}/close', at(r, n)))
 
-export const reopenPull = (r: Repo, n: number) =>
+export const reopenPull = (r: RepoRef, n: number) =>
   call<ServerPull>(api.POST('/v1/repos/{owner}/{name}/pulls/{number}/reopen', at(r, n)))
 
-export const mergePull = (r: Repo, n: number, body: PullMerge) =>
+export const mergePull = (r: RepoRef, n: number, body: PullMerge) =>
   call<ServerPull>(api.POST('/v1/repos/{owner}/{name}/pulls/{number}/merge', { ...at(r, n), body }))
 
-export const compareDiff = (r: Repo, query: DiffQuery) =>
+export const compareDiff = (r: RepoRef, query: DiffQuery) =>
   call<ServerRepoDiff>(api.GET('/v1/repos/{owner}/{name}/diff', { params: { path: r, query } }))
 
-export const fileLines = (r: Repo, path: string, rev: string, start: number, end: number) =>
+export const fileLines = (r: RepoRef, path: string, rev: string, start: number, end: number) =>
   call<FileLines>(
     api.GET('/v1/repos/{owner}/{name}/lines', {
       params: { path: r, query: { path, rev, start, end } },
     }),
   )
 
-export const submitReview = (r: Repo, n: number, body: SubmitReview) =>
+export const submitReview = (r: RepoRef, n: number, body: SubmitReview) =>
   call<ServerPullReview>(
     api.POST('/v1/repos/{owner}/{name}/pulls/{number}/reviews', { ...at(r, n), body }),
   )
 
-export const dismissReview = (r: Repo, n: number, review: number, message: string) =>
+export const dismissReview = (r: RepoRef, n: number, review: number, message: string) =>
   call<ServerPullReview>(
     api.POST('/v1/repos/{owner}/{name}/pulls/{number}/reviews/{review}/dismiss', {
       params: { path: { ...r, number: n, review } },
@@ -87,7 +86,7 @@ export const dismissReview = (r: Repo, n: number, review: number, message: strin
     }),
   )
 
-export const requestReviewers = (r: Repo, n: number, reviewers: string[]) =>
+export const requestReviewers = (r: RepoRef, n: number, reviewers: string[]) =>
   call<ServerReviewRequest[]>(
     api.POST('/v1/repos/{owner}/{name}/pulls/{number}/reviewers', {
       ...at(r, n),
@@ -95,26 +94,26 @@ export const requestReviewers = (r: Repo, n: number, reviewers: string[]) =>
     }),
   )
 
-export const removeReviewer = (r: Repo, n: number, reviewer: string) =>
+export const removeReviewer = (r: RepoRef, n: number, reviewer: string) =>
   call<ServerReviewRequest[]>(
     api.DELETE('/v1/repos/{owner}/{name}/pulls/{number}/reviewers/{reviewer}', {
       params: { path: { ...r, number: n, reviewer } },
     }),
   )
 
-export const listThreads = (r: Repo, n: number) =>
+export const listThreads = (r: RepoRef, n: number) =>
   call<ServerPullThread[]>(api.GET('/v1/repos/{owner}/{name}/pulls/{number}/threads', at(r, n)))
 
-export const createThread = (r: Repo, n: number, body: NewThread) =>
+export const createThread = (r: RepoRef, n: number, body: NewThread) =>
   call<ServerPullThread>(
     api.POST('/v1/repos/{owner}/{name}/pulls/{number}/threads', { ...at(r, n), body }),
   )
 
-const threadAt = (r: Repo, n: number, thread: number) => ({
+const threadAt = (r: RepoRef, n: number, thread: number) => ({
   params: { path: { ...r, number: n, thread } },
 })
 
-export const replyThread = (r: Repo, n: number, thread: number, body: string) =>
+export const replyThread = (r: RepoRef, n: number, thread: number, body: string) =>
   call<ServerThreadComment>(
     api.POST('/v1/repos/{owner}/{name}/pulls/{number}/threads/{thread}/replies', {
       ...threadAt(r, n, thread),
@@ -122,7 +121,7 @@ export const replyThread = (r: Repo, n: number, thread: number, body: string) =>
     }),
   )
 
-export const resolveThread = (r: Repo, n: number, thread: number) =>
+export const resolveThread = (r: RepoRef, n: number, thread: number) =>
   call<ServerPullThread>(
     api.POST(
       '/v1/repos/{owner}/{name}/pulls/{number}/threads/{thread}/resolve',
@@ -130,7 +129,7 @@ export const resolveThread = (r: Repo, n: number, thread: number) =>
     ),
   )
 
-export const unresolveThread = (r: Repo, n: number, thread: number) =>
+export const unresolveThread = (r: RepoRef, n: number, thread: number) =>
   call<ServerPullThread>(
     api.POST(
       '/v1/repos/{owner}/{name}/pulls/{number}/threads/{thread}/unresolve',
@@ -138,8 +137,8 @@ export const unresolveThread = (r: Repo, n: number, thread: number) =>
     ),
   )
 
-export const getReviewRule = (r: Repo) =>
+export const getReviewRule = (r: RepoRef) =>
   call<ReviewRule>(api.GET('/v1/repos/{owner}/{name}/review-rule', { params: { path: r } }))
 
-export const setReviewRule = (r: Repo, body: ReviewRule) =>
+export const setReviewRule = (r: RepoRef, body: ReviewRule) =>
   call<ReviewRule>(api.PUT('/v1/repos/{owner}/{name}/review-rule', { params: { path: r }, body }))

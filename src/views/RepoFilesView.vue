@@ -18,13 +18,13 @@ import { isRepoOwner } from '../state/repo-access.state'
 import { refreshRepos } from '../state/session-data.state'
 import { paletteKey, repoKey, sessionKey } from '../state/context.state'
 import { useRefName } from '../state/branch.state'
+import { useRefPicker } from '../state/ref-picker.state'
 import { useHashScroll } from '../state/hash.state'
 import { REFRESH_MS, useRefresh } from '../state/refresh.state'
 import {
   blobPath,
   fileBody,
   folderParam,
-  repoPath,
   readmeEntry,
   VIEW_LIMIT,
   type ReadmeDoc,
@@ -37,6 +37,7 @@ import {
   PynRepoLanding,
 } from '@avalon-initiative/pyn-common-ui'
 
+const context = inject(repoKey)!
 const {
   target,
   repo,
@@ -44,21 +45,19 @@ const {
   locks,
   lockCount,
   branches,
-  branchesLoading,
-  branchesError,
   selectBranch,
   viewing,
   tags,
   tagsLoading,
   tagsError,
-  tagsHref,
   compare,
   starCount,
   watcherCount,
   org,
   frozen,
   reload,
-} = inject(repoKey)!
+} = context
+const picker = useRefPicker(context)
 const user = inject(sessionKey)!.user
 const palette = inject(paletteKey, null)
 const route = useRoute()
@@ -201,18 +200,10 @@ onMounted(() => void poll.run())
     :branch="branch"
     :listing="shown"
     :summary="barSummary"
-    :branches="branches"
+    v-bind="picker"
     hide-rail-branches
-    :branches-href="branches?.length ? repoPath(target, 'branches') : undefined"
     :branch-count="branches?.length"
-    :branches-loading="branchesLoading"
-    :branches-error="branchesError || undefined"
-    :tags="tags"
-    :tags-loading="tagsLoading"
-    :tags-error="tagsError || undefined"
-    :tags-href="tagsHref"
     :tag-count="tagsLoading || tagsError ? undefined : tags?.length"
-    :current-kind="viewing?.kind.value"
     :https-url="permissions.includes('read') ? httpsUrl : undefined"
     :clone-command="`pyn clone ${httpsUrl}`"
     :download-zip="!isEmpty"

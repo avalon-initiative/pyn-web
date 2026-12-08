@@ -14,7 +14,7 @@ import { addOrgMember } from '../src/api/orgs'
 import { ApiError, describeError } from '../src/api/client'
 import { makeRouter } from '../src/router'
 import { orgKey, sessionKey } from '../src/state/context.state'
-import { pendingInvitations } from '../src/state/invitations.state'
+import { myInvitations } from '../src/state/invitations.state'
 import { invitations, orgMembers, orgs } from './fixtures/org-data'
 import InvitationsView from '../src/views/InvitationsView.vue'
 import OrgAuditView from '../src/views/OrgAuditView.vue'
@@ -209,10 +209,10 @@ describe('InvitationsView', () => {
       return declined ? json([invitations[1]]) : list(m, u)
     })
     const { w } = await mountView()
-    expect(pendingInvitations.value).toBe(invitations.length)
+    expect(myInvitations.value.length).toBe(invitations.length)
     w.findComponent(PynOrgInvitations).vm.$emit('decline', 'studio')
     await flushPromises()
-    expect(pendingInvitations.value).toBe(1)
+    expect(myInvitations.value.length).toBe(1)
   })
 
   it('declines and refreshes the list', async () => {

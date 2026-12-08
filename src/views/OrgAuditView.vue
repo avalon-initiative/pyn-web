@@ -1,26 +1,18 @@
 <script setup lang="ts">
 import { PynAudit, isOrgOwner, orgAuditLabel } from '@avalon-initiative/pyn-common-ui'
 import NotFoundView from './NotFoundView.vue'
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted } from 'vue'
 import { listOrgAudit } from '../api/orgs'
-import { useAction } from '../state/action.state'
+import { useAuditLog } from '../state/audit.state'
 import { orgKey } from '../state/context.state'
-import type { AuditEntry } from '@avalon-initiative/pyn-common-ui'
 
 const { name, org } = inject(orgKey)!
-const entries = ref<AuditEntry[]>([])
+const { entries, next, busy, error, load } = useAuditLog((before) =>
+  listOrgAudit(name.value, before),
+)
 const labelled = computed(() =>
   entries.value.map((e) => ({ ...e, action: orgAuditLabel(e.action) })),
 )
-const next = ref<number | null>(null)
-const { busy, error, attempt } = useAction()
-
-const load = (more = false) =>
-  attempt(async () => {
-    const page = await listOrgAudit(name.value, more ? (next.value ?? undefined) : undefined)
-    entries.value = more ? [...entries.value, ...page.entries] : page.entries
-    next.value = page.next_before
-  })
 
 onMounted(() => {
   if (isOrgOwner(org.value)) load()

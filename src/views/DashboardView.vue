@@ -13,7 +13,7 @@ import { isActing } from '../state/acting.state'
 import { listMyActivity } from '../api/activity'
 import { listAnnouncements } from '../api/announcements'
 import { listMyOrgs } from '../api/orgs'
-import { listMyLocks, listRepos } from '../api/repos'
+import { allRepos, listMyLocks } from '../api/repos'
 import { everyPage } from '../api/paging'
 import { announcementPath } from '../state/announcements.state'
 import { sessionKey } from '../state/context.state'
@@ -32,17 +32,7 @@ const session = inject(sessionKey)
 const router = useRouter()
 const expired = () => session?.expire()
 
-const repos = useCard<RepoInfo[]>(
-  async () =>
-    sortRepos(
-      await everyPage(
-        (after) => listRepos(undefined, { after }),
-        (p) => p.repos,
-      ),
-    ),
-  [],
-  expired,
-)
+const repos = useCard<RepoInfo[]>(async () => sortRepos(await allRepos()), [], expired)
 const orgs = useCard<OrgInfo[]>(
   async () => (isActing() ? [] : sortOrgs(await listMyOrgs())),
   [],
