@@ -1,6 +1,6 @@
 ---
 title: 'Server administration'
-description: 'The pages for server administrators: accounts, invitations, server access, the audit log, webhooks, two-factor, access sessions and announcements.'
+description: 'The pages for server administrators: accounts, invitations, server access and registration, the audit log, webhooks, two-factor, access sessions and announcements.'
 audience: user
 ---
 
@@ -14,8 +14,9 @@ Being an administrator gives no role in anyone's repository. What the flag does 
 [what a server administrator can see and override](https://docs.pynlab.cloud/server/latest/guides/administer-a-server).
 
 Some actions ask an administrator with a second factor to confirm it again with a code or passkey: granting or removing
-the administrator role, resetting two-factor, changing the server access mode or the two-factor requirement, creating
-an invitation, starting an access session, and creating a webhook, editing it or changing its secrets.
+the administrator role, resetting two-factor, changing the server access mode, the registration mode or the two-factor
+requirement, creating an invitation, starting an access session, and creating a webhook, editing it or changing its
+secrets.
 
 When the server's operator has turned on the release check (`PYN_UPDATE_CHECK`) and a newer release exists, these pages
 say so, with a link to the release notes.
@@ -60,19 +61,6 @@ The code is shown once. The person enters it in the sign-up form or runs `pyn re
 account is active at once. Codes work only while registration is `invite`. The list shows each invitation as pending,
 used, expired or revoked; **Revoke** stops a code that has not been used.
 
-## Registration
-
-Who can create an account (`open`, `invite` or `closed`) is chosen when the server is set up. The web app has no control
-to change it afterwards; an administrator uses the command line:
-
-```bash
-pyn admin registration            # show what is in force
-pyn admin registration invite     # open, invite or closed
-```
-
-Email verification and approval of new accounts are settings of the server itself. See
-[joining a server](https://docs.pynlab.cloud/server/latest/concepts/access/joining#joining-a-server).
-
 ## Server access
 
 A **private** server shows nothing to a signed-out visitor beyond signing in and signing up. A **public** one also shows
@@ -82,6 +70,16 @@ mode to confirm. Before going public it also checks the public address and the s
 The **Email** panel shows how the server sends mail, whether sign-up verifies addresses, and the last connection check,
 failure and send. **Send a test email** sends one to your primary verified address. Mail is configured on the server,
 not here.
+
+## Registration
+
+The **Server access** page also sets who can create an account, separately from whether the server is public or private:
+**open**, **invite only** or **closed**. A public server that is invite only is a valid combination. Opening
+registration asks you to confirm.
+
+While registration is open the page shows whether sign-up has email verification and administrator approval, and warns
+when it has neither. Both are settings of the server itself, not changed here. See
+[joining a server](https://docs.pynlab.cloud/server/latest/concepts/access/joining#joining-a-server).
 
 ## Audit log
 
@@ -128,6 +126,6 @@ expiry. **Remove** deletes one at once, without asking.
 
 ## What is not in the web app
 
-Besides the registration mode, freezing an owner, restricting a repository, setting limits and managing service
-credentials are done with `pyn admin` on the command line. See
+Freezing an owner, restricting a repository, setting limits and managing service credentials are done with `pyn admin`
+on the command line. See
 [the server administrator guide](https://docs.pynlab.cloud/server/latest/guides/administer-a-server).

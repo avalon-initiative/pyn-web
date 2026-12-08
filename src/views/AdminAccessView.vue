@@ -2,16 +2,23 @@
 import {
   PynAccessMode,
   PynEmailStatus,
+  PynRegistrationMode,
   PynViewError,
   PynViewHeader,
   PynViewStack,
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, onMounted, ref } from 'vue'
-import { fetchAccessMode, fetchAdminSettings, sendTestEmail, setAccessMode } from '../api/admin'
+import {
+  fetchAccessMode,
+  fetchAdminSettings,
+  sendTestEmail,
+  setAccessMode,
+  setRegistrationMode,
+} from '../api/admin'
 import { fetchRegistration } from '../api/auth'
 import { useAction } from '../state/action.state'
 import { accessChecklist } from '../state/access.state'
-import type { AccessMode } from '@avalon-initiative/pyn-common-ui'
+import type { AccessMode, RegistrationMode } from '@avalon-initiative/pyn-common-ui'
 import type { RegistrationInfo } from '../types/auth.types'
 import type { AdminSettings, ServerSetup } from '../types/admin.types'
 
@@ -20,6 +27,7 @@ const registration = ref<RegistrationInfo | null>(null)
 const emailSettings = ref<AdminSettings['email'] | null>(null)
 const load = useAction()
 const save = useAction()
+const saveRegistration = useAction()
 const test = useAction()
 const testResult = ref<{ delivered: boolean; error: string | null } | null>(null)
 
@@ -52,6 +60,13 @@ const change = (mode: AccessMode) =>
     const now = await setAccessMode(mode)
     if (setup.value) setup.value = { ...setup.value, access_mode: now.access_mode }
   })
+
+const changeRegistration = (mode: RegistrationMode) =>
+  saveRegistration.attempt(async () => {
+    const now = await setRegistrationMode(mode)
+    registration.value = now
+    if (setup.value) setup.value = { ...setup.value, registration: now.registration }
+  })
 </script>
 
 <template>
@@ -65,6 +80,15 @@ const change = (mode: AccessMode) =>
       :busy="save.busy.value"
       :error="save.error.value"
       @change="change"
+    />
+    <PynRegistrationMode
+      v-if="registration"
+      :registration="registration.registration"
+      :email-verification="registration.email_verification"
+      :approval="registration.approval"
+      :busy="saveRegistration.busy.value"
+      :error="saveRegistration.error.value"
+      @change="changeRegistration"
     />
     <template v-if="emailSettings">
       <PynEmailStatus

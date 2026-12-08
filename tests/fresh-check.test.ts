@@ -1,6 +1,7 @@
 import {
   PynDialog,
   PynIdentities,
+  PynRegistrationMode,
   PynSecondFactor,
   PynTokens,
   PynWebhookDetail,
@@ -143,6 +144,36 @@ describe('fresh check over a page', () => {
     await enterCode(w)
     expect(fresh).toBe(true)
     expect(detail.props('secret')).toBe('whsec_new')
+  })
+})
+
+describe('fresh check over a registration change', () => {
+  it('asks for a second factor, then changes the mode', async () => {
+    const count = serve('PUT /v1/admin/registration', () => reply(200, { registration: 'invite' }))
+    const base = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        url === '/v1/setup'
+          ? Promise.resolve(
+              reply(200, {
+                initialised: true,
+                public_url: 'https://pyn.example.com',
+                registration: 'closed',
+                access_mode: 'private',
+              }),
+            )
+          : base(url, init),
+      ),
+    )
+    const { w } = await open('/_/admin/access')
+    const panel = w.findComponent(PynRegistrationMode)
+    panel.vm.$emit('change', 'invite')
+    await flushPromises()
+    await enterCode(w)
+    expect(count()).toBe(2)
+    expect(panel.props('registration')).toBe('invite')
+    expect(panel.props('error')).toBeFalsy()
   })
 })
 
