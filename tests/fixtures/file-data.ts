@@ -65,6 +65,7 @@ export const lockedEntry: Schemas['TreeEntry'] = {
   name: 'Level01.umap',
   path: 'Content/Level01.umap',
   mode: 'exclusive',
+  last_change: { ...fileEntry.last_change!, path: 'Content/Level01.umap', mode: 'exclusive' },
   lock: lock('Content/Level01.umap', 'bob', 90),
 }
 
