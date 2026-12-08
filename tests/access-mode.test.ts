@@ -1,4 +1,4 @@
-import { PynAccessMode } from '@avalon-initiative/pyn-common-ui'
+import { PynAccessMode, PynRegistrationMode } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { accessChecklist } from '../src/state/access.state'
@@ -88,5 +88,44 @@ describe('AdminAccessView', () => {
     const panel = w.findComponent(PynAccessMode)
     expect(panel.props('mode')).toBe('private')
     expect(panel.props('error')).toContain('administrator')
+  })
+
+  it('shows the registration mode in force beside the access mode', async () => {
+    stub(() => json({}))
+    const w = mount(AdminAccessView)
+    await flushPromises()
+    expect(w.findComponent(PynRegistrationMode).props('registration')).toBe('invite')
+  })
+
+  it('PUTs the registration mode and updates the control and the checklist', async () => {
+    const calls = stub(() =>
+      json({ registration: 'open', email_verification: false, approval: false }),
+    )
+    const w = mount(AdminAccessView)
+    await flushPromises()
+    w.findComponent(PynRegistrationMode).vm.$emit('change', 'open')
+    await flushPromises()
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.url)).toEqual([
+      '/v1/admin/registration',
+    ])
+    expect(w.findComponent(PynRegistrationMode).props()).toMatchObject({
+      registration: 'open',
+      emailVerification: false,
+      approval: false,
+    })
+    expect(w.findComponent(PynAccessMode).props('checklist')![1]!.status).toBe('todo')
+    expect(w.findComponent(PynAccessMode).props('mode')).toBe('private')
+  })
+
+  it('keeps the registration mode and shows the server error on a refusal', async () => {
+    stub(() => json({ code: 'server_admin_required', message: 'x' }, 403))
+    const w = mount(AdminAccessView)
+    await flushPromises()
+    w.findComponent(PynRegistrationMode).vm.$emit('change', 'closed')
+    await flushPromises()
+    const panel = w.findComponent(PynRegistrationMode)
+    expect(panel.props('registration')).toBe('invite')
+    expect(panel.props('error')).toContain('administrator')
+    expect(w.findComponent(PynAccessMode).props('error')).toBeFalsy()
   })
 })
