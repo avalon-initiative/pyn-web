@@ -9,6 +9,7 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import type {
   CommandItem,
+  FileRow,
   OrgInfo,
   RecentItem,
   RepoInfo,
@@ -17,10 +18,12 @@ import type {
   ShortcutGroup,
 } from '@avalon-initiative/pyn-common-ui'
 import { closedPath, isActing } from './acting.state'
+import { describeError } from '../api/client'
 import { listPeople } from '../api/people'
 import { PEOPLE_SEARCH_MAX } from './people.state'
 
 export const PALETTE_PEOPLE_MAX = 5
+export const PALETTE_FILES_MAX = 50
 const PEOPLE_DELAY_MS = 250
 
 interface Chord {
@@ -159,6 +162,19 @@ export function paletteItems(local: CommandItem[], text: string, people: Command
   return [...matched, ...people]
 }
 
+/** A locked path with no revision is not a file yet. */
+export function fileItems(rows: FileRow[], href: (path: string) => string): CommandItem[] {
+  return rows
+    .filter((f) => f.revision != null)
+    .map((f) => ({
+      id: `file:${f.path}`,
+      label: f.path,
+      group: 'Files',
+      href: href(f.path),
+      keywords: [f.path.slice(f.path.lastIndexOf('/') + 1)],
+    }))
+}
+
 export function usePalette(opts: {
   user: Ref<string>
   admin: Ref<boolean>
@@ -173,13 +189,21 @@ export function usePalette(opts: {
   const text = ref('')
   const people = ref<CommandItem[]>([])
   const loading = ref(false)
+  // The repository's files while the palette is the file finder, otherwise null.
+  const files = ref<CommandItem[] | null>(null)
+  const fileError = ref('')
   let timer: ReturnType<typeof setTimeout> | undefined
   let seq = 0
 
   const local = computed(() =>
     localItems(opts.admin.value, opts.repos.value, opts.orgs.value, opts.recent.value),
   )
-  const items = computed(() => paletteItems(local.value, text.value, people.value))
+  const items = computed(() =>
+    files.value
+      ? filterCommands(files.value, text.value.trim()).slice(0, PALETTE_FILES_MAX)
+      : paletteItems(local.value, text.value, people.value),
+  )
+  const finding = computed(() => files.value !== null)
   const help = computed(() => shortcutGroups(opts.repo.value !== null))
 
   function reset() {
@@ -188,6 +212,8 @@ export function usePalette(opts: {
     text.value = ''
     people.value = []
     loading.value = false
+    files.value = null
+    fileError.value = ''
   }
 
   function show(initial = '') {
@@ -195,6 +221,20 @@ export function usePalette(opts: {
     text.value = initial
     helpOpen.value = false
     open.value = true
+  }
+
+  async function showFiles(load: () => Promise<CommandItem[]>) {
+    show()
+    files.value = []
+    loading.value = true
+    const mine = seq
+    try {
+      const found = await load()
+      if (mine === seq) files.value = found
+    } catch (e) {
+      if (mine === seq) fileError.value = describeError(e)
+    }
+    if (mine === seq) loading.value = false
   }
 
   function showHelp() {
@@ -209,6 +249,7 @@ export function usePalette(opts: {
 
   function input(value: string) {
     text.value = value
+    if (files.value) return
     clearTimeout(timer)
     const q = value.trim().slice(0, PEOPLE_SEARCH_MAX)
     const mine = ++seq
@@ -277,5 +318,20 @@ export function usePalette(opts: {
     }
   })
 
-  return { open, helpOpen, text, items, loading, help, show, showHelp, close, input, select }
+  return {
+    open,
+    helpOpen,
+    text,
+    items,
+    loading,
+    finding,
+    fileError,
+    help,
+    show,
+    showFiles,
+    showHelp,
+    close,
+    input,
+    select,
+  }
 }
