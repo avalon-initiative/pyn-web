@@ -17,7 +17,7 @@ import {
 } from '../api/admin'
 import { fetchRegistration } from '../api/auth'
 import { useAction } from '../state/action.state'
-import { accessChecklist } from '../state/access.state'
+import { accessChecklist, openProtections } from '../state/access.state'
 import type { AccessMode, RegistrationMode } from '@avalon-initiative/pyn-common-ui'
 import type { RegistrationInfo } from '../types/auth.types'
 import type { AdminSettings, ServerSetup } from '../types/admin.types'
@@ -34,6 +34,7 @@ const testResult = ref<{ delivered: boolean; error: string | null } | null>(null
 const checklist = computed(() =>
   setup.value ? accessChecklist(setup.value, registration.value) : [],
 )
+const protections = computed(() => openProtections(registration.value))
 
 const readEmail = async () => {
   emailSettings.value = (await fetchAdminSettings().catch(() => null))?.email ?? null
@@ -84,8 +85,7 @@ const changeRegistration = (mode: RegistrationMode) =>
     <PynRegistrationMode
       v-if="registration"
       :registration="registration.registration"
-      :email-verification="registration.email_verification"
-      :approval="registration.approval"
+      :protections="protections"
       :busy="saveRegistration.busy.value"
       :error="saveRegistration.error.value"
       @change="changeRegistration"
