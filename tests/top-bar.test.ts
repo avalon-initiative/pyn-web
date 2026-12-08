@@ -160,6 +160,7 @@ describe('top bar data', () => {
     const bar = w.findComponent(PynTopBar)
     expect(bar.props('currentOwner')).toBe('lv')
     expect(bar.find('[data-owner]').text()).toBe('lv')
+    expect(bar.find('[data-owner]').attributes('href')).toBe('/lv')
     expect(bar.find('[data-repo]').attributes('href')).toBe('/lv/test')
   })
 
