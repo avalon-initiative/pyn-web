@@ -1,20 +1,10 @@
 <script setup lang="ts">
 import { PynAudit, PynViewHeader, PynViewStack } from '@avalon-initiative/pyn-common-ui'
-import { onMounted, ref } from 'vue'
+import { onMounted } from 'vue'
 import { listServerAudit } from '../api/admin'
-import { useAction } from '../state/action.state'
-import type { AuditEntry } from '@avalon-initiative/pyn-common-ui'
+import { useAuditLog } from '../state/audit.state'
 
-const entries = ref<AuditEntry[]>([])
-const next = ref<number | null>(null)
-const log = useAction()
-
-const load = (more = false) =>
-  log.attempt(async () => {
-    const page = await listServerAudit(more ? (next.value ?? undefined) : undefined)
-    entries.value = more ? [...entries.value, ...page.entries] : page.entries
-    next.value = page.next_before
-  })
+const { entries, next, busy, error, load } = useAuditLog(listServerAudit)
 
 onMounted(() => load())
 </script>
@@ -26,8 +16,8 @@ onMounted(() => load())
       plain
       :entries="entries"
       :has-more="next !== null"
-      :busy="log.busy.value"
-      :error="log.error.value"
+      :busy="busy"
+      :error="error"
       @more="load(true)"
     />
   </PynViewStack>

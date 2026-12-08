@@ -4,7 +4,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
 import {
   checkout,
-  createBranch,
   fetchContent,
   fetchPolicy,
   fetchTree,
@@ -17,7 +16,8 @@ import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
 import { lockUsage } from '../state/my-locks.state'
 import { useRefName } from '../state/branch.state'
-import { useBranchDialog } from '../state/branch-dialog.state'
+import { useRefPicker } from '../state/ref-picker.state'
+import { createAndSelect, useBranchDialog } from '../state/branch-dialog.state'
 import { useHashScroll } from '../state/hash.state'
 import { REFRESH_MS, useRefresh } from '../state/refresh.state'
 import { toggled } from '../state/file-tree.state'
@@ -44,24 +44,10 @@ import {
   PynViewError,
 } from '@avalon-initiative/pyn-common-ui'
 
-const {
-  target,
-  repo,
-  locks,
-  lockCount,
-  permissions,
-  frozen,
-  branches,
-  branchesLoading,
-  branchesError,
-  selectBranch,
-  viewing,
-  reloadBranches,
-  tags,
-  tagsLoading,
-  tagsError,
-  tagsHref,
-} = inject(repoKey)!
+const context = inject(repoKey)!
+const { target, repo, locks, lockCount, permissions, frozen, branches, selectBranch, viewing } =
+  context
+const picker = useRefPicker(context)
 const user = inject(sessionKey)!.user
 const route = useRoute()
 const router = useRouter()
@@ -236,19 +222,10 @@ const toggleFolder = (folder: string) =>
 
 const open = (file: string) => router.push(blobPath(target.value, file, branch.value))
 
-const create = (name: string) =>
-  attempt(async () => {
-    await createBranch(target.value, name, branch.value)
-    await reloadBranches?.()
-    await selectBranch?.(name)
-  })
+const create = (name: string) => attempt(() => createAndSelect(context, name, branch.value))
 
 const dialog = useBranchDialog({
-  create: async (name, from) => {
-    await createBranch(target.value, name, from)
-    await reloadBranches?.()
-    await selectBranch?.(name)
-  },
+  create: (name, from) => createAndSelect(context, name, from),
 })
 
 const selectLines = (r: LineRange) => router.push({ hash: lineHash(r) })
@@ -277,15 +254,7 @@ onMounted(() => void poll.run())
     :tree="tree"
     :expanded="expanded"
     :tree-loading="treeLoading"
-    :branches="branches"
-    :branches-loading="branchesLoading"
-    :branches-error="branchesError || undefined"
-    :tags="tags"
-    :tags-loading="tagsLoading"
-    :tags-error="tagsError || undefined"
-    :tags-href="tagsHref"
-    :current-kind="viewing?.kind.value"
-    :branches-href="branches?.length ? repoPath(target, 'branches') : undefined"
+    v-bind="picker"
     :creatable="creatable"
     :new-branch-button="creatable"
     @select-lines="selectLines"

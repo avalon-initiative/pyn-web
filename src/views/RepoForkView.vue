@@ -5,11 +5,10 @@ import {
   ownerChoices,
   repoPath,
   type ForkFormValue,
-  type OrgInfo,
 } from '@avalon-initiative/pyn-common-ui'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { listMyOrgs } from '../api/orgs'
+import { useOwnerOrgs } from '../state/owner-orgs.state'
 import { forkRepo, getRepo, updateRepo } from '../api/repos'
 import { describeError } from '../api/client'
 import { useAction } from '../state/action.state'
@@ -22,7 +21,7 @@ import type { RepoDetails } from '../types/repo.types'
 const { repo, target, branches } = inject(repoKey)!
 const { user } = inject(sessionKey)!
 const router = useRouter()
-const orgs = ref<OrgInfo[]>([])
+const orgs = useOwnerOrgs()
 const chosen = ref('')
 const owners = computed(() => ownerChoices(user.value, orgs.value))
 // Owners known to hold a repository of the source's name; one the caller cannot read counts as free.
@@ -39,13 +38,6 @@ const { busy, error, attempt } = useAction(true, (e) =>
   created.value
     ? `Forked to ${created.value.owner}/${created.value.name}, but the description was not saved: ${describeError(e)}`
     : describeRepoNameError(e, sent.value.owner, sent.value.name),
-)
-
-onMounted(() =>
-  listMyOrgs().then(
-    (o) => (orgs.value = o),
-    () => undefined,
-  ),
 )
 
 const holds = (o: string, name: string) =>

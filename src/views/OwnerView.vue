@@ -69,6 +69,13 @@ const current = computed(() => {
   return view === 'repositories' || view === 'stars' || view === 'usage' ? view : ''
 })
 const newRepo = computed(() => `/_/new?owner=${encodeURIComponent(name.value)}`)
+const noRepos = computed(() => ({
+  title: mine.value
+    ? 'This organization has no repositories yet'
+    : `${name.value} has no repositories you can see`,
+  primaryLabel: mine.value ? 'Create a repository' : undefined,
+  primaryHref: mine.value ? newRepo.value : undefined,
+}))
 const readers = { tree: fetchTree, content: fetchContent }
 
 // An organization's page is its home; a user's is the profile.
@@ -203,17 +210,7 @@ watch(
         <PynViewAction :href="newRepo" primary>New repository</PynViewAction>
       </template>
       <template v-if="!repos.length" #repositories>
-        <PynEmptyState
-          compact
-          :heading-level="3"
-          :title="
-            mine
-              ? 'This organization has no repositories yet'
-              : `${name} has no repositories you can see`
-          "
-          :primary-label="mine ? 'Create a repository' : undefined"
-          :primary-href="mine ? `/_/new?owner=${encodeURIComponent(name)}` : undefined"
-        />
+        <PynEmptyState compact :heading-level="3" v-bind="noRepos" />
       </template>
     </PynOrgHome>
     <PynRepoList
@@ -228,15 +225,6 @@ watch(
         <PynViewAction :href="newRepo" primary>New repository</PynViewAction>
       </template>
     </PynRepoList>
-    <PynEmptyState
-      v-else
-      :title="
-        mine
-          ? 'This organization has no repositories yet'
-          : `${name} has no repositories you can see`
-      "
-      :primary-label="mine ? 'Create a repository' : undefined"
-      :primary-href="mine ? `/_/new?owner=${encodeURIComponent(name)}` : undefined"
-    />
+    <PynEmptyState v-else v-bind="noRepos" />
   </template>
 </template>

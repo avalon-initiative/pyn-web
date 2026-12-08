@@ -2,9 +2,7 @@ import { api, call } from './http'
 import type { Schemas } from './schema'
 
 type Role = Schemas['Role']
-import type { RepoTeam, TeamInfo } from '@avalon-initiative/pyn-common-ui'
-
-type Repo = { owner: string; name: string }
+import type { RepoTeam, TeamInfo, RepoRef } from '@avalon-initiative/pyn-common-ui'
 
 export const listTeams = (org: string) =>
   call<TeamInfo[]>(api.GET('/v1/orgs/{org}/teams', { params: { path: { org } } }))
@@ -37,10 +35,10 @@ export const removeTeamMember = (org: string, team: string, user: string) =>
     }),
   )
 
-export const listRepoTeams = (r: Repo) =>
+export const listRepoTeams = (r: RepoRef) =>
   call<RepoTeam[]>(api.GET('/v1/repos/{owner}/{name}/teams', { params: { path: r } }))
 
-export const setRepoTeam = (r: Repo, team: string, role: string) =>
+export const setRepoTeam = (r: RepoRef, team: string, role: string) =>
   call<void>(
     api.PUT('/v1/repos/{owner}/{name}/teams/{team}', {
       params: { path: { ...r, team } },
@@ -48,7 +46,7 @@ export const setRepoTeam = (r: Repo, team: string, role: string) =>
     }),
   )
 
-export const removeRepoTeam = (r: Repo, team: string) =>
+export const removeRepoTeam = (r: RepoRef, team: string) =>
   call<void>(
     api.DELETE('/v1/repos/{owner}/{name}/teams/{team}', { params: { path: { ...r, team } } }),
   )

@@ -1,17 +1,15 @@
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import type { BranchChange } from '@avalon-initiative/pyn-common-ui'
+import type { BranchChange, RepoRef } from '@avalon-initiative/pyn-common-ui'
 import type { BranchComparison } from '../types/repo.types'
 import { describeError } from '../api/client'
 import { useRefresh } from './refresh.state'
 
-type Target = { owner: string; name: string }
-
 /** Compares a non-default branch with the default: on a branch change and on throttled window focus, never on a timer. */
 export function useBranchCompare(
-  target: Ref<Target>,
+  target: Ref<RepoRef>,
   head: Ref<string | undefined>,
-  read: (t: Target, head: string) => Promise<BranchComparison>,
+  read: (t: RepoRef, head: string) => Promise<BranchComparison>,
 ) {
   const result = ref<BranchComparison | null>(null)
   const loading = ref(false)

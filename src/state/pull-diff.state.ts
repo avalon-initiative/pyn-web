@@ -1,5 +1,6 @@
+import type { Ref } from 'vue'
 import type { DiffExpand, DiffFile, DiffLayout } from '@avalon-initiative/pyn-common-ui'
-import type { ServerDiffFile, ServerDiffHunk, ServerDiffLine } from '../types/pull.types'
+import type { FileLines, ServerDiffFile, ServerDiffHunk, ServerDiffLine } from '../types/pull.types'
 
 /** Lines one expand click loads. */
 export const EXPAND_STEP = 20
@@ -119,6 +120,26 @@ export function applyExpand(
     hunks.splice(e.hunk, 1)
   }
   return { ...file, hunks: hunks.map(withHeader) }
+}
+
+/** The expand handler of a diff: reads the hidden lines and splices them in, unless the diff was replaced meanwhile. */
+export function diffExpander<D extends { files: ServerDiffFile[] }>(
+  diff: Ref<D | null>,
+  read: (d: D, path: string, start: number, end: number) => Promise<FileLines>,
+  run: (work: () => Promise<void>) => Promise<unknown>,
+) {
+  return async (e: DiffExpand) => {
+    const d = diff.value
+    const file = d?.files.find((f) => f.path === e.path)
+    const range = file && expandRange(file, e)
+    if (!d || !file || !range) return
+    await run(async () => {
+      const got = await read(d, file.path, range.start, range.end)
+      if (diff.value !== d) return
+      const next = applyExpand(file, e, got.start, got.lines)
+      diff.value = { ...d, files: d.files.map((f) => (f === file ? next : f)) }
+    })
+  }
 }
 
 // Viewed marks remember each file's blob, so a file that changes again shows as not viewed.

@@ -1,8 +1,8 @@
-import { repoPath } from '@avalon-initiative/pyn-common-ui'
+import { repoPath, type RepoRef } from '@avalon-initiative/pyn-common-ui'
 import { ApiError, describeError } from '../api/client'
 
 /** The app route of one commit; a unique abbreviation of the id works too. */
-export const commitPath = (r: { owner: string; name: string }, commit: string) =>
+export const commitPath = (r: RepoRef, commit: string) =>
   repoPath(r, `commit/${encodeURIComponent(commit)}`)
 
 /** Error text for the commit page; lock actions keep the server's wording for the same code. */

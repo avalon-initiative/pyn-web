@@ -6,13 +6,12 @@ import type {
   ReadmeDoc,
   RepoInfo,
   TreeEntry,
+  RepoRef,
 } from '@avalon-initiative/pyn-common-ui'
 
-type Repo = { owner: string; name: string }
-
 export interface ReadmeReaders {
-  tree: (r: Repo) => Promise<{ entries: TreeEntry[] }>
-  content: (r: Repo, path: string, limit: number) => Promise<FetchedContent>
+  tree: (r: RepoRef) => Promise<{ entries: TreeEntry[] }>
+  content: (r: RepoRef, path: string, limit: number) => Promise<FetchedContent>
 }
 
 /** The repository named like the account is its profile repository. */

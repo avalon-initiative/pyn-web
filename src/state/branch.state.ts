@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
-import type { BranchOption, RefKind } from '@avalon-initiative/pyn-common-ui'
+import type { BranchOption, RefKind, RepoRef } from '@avalon-initiative/pyn-common-ui'
 import type { Branch, ReadRef } from '../types/repo.types'
 import { ApiError, describeError } from '../api/client'
 import { REFRESH_MS, useRefresh } from './refresh.state'
@@ -43,10 +43,7 @@ export function useViewing(name: Ref<string | undefined>) {
 }
 
 /** The repository's branches, kept in step with the address's ref. */
-export function useBranches(
-  target: Ref<{ owner: string; name: string }>,
-  read: (t: { owner: string; name: string }) => Promise<Branch[]>,
-) {
+export function useBranches(target: Ref<RepoRef>, read: (t: RepoRef) => Promise<Branch[]>) {
   const route = useRoute()
   const router = useRouter()
   const branch = useRefName()

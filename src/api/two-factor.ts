@@ -38,8 +38,6 @@ export const regenerateRecoveryCodes = async () =>
 export const verifySecondFactor = (code: string) =>
   call<FreshCheck>(api.POST('/v1/me/two-factor/verify', { body: { code } }))
 
-export const listPasskeys = () => call<Passkey[]>(api.GET('/v1/me/passkeys'))
-
 export const beginPasskeyRegistration = (password?: string) =>
   call<PasskeyCreation>(
     api.POST('/v1/me/passkeys/register/begin', { body: { password: password ?? null } }),

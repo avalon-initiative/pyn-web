@@ -9,7 +9,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createMemoryHistory } from 'vue-router'
-import { createTag, deleteTag, getTag, listTags } from '../src/api/tags'
+import { createTag, deleteTag, listTags } from '../src/api/tags'
 import { makeRouter } from '../src/router'
 import { repoKey } from '../src/state/context.state'
 import { newestFirst, tagHref, tagItem } from '../src/state/tags.state'
@@ -56,12 +56,10 @@ describe('tags client', () => {
     const r = { owner: 'acme', name: 'game' }
     expect(await listTags(r)).toEqual([tag('v1')])
     await createTag(r, { name: 'v1', target: 'main', message: 'First cut' })
-    await getTag(r, 'release/v1')
     await deleteTag(r, 'release/v1')
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       'GET /v1/repos/acme/game/tags',
       'POST /v1/repos/acme/game/tags',
-      'GET /v1/repos/acme/game/tags/release%2Fv1',
       'DELETE /v1/repos/acme/game/tags/release%2Fv1',
     ])
     expect(JSON.parse(calls[1]!.body!)).toEqual({

@@ -1,6 +1,6 @@
 import type { ComputedRef, InjectionKey, Ref } from 'vue'
 import type { AccountDeletionStatus } from '../api/account-deletion'
-import type { PynBranchCompare } from '@avalon-initiative/pyn-common-ui'
+import type { PynBranchCompare, RepoRef } from '@avalon-initiative/pyn-common-ui'
 import type {
   BranchSummary,
   CommandItem,
@@ -27,7 +27,7 @@ export interface SessionContext {
 }
 
 export interface RepoContext {
-  target: ComputedRef<{ owner: string; name: string }>
+  target: ComputedRef<RepoRef>
   repo: Ref<RepoDetails | null>
   permissions: Ref<string[]>
   /** The owning organization; null for a user-owned repository. */

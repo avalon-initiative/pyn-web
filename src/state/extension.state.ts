@@ -145,12 +145,6 @@ function checkEntries(items: { id: string; href?: string }[], taken: Set<string>
   }
 }
 
-/** The extra nav entry whose href is the current path or a parent of it. */
-export function activeExtraNav(path: string, items: NavItem[]): string {
-  const hit = items.find((i) => path === i.href || path.startsWith(`${i.href}/`))
-  return hit?.id ?? ''
-}
-
 /** Runs the handler of the account-menu button with this id, if it has one. */
 export function selectAccountItem(items: AccountMenuItem[], id: string): void {
   items.find((i) => i.id === id)?.onSelect?.()

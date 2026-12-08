@@ -10,7 +10,6 @@ import {
   PynViewNotice,
   repoPath,
   treePath,
-  type DiffExpand,
   type DiffLayout,
 } from '@avalon-initiative/pyn-common-ui'
 import { ApiError } from '../api/client'
@@ -19,13 +18,7 @@ import { commitDiff, getCommit } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { commitPath, describeCommitError } from '../state/commit.state'
 import { repoKey } from '../state/context.state'
-import {
-  applyExpand,
-  expandRange,
-  readLayout,
-  toDiffFile,
-  writeLayout,
-} from '../state/pull-diff.state'
+import { diffExpander, readLayout, toDiffFile, writeLayout } from '../state/pull-diff.state'
 import type { CommitDiff, ServerCommit } from '../types/repo.types'
 
 const { target } = inject(repoKey)!
@@ -68,18 +61,11 @@ async function load() {
   })
 }
 
-async function onExpand(e: DiffExpand) {
-  const d = diff.value
-  const file = d?.files.find((f) => f.path === e.path)
-  const range = file && expandRange(file, e)
-  if (!d || !file || !range) return
-  await expand.attempt(async () => {
-    const got = await fileLines(target.value, file.path, d.commit, range.start, range.end)
-    if (diff.value !== d) return
-    const next = applyExpand(file, e, got.start, got.lines)
-    diff.value = { ...d, files: d.files.map((f) => (f === file ? next : f)) }
-  })
-}
+const onExpand = diffExpander(
+  diff,
+  (d, path, start, end) => fileLines(target.value, path, d.commit, start, end),
+  expand.attempt,
+)
 
 const parentHref = (id: string) => commitPath(target.value, id)
 const browseHref = computed(() => commit.value && treePath(target.value, '', commit.value.id))

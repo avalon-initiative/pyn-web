@@ -1,17 +1,13 @@
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import type { Ref } from 'vue'
-import type { LockView } from '@avalon-initiative/pyn-common-ui'
+import type { LockView, RepoRef } from '@avalon-initiative/pyn-common-ui'
 import { listLocks, listMyLocks } from '../api/repos'
-import { usePagedList } from './paged.state'
+import { reloadOn, usePagedList } from './paged.state'
 
 const FILTERS: LockView[] = ['mine', 'expiring', 'stale']
 
 /** A repository's locks: the server filters for the Mine, Expiring and Stale views, so a view loads its own pages. */
-export function useRepoLocks(
-  target: Ref<{ owner: string; name: string }>,
-  view: Ref<LockView>,
-  limit?: number,
-) {
+export function useRepoLocks(target: Ref<RepoRef>, view: Ref<LockView>, limit?: number) {
   const filter = computed(() => FILTERS.find((v) => v === view.value))
   const list = usePagedList((after) =>
     listLocks(target.value, { after, limit, filter: filter.value }).then((p) => ({
@@ -19,14 +15,7 @@ export function useRepoLocks(
       next: p.next_after,
     })),
   )
-  watch(
-    [target, filter],
-    () => {
-      list.reset()
-      void list.load()
-    },
-    { immediate: true },
-  )
+  reloadOn(list, [target, filter])
   return list
 }
 
