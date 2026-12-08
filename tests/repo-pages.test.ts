@@ -12,6 +12,7 @@ import {
   PynRepoList,
   PynRepoNotFound,
   PynRoles,
+  contentUrl,
   parseLockLimit,
   repoPath,
   repoShellTabs,
@@ -113,6 +114,14 @@ describe('internalPath', () => {
     expect(internalPath(click(`${o}/alice/game#L2-L4`), o)).toBe('/alice/game#L2-L4')
     expect(internalPath(click(`${o}/alice/game`, { ctrlKey: true }), o)).toBeNull()
     expect(internalPath(click('https://example.com/x'), o)).toBeNull()
+  })
+
+  it('leaves server addresses to the browser', () => {
+    const o = window.location.origin
+    const raw = contentUrl({ owner: 'alice', name: 'game' }, 'a.txt')
+    expect(raw.startsWith('/v1/')).toBe(true)
+    expect(internalPath(click(`${o}${raw}`), o)).toBeNull()
+    expect(internalPath(click(`${o}/alice/v1`), o)).toBe('/alice/v1')
   })
 })
 

@@ -4,13 +4,15 @@ import type { Router } from 'vue-router'
 export const plainClick = (e: MouseEvent) =>
   !(e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
 
-/** The in-app path of a plain left click on a same-origin link, or null to let the browser handle it. */
+/** The in-app path of a plain left click on a same-origin link, or null to let the browser handle it,
+ * as it does for server addresses under /v1/. */
 export function internalPath(e: MouseEvent, origin: string): string | null {
   if (!plainClick(e)) return null
   const a = (e.target as Element | null)?.closest?.('a')
   if (!a || a.target || a.hasAttribute('download')) return null
   const url = new URL(a.href, origin)
-  return url.origin === origin ? url.pathname + url.search + url.hash : null
+  if (url.origin !== origin || url.pathname.startsWith('/v1/')) return null
+  return url.pathname + url.search + url.hash
 }
 
 /** Navigates in place on a plain click; other clicks keep the browser's default. */
