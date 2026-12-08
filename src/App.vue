@@ -125,6 +125,7 @@ import {
   PynTopBar,
   PynVersionFooter,
   PynSecurityNotice,
+  PynViewError,
   PynViewNotice,
   applyTheme,
   loadTheme,
@@ -561,9 +562,19 @@ function forget(path: string) {
   reloadAt(router.resolve(path).href)
 }
 
+const signOutError = ref('')
 async function leave() {
   const wasActing = isActing()
-  await signOut().catch(() => undefined)
+  signOutError.value = ''
+  try {
+    await signOut()
+  } catch (e) {
+    // A 401 means there is no session left to end.
+    if (!(e instanceof ApiError && e.status === 401)) {
+      signOutError.value = `Signing out failed, so you are still signed in. ${describeError(e)}`
+      return
+    }
+  }
   if (wasActing) announceAccessChange()
   forget(props.home ? '/' : LOGIN_PATH)
 }
@@ -806,6 +817,9 @@ watch(
             </template>
           </PynTopBar>
         </template>
+        <PynViewError v-if="signOutError" dismissible persistent @dismiss="signOutError = ''">
+          {{ signOutError }}
+        </PynViewError>
         <PynSecurityNotice
           v-if="securityNotice && route.path !== SECURITY_PATH"
           v-bind="securityNotice"

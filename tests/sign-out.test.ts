@@ -1,4 +1,4 @@
-import { PynSessionList, PynTopBar } from '@avalon-initiative/pyn-common-ui'
+import { PynSessionList, PynTopBar, PynViewError } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
@@ -14,10 +14,13 @@ vi.mock('../src/state/sign-out.state', async (orig) => ({
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 let calls: string[] = []
+let signOutStatus = 204
 let sessionStatus = 200
 let refuseWrites = false
 
 const server = (url: string, method: string) => {
+  if (url === '/v1/session' && method === 'DELETE' && signOutStatus !== 204)
+    return json({ code: 'internal', message: 'The server could not do that.' }, signOutStatus)
   if (url === '/v1/session' && method === 'GET' && sessionStatus !== 200)
     return json({ code: 'x', message: 'x' }, sessionStatus)
   if (refuseWrites && method !== 'GET') return json({ code: 'unauthorized', message: 'x' }, 401)
@@ -42,6 +45,7 @@ const seed = {
 
 beforeEach(() => {
   calls = []
+  signOutStatus = 204
   sessionStatus = 200
   refuseWrites = false
   localStorage.clear()
@@ -83,6 +87,42 @@ describe('sign-out', () => {
     await flushPromises()
     expect(calls).toContain('DELETE /v1/session')
     expect(kept()).toEqual(['pyn.remembered-user', 'pyn.diff-layout', 'pyn-theme'])
+    expect(reloadAt).toHaveBeenCalledWith('/login')
+    w.unmount()
+  })
+
+  it('stays signed in and says so until sign-out succeeds', async () => {
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/_/settings/keys')
+    const { default: App } = await import('../src/App.vue')
+    const w = mount(App, { attachTo: document.body, global: { plugins: [router] } })
+    await flushPromises()
+    await flushPromises()
+    signOutStatus = 500
+    w.findComponent(PynTopBar).vm.$emit('signOut')
+    await flushPromises()
+    expect(w.findComponent(PynViewError).text()).toContain('you are still signed in')
+    expect(w.findComponent(PynTopBar).exists()).toBe(true)
+    expect(kept()).toEqual(Object.keys(seed))
+    expect(reloadAt).not.toHaveBeenCalled()
+
+    signOutStatus = 204
+    w.findComponent(PynTopBar).vm.$emit('signOut')
+    await flushPromises()
+    expect(reloadAt).toHaveBeenCalledWith('/login')
+    w.unmount()
+  })
+
+  it('treats a 401 from sign-out as signed out', async () => {
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/_/settings/keys')
+    const { default: App } = await import('../src/App.vue')
+    const w = mount(App, { attachTo: document.body, global: { plugins: [router] } })
+    await flushPromises()
+    await flushPromises()
+    signOutStatus = 401
+    w.findComponent(PynTopBar).vm.$emit('signOut')
+    await flushPromises()
     expect(reloadAt).toHaveBeenCalledWith('/login')
     w.unmount()
   })
