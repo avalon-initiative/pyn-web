@@ -1,6 +1,12 @@
-import type { AccessCheckItem } from '@avalon-initiative/pyn-common-ui'
+import type { AccessCheckItem, SignUpProtections } from '@avalon-initiative/pyn-common-ui'
 import type { RegistrationInfo } from '../types/auth.types'
 import type { ServerSetup } from '../types/admin.types'
+
+/** The public registration answer reports the protections only while registration is open. */
+export const openProtections = (reg: RegistrationInfo | null): SignUpProtections | undefined =>
+  reg?.registration === 'open'
+    ? { email_verification: !!reg.email_verification, approval: !!reg.approval }
+    : undefined
 
 /** Checklist facts for going public, from what the server reports; the rest is guidance. */
 export function accessChecklist(

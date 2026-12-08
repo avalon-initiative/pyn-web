@@ -110,8 +110,7 @@ describe('AdminAccessView', () => {
     ])
     expect(w.findComponent(PynRegistrationMode).props()).toMatchObject({
       registration: 'open',
-      emailVerification: false,
-      approval: false,
+      protections: { email_verification: false, approval: false },
     })
     expect(w.findComponent(PynAccessMode).props('checklist')![1]!.status).toBe('todo')
     expect(w.findComponent(PynAccessMode).props('mode')).toBe('private')
