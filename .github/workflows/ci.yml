@@ -105,6 +105,14 @@ jobs:
           bash scripts/check-headers.sh http://127.0.0.1:8080/
           headers=$(curl -fsS -D - -o /dev/null http://127.0.0.1:8080/)
           grep -qi 'cache-control: no-cache' <<<"$headers"
+          # only a file that exists is cached for a year; the 404 for a missing one keeps the security headers
+          asset=$(curl -fsS http://127.0.0.1:8080/ | grep -o '/assets/[^"]*\.js' | head -n 1)
+          found=$(curl -fsS -D - -o /dev/null "http://127.0.0.1:8080$asset")
+          grep -qi '^cache-control: public, max-age=31536000, immutable' <<<"$found"
+          missing=$(curl -sS -D - -o /dev/null http://127.0.0.1:8080/assets/missing.js)
+          grep -q '^HTTP/1.1 404' <<<"$missing"
+          grep -qi '^x-content-type-options: nosniff' <<<"$missing"
+          if grep -qi '^cache-control:.*immutable' <<<"$missing"; then exit 1; fi
           # the stub answers 404 for /v1/, so 404 (not our 502) proves the proxy reached it by name
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/v1/)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz)" = 200
