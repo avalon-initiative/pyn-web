@@ -19,14 +19,12 @@ import { reloadAt } from '../src/state/sign-out.state'
 import AdminAccessSessionsView from '../src/views/AdminAccessSessionsView.vue'
 import AdminView from '../src/views/AdminView.vue'
 import SecurityView from '../src/views/SecurityView.vue'
+import { reply } from './helpers/http'
 
 vi.mock('../src/state/sign-out.state', async (orig) => ({
   ...(await orig<typeof import('../src/state/sign-out.state')>()),
   reloadAt: vi.fn(),
 }))
-
-const reply = (status: number, body: unknown) =>
-  new Response(body === null ? null : JSON.stringify(body), { status })
 
 const info = (over: Record<string, unknown> = {}) => ({
   id: 's1',

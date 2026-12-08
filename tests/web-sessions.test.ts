@@ -5,6 +5,7 @@ import { ref } from 'vue'
 import { setCsrfToken } from '../src/state/csrf.state'
 import { sessionKey } from '../src/state/context.state'
 import SecurityView from '../src/views/SecurityView.vue'
+import { reply } from './helpers/http'
 
 vi.mock('../src/api/two-factor')
 vi.mock('../src/api/admin')
@@ -16,11 +17,6 @@ const row = (id: string, current = false) => ({
   last_used_at: '2026-12-02T00:00:00Z',
   expires_at: '2026-12-31T00:00:00Z',
 })
-const reply = (status: number, body?: unknown) =>
-  new Response(body === undefined ? null : JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  })
 
 let rows = [row('here', true), row('there')]
 let sent: { line: string; csrf: string | null }[] = []

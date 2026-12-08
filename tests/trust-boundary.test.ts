@@ -12,9 +12,7 @@ import { repoKey, sessionKey } from '../src/state/context.state'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import RepoLocksView from '../src/views/RepoLocksView.vue'
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+import { json, stubFetch } from './helpers/http'
 
 // Names a client must never invent: the server derives all of them from the session or token.
 const CLAIM =
@@ -55,20 +53,17 @@ describe('requests through the typed client', () => {
 
   beforeEach(() => {
     sent.length = 0
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string, init: RequestInit) => {
-        sent.push({
-          method: init.method ?? 'GET',
-          url,
-          headers: new Headers(init.headers),
-          body: String(init.body ?? ''),
-        })
-        if (url === '/v1/session') return json({ user: 'ann', csrf_token: 'csrf-from-server' })
-        if (url === '/v1/tokens' && init.method === 'POST') return json(CREATED_TOKEN)
-        return init.method === 'GET' ? json({ admin: false, user: 'ann' }) : json({}, 200)
-      }),
-    )
+    stubFetch(async (url: string, init: RequestInit) => {
+      sent.push({
+        method: init.method ?? 'GET',
+        url,
+        headers: new Headers(init.headers),
+        body: String(init.body ?? ''),
+      })
+      if (url === '/v1/session') return json({ user: 'ann', csrf_token: 'csrf-from-server' })
+      if (url === '/v1/tokens' && init.method === 'POST') return json(CREATED_TOKEN)
+      return init.method === 'GET' ? json({ admin: false, user: 'ann' }) : json({}, 200)
+    })
   })
   afterEach(async () => {
     vi.unstubAllGlobals()
@@ -124,11 +119,8 @@ describe('gated controls', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   function mountLocks(permissions: string[], answer: Response) {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string, init: RequestInit) =>
-        init.method === 'POST' ? answer.clone() : json({ locks: [], next_after: null }),
-      ),
+    stubFetch(async (url: string, init: RequestInit) =>
+      init.method === 'POST' ? answer.clone() : json({ locks: [], next_after: null }),
     )
     return mount(RepoLocksView, {
       global: {

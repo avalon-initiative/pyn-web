@@ -6,9 +6,8 @@ import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { repoKey, sessionKey } from '../src/state/context.state'
 import RepoBranchesView from '../src/views/RepoBranchesView.vue'
+import { jsonLater as json, stubFetch } from './helpers/http'
 
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
 const branch = (name: string, def = false, extra: Record<string, unknown> = {}) => ({
   name,
   default: def,
@@ -39,20 +38,17 @@ async function open(
 ) {
   const calls: { url: string; method: string; body?: string }[] = []
   const replies = [...(opts.deleteReply ?? [new Response(null, { status: 204 })])]
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const method = init?.method ?? 'GET'
-      calls.push({ url, method, body: init?.body as string | undefined })
-      if (method === 'PATCH') return json(branch('feature/y'))
-      if (method === 'DELETE') return Promise.resolve(replies.shift()!)
-      if (method === 'POST') return opts.postReply?.shift() ?? json(branch('new'))
-      return json({
-        branches: opts.list ?? [branch('main', true), branch('feature/x')],
-        next_after: null,
-      })
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    calls.push({ url, method, body: init?.body as string | undefined })
+    if (method === 'PATCH') return json(branch('feature/y'))
+    if (method === 'DELETE') return Promise.resolve(replies.shift()!)
+    if (method === 'POST') return opts.postReply?.shift() ?? json(branch('new'))
+    return json({
+      branches: opts.list ?? [branch('main', true), branch('feature/x')],
+      next_after: null,
+    })
+  })
   const reloadBranches = vi.fn(() => Promise.resolve())
   const router = makeRouter(createMemoryHistory())
   await router.push(opts.url ?? '/acme/game/branches')

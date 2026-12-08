@@ -6,8 +6,8 @@ import { RouterView, createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { sessionKey } from '../src/state/context.state'
 import AnnouncementView from '../src/views/AnnouncementView.vue'
+import { json, stubFetch } from './helpers/http'
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const note = (id: number) => ({
   id,
   title: `Note ${id}`,
@@ -22,14 +22,11 @@ const note = (id: number) => ({
 
 const calls: string[] = []
 function stub(answers: Record<string, () => Response>) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const key = `${init?.method ?? 'GET'} ${url}`
-      calls.push(key)
-      return Promise.resolve(answers[key]?.() ?? json([]))
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? 'GET'} ${url}`
+    calls.push(key)
+    return Promise.resolve(answers[key]?.() ?? json([]))
+  })
 }
 
 const Shell = defineComponent({ render: () => h(RouterView) })

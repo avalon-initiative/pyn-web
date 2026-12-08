@@ -1,11 +1,8 @@
 import { PynCloneMenu, PynRepoLanding } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
-import { makeRouter } from '../src/router'
-
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
+import { jsonLater as json, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 const repo = {
   id: 'r1',
@@ -20,57 +17,49 @@ const repo = {
 }
 
 function stubServer(permissions: string[], org: unknown = null) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      if (url === '/v1/session')
-        return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
-      if (url === '/v1/setup') return json({ initialised: true })
-      if (url === '/v1/me') return json({ user: 'bob', admin: false })
-      if (url === '/v1/server') return json({ version: '0', revision: 'x' })
-      if (url === '/v1/repos/acme/game') return json(repo)
-      if (url === '/v1/repos/acme/game/me') return json({ permissions })
-      if (url === '/v1/orgs/acme') return org ? json(org) : json({ code: 'org_not_found' }, 404)
-      if (url.startsWith('/v1/owners/')) return json({ frozen: false })
-      if (url.startsWith('/v1/repos/acme/game/tree'))
-        return json({
-          path: '',
-          entries: [{ name: 'a.txt', path: 'a.txt', kind: 'file', mode: 'shared' }],
-        })
-      if (url.startsWith('/v1/repos/acme/game/summary'))
-        return json({
-          default_branch: 'main',
-          files: 1,
-          exclusive_files: 0,
-          shared_files: 1,
-          locks: [],
-          activity: [],
-        })
-      if (url === '/v1/repos/acme/game/branches')
-        return json({
-          branches: [
-            { name: 'main', default: true, updated_at: '2026-10-02T00:00:00Z' },
-            { name: 'dev', default: false, updated_at: '2026-10-03T00:00:00Z' },
-            { name: 'old', default: false, updated_at: '2026-09-01T00:00:00Z' },
-            { name: 'b4', default: false, updated_at: '2026-08-01T00:00:00Z' },
-            { name: 'b5', default: false, updated_at: '2026-07-01T00:00:00Z' },
-            { name: 'b6', default: false, updated_at: '2026-06-01T00:00:00Z' },
-          ],
-          next_after: null,
-        })
-      return json({ code: 'not_found', message: 'x' }, 404)
-    }),
-  )
+  stubFetch((url: string) => {
+    if (url === '/v1/session')
+      return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
+    if (url === '/v1/setup') return json({ initialised: true })
+    if (url === '/v1/me') return json({ user: 'bob', admin: false })
+    if (url === '/v1/server') return json({ version: '0', revision: 'x' })
+    if (url === '/v1/repos/acme/game') return json(repo)
+    if (url === '/v1/repos/acme/game/me') return json({ permissions })
+    if (url === '/v1/orgs/acme') return org ? json(org) : json({ code: 'org_not_found' }, 404)
+    if (url.startsWith('/v1/owners/')) return json({ frozen: false })
+    if (url.startsWith('/v1/repos/acme/game/tree'))
+      return json({
+        path: '',
+        entries: [{ name: 'a.txt', path: 'a.txt', kind: 'file', mode: 'shared' }],
+      })
+    if (url.startsWith('/v1/repos/acme/game/summary'))
+      return json({
+        default_branch: 'main',
+        files: 1,
+        exclusive_files: 0,
+        shared_files: 1,
+        locks: [],
+        activity: [],
+      })
+    if (url === '/v1/repos/acme/game/branches')
+      return json({
+        branches: [
+          { name: 'main', default: true, updated_at: '2026-10-02T00:00:00Z' },
+          { name: 'dev', default: false, updated_at: '2026-10-03T00:00:00Z' },
+          { name: 'old', default: false, updated_at: '2026-09-01T00:00:00Z' },
+          { name: 'b4', default: false, updated_at: '2026-08-01T00:00:00Z' },
+          { name: 'b5', default: false, updated_at: '2026-07-01T00:00:00Z' },
+          { name: 'b6', default: false, updated_at: '2026-06-01T00:00:00Z' },
+        ],
+        next_after: null,
+      })
+    return json({ code: 'not_found', message: 'x' }, 404)
+  })
 }
 
 async function open(path: string, permissions = ['read', 'lock'], org: unknown = null) {
   stubServer(permissions, org)
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w, router } = await mountApp(path)
   await flushPromises()
   return { w, router }
 }

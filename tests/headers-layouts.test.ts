@@ -19,9 +19,8 @@ import AccountView from '../src/views/AccountView.vue'
 import AdminView from '../src/views/AdminView.vue'
 import RepoSettingsLayout from '../src/views/RepoSettingsLayout.vue'
 import { repo as repoInfo, rootListing, summary } from './fixtures/landing-data'
-
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
+import { jsonLater as json, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 const branch = (name: string, updated: string, isDefault = false) => ({
   name,
@@ -45,66 +44,58 @@ interface Options {
 }
 
 function stubServer(o: Options = {}) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      const [path] = url.split('?')
-      o.calls?.push(path)
-      if (path === '/v1/session')
-        return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
-      if (path === '/v1/setup') return json({ initialised: true })
-      if (path === '/v1/me') return json({ user: 'bob', admin: true })
-      if (path === '/v1/server') return json({ version: '0', revision: 'x' })
-      if (path === '/v1/repos/acme/game') return json(o.repo ?? repo)
-      if (path === '/v1/repos/acme/game/me') return json({ permissions: ['read', 'lock'] })
-      if (path === '/v1/repos/acme/game/branches')
-        return json({
-          branches: o.branches ?? [
-            branch('main', '2026-10-08T10:00:00Z', true),
-            branch('feature', '2026-10-07T10:00:00Z'),
-          ],
-          next_after: null,
-        })
-      if (path === '/v1/repos/acme/game/locks/summary')
-        return o.locks === null
-          ? json({ code: 'x' }, 500)
-          : json({ live: (o.locks ?? summary.locks).length })
-      if (path === '/v1/repos/acme/game/locks')
-        return o.locks === null
-          ? json({ code: 'x' }, 500)
-          : json({ locks: o.locks ?? summary.locks, next_after: null })
-      if (path === '/v1/repos/acme/game/compare') return json(o.compare)
-      if (path === '/v1/repos/acme/game/tree') return json(rootListing)
-      if (path === '/v1/repos/acme/game/summary') return json(summary)
-      if (path === '/v1/orgs/studio')
-        return json({ id: 'o1', name: 'studio', created_at: '2026-09-01T09:00:00Z', role: 'owner' })
-      if (path === '/v1/orgs/studio/profile')
-        return o.profile ? json(o.profile) : json({ code: 'x' }, 500)
-      if (path === '/v1/users/acme')
-        return json({
-          user: 'acme',
-          id: 'u1',
-          created_at: '2026-09-01T09:00:00Z',
-          organizations: [],
-          repositories: [],
-          repository_count: 0,
-          profile: { avatar_url: '/v1/users/acme/avatar?v=z' },
-        })
-      if (path === '/v1/orgs/acme') return json({ code: 'org_not_found' }, 404)
-      if (path.startsWith('/v1/owners/')) return json({ frozen: false })
-      return json({ code: 'not_found', message: 'x' }, 404)
-    }),
-  )
+  stubFetch((url: string) => {
+    const [path] = url.split('?')
+    o.calls?.push(path)
+    if (path === '/v1/session')
+      return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
+    if (path === '/v1/setup') return json({ initialised: true })
+    if (path === '/v1/me') return json({ user: 'bob', admin: true })
+    if (path === '/v1/server') return json({ version: '0', revision: 'x' })
+    if (path === '/v1/repos/acme/game') return json(o.repo ?? repo)
+    if (path === '/v1/repos/acme/game/me') return json({ permissions: ['read', 'lock'] })
+    if (path === '/v1/repos/acme/game/branches')
+      return json({
+        branches: o.branches ?? [
+          branch('main', '2026-10-08T10:00:00Z', true),
+          branch('feature', '2026-10-07T10:00:00Z'),
+        ],
+        next_after: null,
+      })
+    if (path === '/v1/repos/acme/game/locks/summary')
+      return o.locks === null
+        ? json({ code: 'x' }, 500)
+        : json({ live: (o.locks ?? summary.locks).length })
+    if (path === '/v1/repos/acme/game/locks')
+      return o.locks === null
+        ? json({ code: 'x' }, 500)
+        : json({ locks: o.locks ?? summary.locks, next_after: null })
+    if (path === '/v1/repos/acme/game/compare') return json(o.compare)
+    if (path === '/v1/repos/acme/game/tree') return json(rootListing)
+    if (path === '/v1/repos/acme/game/summary') return json(summary)
+    if (path === '/v1/orgs/studio')
+      return json({ id: 'o1', name: 'studio', created_at: '2026-09-01T09:00:00Z', role: 'owner' })
+    if (path === '/v1/orgs/studio/profile')
+      return o.profile ? json(o.profile) : json({ code: 'x' }, 500)
+    if (path === '/v1/users/acme')
+      return json({
+        user: 'acme',
+        id: 'u1',
+        created_at: '2026-09-01T09:00:00Z',
+        organizations: [],
+        repositories: [],
+        repository_count: 0,
+        profile: { avatar_url: '/v1/users/acme/avatar?v=z' },
+      })
+    if (path === '/v1/orgs/acme') return json({ code: 'org_not_found' }, 404)
+    if (path.startsWith('/v1/owners/')) return json({ frozen: false })
+    return json({ code: 'not_found', message: 'x' }, 404)
+  })
 }
 
 async function open(path: string, o: Options = {}) {
   stubServer(o)
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w, router } = await mountApp(path)
   await flushPromises()
   return { w, router }
 }
@@ -332,10 +323,7 @@ describe('settings areas keep every section', () => {
     const router = makeRouter(createMemoryHistory())
     await router.push('/_/settings/keys')
     await router.isReady()
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => json({ code: 'x' }, 404)),
-    )
+    stubFetch(() => json({ code: 'x' }, 404))
     const w = mount(AccountView, { global: { plugins: [router], stubs: { RouterView: true } } })
     await flushPromises()
     hasAll(sectionsOf(w), [
@@ -356,10 +344,7 @@ describe('settings areas keep every section', () => {
     const router = makeRouter(createMemoryHistory())
     await router.push('/_/admin/webhooks')
     await router.isReady()
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => json({ code: 'x' }, 404)),
-    )
+    stubFetch(() => json({ code: 'x' }, 404))
     const w = mount(AdminView, {
       global: {
         plugins: [router],

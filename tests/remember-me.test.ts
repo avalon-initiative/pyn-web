@@ -1,20 +1,13 @@
 import { PynSignIn } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
-import { makeRouter } from '../src/router'
 import { rememberedUser } from '../src/state/remember.state'
-
-const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
+import { reply } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 async function openSignedOut(fn: ReturnType<typeof vi.fn>) {
   vi.stubGlobal('fetch', fn)
-  const router = makeRouter(createMemoryHistory())
-  await router.push('/')
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w } = await mountApp('/')
   return w
 }
 

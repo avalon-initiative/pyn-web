@@ -4,17 +4,15 @@ import { createApp } from 'vue'
 import { fetchHostConfig } from '../src/api/host-config'
 import { applyHostConfig, parseHostConfig } from '../src/state/host-config.state'
 import { hostSupportKey } from '../src/state/support.state'
+import { stubFetch } from './helpers/http'
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
-const stubFetch = (res: Response | Error) =>
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => (res instanceof Error ? Promise.reject(res) : Promise.resolve(res))),
-  )
+const serveConfig = (res: Response | Error) =>
+  stubFetch(() => (res instanceof Error ? Promise.reject(res) : Promise.resolve(res)))
 
 describe('host configuration', () => {
   it('takes the default font set and no icon pack without a file', () => {
@@ -66,13 +64,13 @@ describe('host configuration', () => {
   })
 
   it('reads /config.json and falls back when it is missing, not JSON or unreachable', async () => {
-    stubFetch(new Response('{"font_set":"system"}', { status: 200 }))
+    serveConfig(new Response('{"font_set":"system"}', { status: 200 }))
     expect(await fetchHostConfig()).toEqual({ font_set: 'system' })
-    stubFetch(new Response('<!doctype html>', { status: 200 }))
+    serveConfig(new Response('<!doctype html>', { status: 200 }))
     expect(await fetchHostConfig()).toBeUndefined()
-    stubFetch(new Response('', { status: 404 }))
+    serveConfig(new Response('', { status: 404 }))
     expect(await fetchHostConfig()).toBeUndefined()
-    stubFetch(new Error('offline'))
+    serveConfig(new Error('offline'))
     expect(await fetchHostConfig()).toBeUndefined()
   })
 })

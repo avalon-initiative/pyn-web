@@ -1,9 +1,9 @@
 import { PynSessionList, PynTopBar, PynViewError } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
-import { makeRouter } from '../src/router'
 import { clearPrivateStorage } from '../src/state/sign-out.state'
+import { json, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 const reloadAt = vi.hoisted(() => vi.fn())
 vi.mock('../src/state/sign-out.state', async (orig) => ({
@@ -11,8 +11,6 @@ vi.mock('../src/state/sign-out.state', async (orig) => ({
   reloadAt,
 }))
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 let calls: string[] = []
 let signOutStatus = 204
 let sessionStatus = 200
@@ -50,14 +48,11 @@ beforeEach(() => {
   refuseWrites = false
   localStorage.clear()
   for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, v)
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const method = init?.method ?? 'GET'
-      calls.push(`${method} ${url}`)
-      return Promise.resolve(server(url, method))
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    calls.push(`${method} ${url}`)
+    return Promise.resolve(server(url, method))
+  })
 })
 afterEach(() => {
   document.body.innerHTML = ''
@@ -77,11 +72,7 @@ describe('clearPrivateStorage', () => {
 
 describe('sign-out', () => {
   it('ends the session, clears private storage and loads the sign-in page afresh', async () => {
-    const router = makeRouter(createMemoryHistory())
-    await router.push('/_/settings/keys')
-    const { default: App } = await import('../src/App.vue')
-    const w = mount(App, { attachTo: document.body, global: { plugins: [router] } })
-    await flushPromises()
+    const { w } = await mountApp('/_/settings/keys', document.body)
     await flushPromises()
     w.findComponent(PynTopBar).vm.$emit('signOut')
     await flushPromises()
@@ -92,11 +83,7 @@ describe('sign-out', () => {
   })
 
   it('stays signed in and says so until sign-out succeeds', async () => {
-    const router = makeRouter(createMemoryHistory())
-    await router.push('/_/settings/keys')
-    const { default: App } = await import('../src/App.vue')
-    const w = mount(App, { attachTo: document.body, global: { plugins: [router] } })
-    await flushPromises()
+    const { w } = await mountApp('/_/settings/keys', document.body)
     await flushPromises()
     signOutStatus = 500
     w.findComponent(PynTopBar).vm.$emit('signOut')
@@ -114,11 +101,7 @@ describe('sign-out', () => {
   })
 
   it('treats a 401 from sign-out as signed out', async () => {
-    const router = makeRouter(createMemoryHistory())
-    await router.push('/_/settings/keys')
-    const { default: App } = await import('../src/App.vue')
-    const w = mount(App, { attachTo: document.body, global: { plugins: [router] } })
-    await flushPromises()
+    const { w } = await mountApp('/_/settings/keys', document.body)
     await flushPromises()
     signOutStatus = 401
     w.findComponent(PynTopBar).vm.$emit('signOut')
@@ -128,11 +111,7 @@ describe('sign-out', () => {
   })
 
   it('goes to sign-in the same way after signing out everywhere', async () => {
-    const router = makeRouter(createMemoryHistory())
-    await router.push('/_/settings/security')
-    const { default: App } = await import('../src/App.vue')
-    const w = mount(App, { attachTo: document.body, global: { plugins: [router] } })
-    await flushPromises()
+    const { w } = await mountApp('/_/settings/security', document.body)
     await flushPromises()
     w.findComponent(PynSessionList).vm.$emit('end-all')
     await flushPromises()
@@ -145,11 +124,7 @@ describe('sign-out', () => {
 
 describe('a session that ended without signing out', () => {
   const open = async (path: string) => {
-    const router = makeRouter(createMemoryHistory())
-    await router.push(path)
-    const { default: App } = await import('../src/App.vue')
-    const w = mount(App, { attachTo: document.body, global: { plugins: [router] } })
-    await flushPromises()
+    const { w } = await mountApp(path, document.body)
     await flushPromises()
     return w
   }

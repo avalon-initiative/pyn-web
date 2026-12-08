@@ -2,9 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { everyPage } from '../src/api/paging'
 import { listStarred } from '../src/api/profile'
 import { listBranches } from '../src/api/repos'
-
-const json = (body: unknown) =>
-  new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
+import { json } from './helpers/http'
 
 afterEach(() => vi.unstubAllGlobals())
 

@@ -1,10 +1,9 @@
 import { PynViewNotice } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
-import { makeRouter } from '../src/router'
 import { onPendingDeletion } from '../src/state/pending.state'
 import { compareVersions, minServerVersion, serverTooOld } from '../src/state/server-compat.state'
+import { reply, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 describe('compareVersions', () => {
   it('compares X.Y.Z numerically', () => {
@@ -50,8 +49,6 @@ describe('serverTooOld', () => {
   })
 })
 
-const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
-
 async function openWith(serverVersion: string | undefined) {
   const routes: Record<string, unknown> = {
     '/v1/setup': { initialised: true },
@@ -64,21 +61,13 @@ async function openWith(serverVersion: string | undefined) {
     '/v1/account/deletion': { window_days: 30, pending: false, user: 'wendy' },
     '/v1/capabilities': { local_commits: true, version: serverVersion, revision: 'abc' },
   }
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      const body = routes[url.split('?')[0]]
-      return Promise.resolve(
-        body === undefined ? reply(404, { code: 'not_found', message: 'x' }) : reply(200, body),
-      )
-    }),
-  )
-  const router = makeRouter(createMemoryHistory())
-  await router.push('/')
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  stubFetch((url: string) => {
+    const body = routes[url.split('?')[0]]
+    return Promise.resolve(
+      body === undefined ? reply(404, { code: 'not_found', message: 'x' }) : reply(200, body),
+    )
+  })
+  const { w } = await mountApp('/')
   return w
 }
 

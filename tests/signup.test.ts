@@ -1,10 +1,8 @@
 import { PynSignIn, externalSignInUrl, signInErrorMessage } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
 import { register, resendVerification, signIn, verifyEmail } from '../src/api/auth'
 import { ApiError, describeError } from '../src/api/client'
-import { makeRouter } from '../src/router'
 import { blockedStatus } from '../src/state/account.state'
 import {
   canonicalName,
@@ -12,9 +10,8 @@ import {
   nameProblem,
   useNameCheck,
 } from '../src/state/name.state'
-
-const reply = (status: number, body: unknown, headers: Record<string, string> = {}) =>
-  new Response(body === null ? null : JSON.stringify(body), { status, headers })
+import { reply, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -67,12 +64,7 @@ describe('account api', () => {
 
 describe('VerifyEmailView', () => {
   const open = async (url: string) => {
-    const router = makeRouter(createMemoryHistory())
-    await router.push(url)
-    await router.isReady()
-    const { default: App } = await import('../src/App.vue')
-    const w = mount(App, { global: { plugins: [router] } })
-    await flushPromises()
+    const { w } = await mountApp(url)
     return w
   }
 
@@ -93,14 +85,11 @@ describe('VerifyEmailView', () => {
   })
 
   it('shows an invalid link with a resend form', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string) =>
-        Promise.resolve(
-          url === '/v1/register/verify'
-            ? reply(400, { code: 'invalid_verification', message: 'x' })
-            : reply(401, { code: 'unauthenticated', message: 'x' }),
-        ),
+    stubFetch((url: string) =>
+      Promise.resolve(
+        url === '/v1/register/verify'
+          ? reply(400, { code: 'invalid_verification', message: 'x' })
+          : reply(401, { code: 'unauthenticated', message: 'x' }),
       ),
     )
     const w = await open('/verify-email?token=old')
@@ -228,12 +217,7 @@ describe('verification email guidance', () => {
     })
 
   const open = async (url: string) => {
-    const router = makeRouter(createMemoryHistory())
-    await router.push(url)
-    await router.isReady()
-    const { default: App } = await import('../src/App.vue')
-    const w = mount(App, { global: { plugins: [router] } })
-    await flushPromises()
+    const { w } = await mountApp(url)
     return w
   }
 

@@ -1,5 +1,5 @@
 import { PynLogo, PynSignIn, PynTopBar } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
@@ -10,12 +10,8 @@ import {
   signInHref,
 } from '../src/state/sign-in.state'
 import type { SessionView } from '../src/state/sign-in.state'
-
-const reply = (status: number, body: unknown) =>
-  new Response(body === null ? null : JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  })
+import { reply, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 interface Server {
   signedIn?: boolean
@@ -25,28 +21,25 @@ interface Server {
 
 function serve(s: Server = {}) {
   let signedIn = s.signedIn ?? false
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init?: RequestInit) => {
-      const line = `${init?.method ?? 'GET'} ${url.split('?')[0]}`
-      if (line === 'GET /v1/setup')
-        return reply(200, { initialised: true, access_mode: s.access ?? 'public' })
-      if (line === 'GET /v1/registration')
-        return reply(200, { registration: s.registration ?? 'closed' })
-      if (line === 'GET /v1/sign-in-options') return reply(200, { password: true })
-      if (line === 'POST /v1/session') {
-        signedIn = true
-        return reply(200, { user: 'wendy', csrf_token: 't' })
-      }
-      if (line === 'GET /v1/session')
-        return signedIn
-          ? reply(200, { user: 'wendy', csrf_token: 't' })
-          : reply(401, { code: 'unauthenticated', message: 'x' })
-      if (line === 'GET /v1/me') return reply(200, { id: 'a', user: 'wendy' })
-      if (line === 'GET /v1/repos' || line === 'GET /v1/orgs') return reply(200, [])
-      return reply(404, { code: 'not_found', message: 'x' })
-    }),
-  )
+  stubFetch(async (url: string, init?: RequestInit) => {
+    const line = `${init?.method ?? 'GET'} ${url.split('?')[0]}`
+    if (line === 'GET /v1/setup')
+      return reply(200, { initialised: true, access_mode: s.access ?? 'public' })
+    if (line === 'GET /v1/registration')
+      return reply(200, { registration: s.registration ?? 'closed' })
+    if (line === 'GET /v1/sign-in-options') return reply(200, { password: true })
+    if (line === 'POST /v1/session') {
+      signedIn = true
+      return reply(200, { user: 'wendy', csrf_token: 't' })
+    }
+    if (line === 'GET /v1/session')
+      return signedIn
+        ? reply(200, { user: 'wendy', csrf_token: 't' })
+        : reply(401, { code: 'unauthenticated', message: 'x' })
+    if (line === 'GET /v1/me') return reply(200, { id: 'a', user: 'wendy' })
+    if (line === 'GET /v1/repos' || line === 'GET /v1/orgs') return reply(200, [])
+    return reply(404, { code: 'not_found', message: 'x' })
+  })
 }
 
 afterEach(() => {
@@ -57,15 +50,9 @@ afterEach(() => {
 async function open(path: string, server?: Server) {
   serve(server)
   document.title = 'PYN'
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
   const el = document.createElement('div')
   document.body.append(el)
-  const w = mount(App, { global: { plugins: [router] }, attachTo: el })
-  await flushPromises()
-  return { w, router }
+  return mountApp(path, el)
 }
 
 const route = (path: string) => makeRouter(createMemoryHistory()).resolve(path)

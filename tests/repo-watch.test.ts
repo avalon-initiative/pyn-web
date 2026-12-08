@@ -6,9 +6,7 @@ import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { sessionKey } from '../src/state/context.state'
 import RepoView from '../src/views/RepoView.vue'
-
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
+import { jsonLater as json } from './helpers/http'
 
 const repo = {
   id: 'r1',

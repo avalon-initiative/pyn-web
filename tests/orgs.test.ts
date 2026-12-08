@@ -23,6 +23,7 @@ import { orgMembers, orgs, repoPolicy, teams } from './fixtures/org-data'
 import OrgMembersView from '../src/views/OrgMembersView.vue'
 import NewOrgView from '../src/views/NewOrgView.vue'
 import OrgPolicyView from '../src/views/OrgPolicyView.vue'
+import { stubFetch } from './helpers/http'
 
 const resolve = (path: string) => makeRouter(createMemoryHistory()).resolve(path)
 
@@ -140,12 +141,9 @@ describe('NewOrgView', () => {
   })
 
   it('words a taken name against the canonical form', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(JSON.stringify({ code: 'user_exists', message: 'x' }), { status: 409 }),
-      ),
+    stubFetch(
+      async () =>
+        new Response(JSON.stringify({ code: 'user_exists', message: 'x' }), { status: 409 }),
     )
     const router = makeRouter(createMemoryHistory())
     const w = mount(NewOrgView, { global: { plugins: [router] } })
@@ -263,18 +261,15 @@ describe('OrgMembersView', () => {
 
   it('loads members and surfaces the last-owner error on remove', async () => {
     const calls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string, init?: RequestInit) => {
-        calls.push(`${init?.method ?? 'GET'} ${url}`)
-        if (init?.method === 'DELETE')
-          return Promise.resolve(
-            new Response(JSON.stringify({ code: 'last_org_owner', message: 'm' }), { status: 409 }),
-          )
-        const body = url.endsWith('/invitations') ? [] : { members: orgMembers, next_after: null }
-        return Promise.resolve(new Response(JSON.stringify(body)))
-      }),
-    )
+    stubFetch((url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? 'GET'} ${url}`)
+      if (init?.method === 'DELETE')
+        return Promise.resolve(
+          new Response(JSON.stringify({ code: 'last_org_owner', message: 'm' }), { status: 409 }),
+        )
+      const body = url.endsWith('/invitations') ? [] : { members: orgMembers, next_after: null }
+      return Promise.resolve(new Response(JSON.stringify(body)))
+    })
     const w = mount(OrgMembersView, {
       global: {
         provide: {
@@ -355,16 +350,13 @@ describe('OrgPolicyView', () => {
 
   it('loads the policy for owners and saves the base setting', async () => {
     const calls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string, init?: RequestInit) => {
-        calls.push(`${init?.method ?? 'GET'} ${url}`)
-        if (url.endsWith('/repo-policy'))
-          return Promise.resolve(new Response(JSON.stringify(repoPolicy)))
-        const body = url.endsWith('/members') ? { members: [], next_after: null } : []
-        return Promise.resolve(new Response(JSON.stringify(body)))
-      }),
-    )
+    stubFetch((url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? 'GET'} ${url}`)
+      if (url.endsWith('/repo-policy'))
+        return Promise.resolve(new Response(JSON.stringify(repoPolicy)))
+      const body = url.endsWith('/members') ? { members: [], next_after: null } : []
+      return Promise.resolve(new Response(JSON.stringify(body)))
+    })
     const w = mount(OrgPolicyView, {
       global: {
         provide: {

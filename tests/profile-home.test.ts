@@ -13,6 +13,7 @@ import { routeLocationKey } from 'vue-router'
 import { orgKey, sessionKey } from '../src/state/context.state'
 import { loadProfileReadme, peopleOf, profileRepo } from '../src/state/profile-readme.state'
 import OwnerView from '../src/views/OwnerView.vue'
+import { stubFetch } from './helpers/http'
 
 const repo = (owner: string, name: string): RepoInfo => ({
   id: `${owner}/${name}`,
@@ -35,15 +36,12 @@ const profile = {
 const starred = [{ starred_at: '2026-02-01T00:00:00Z', repo: repo('bob', 'lib') }]
 
 function stub(urls: Record<string, unknown>) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      const path = url.split('?')[0]
-      if (path in urls) return new Response(JSON.stringify(urls[path]))
-      if (path.endsWith('/content')) return new Response('# Hello')
-      return new Response('{"code":"not_found","message":"x"}', { status: 404 })
-    }),
-  )
+  stubFetch(async (url: string) => {
+    const path = url.split('?')[0]
+    if (path in urls) return new Response(JSON.stringify(urls[path]))
+    if (path.endsWith('/content')) return new Response('# Hello')
+    return new Response('{"code":"not_found","message":"x"}', { status: 404 })
+  })
 }
 
 const view = (self: string, route: string, org: unknown = null, name = 'ada') =>

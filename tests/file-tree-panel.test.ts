@@ -8,6 +8,7 @@ import { toggled } from '../src/state/file-tree.state'
 import { repoKey, sessionKey } from '../src/state/context.state'
 import { REFRESH_MS } from '../src/state/refresh.state'
 import RepoBlobView from '../src/views/RepoBlobView.vue'
+import { jsonLater as json, stubFetch } from './helpers/http'
 
 const rev = (path: string) => ({
   id: 1,
@@ -41,24 +42,20 @@ const listings: Record<string, unknown[]> = {
   docs: [file('docs/c.md')],
 }
 const mounted: { unmount: () => void }[] = []
-const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)))
 
 async function open(url: string, permissions = ['read', 'checkin']) {
   const calls: { url: string; method?: string; body?: string }[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((u: string, init?: RequestInit) => {
-      calls.push({ url: u, method: init?.method, body: init?.body as string | undefined })
-      if (u.includes('/tree')) {
-        const folderPath = new URL(u, 'http://x').searchParams.get('path') ?? ''
-        return json({ path: folderPath, entries: listings[folderPath] ?? [] })
-      }
-      if (u.includes('/policy')) return json({ paths: [] })
-      if (u.includes('/content')) return Promise.resolve(new Response('hello'))
-      if (u.endsWith('/branches')) return json({ name: 'feature', default: false })
-      return json({})
-    }),
-  )
+  stubFetch((u: string, init?: RequestInit) => {
+    calls.push({ url: u, method: init?.method, body: init?.body as string | undefined })
+    if (u.includes('/tree')) {
+      const folderPath = new URL(u, 'http://x').searchParams.get('path') ?? ''
+      return json({ path: folderPath, entries: listings[folderPath] ?? [] })
+    }
+    if (u.includes('/policy')) return json({ paths: [] })
+    if (u.includes('/content')) return Promise.resolve(new Response('hello'))
+    if (u.endsWith('/branches')) return json({ name: 'feature', default: false })
+    return json({})
+  })
   const selectBranch = vi.fn()
   const reloadBranches = vi.fn(() => Promise.resolve())
   const router = makeRouter(createMemoryHistory())

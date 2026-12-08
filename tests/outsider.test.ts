@@ -4,12 +4,12 @@ import {
   PynRepoLanding,
   PynRepoShell,
 } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
-import { makeRouter } from '../src/router'
 import { fileEntry } from './fixtures/file-data'
 import { onMain, rootEntries } from './fixtures/landing-data'
+import { refuse, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 // What pyn#1643 sends a caller with no role in a public repository: no holder, no times, no actor.
 const bare = (path: string) => ({ path })
@@ -37,43 +37,33 @@ const summary = {
   locks: [bare(fileEntry.path)],
   activity: [{ id: 9, at: '2026-10-08T10:00:00Z', action: 'checkout', path: fileEntry.path }],
 }
-const refuse = (status: number, code: string) =>
-  Response.json({ code, message: 'x' }, { status, headers: {} })
 
 function stub() {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      const path = url.split('?')[0]
-      if (path === '/v1/setup') return Response.json({ initialised: true, access_mode: 'public' })
-      if (path === '/v1/session') return refuse(401, 'unauthenticated')
-      if (path === '/v1/repos/ann/a') return Response.json(repo)
-      if (path.endsWith('/locks'))
-        return Response.json({ locks: [bare(fileEntry.path), bare('b.umap')], next_after: null })
-      if (path.endsWith('/branches')) return Response.json({ branches: [], next_after: null })
-      if (path.endsWith('/summary')) return Response.json(summary)
-      if (path.endsWith('/tree')) {
-        const folder = new URL(url, 'http://x').searchParams.get('path') ?? ''
-        const entries = folder ? [locked] : [...rootEntries, locked]
-        return Response.json({ path: folder, entries, ref: onMain })
-      }
-      if (path.endsWith('/content')) return new Response('export {}\n')
-      if (path.endsWith('/policy')) return Response.json({ paths: [] })
-      return refuse(401, 'unauthenticated')
-    }),
-  )
+  stubFetch(async (url: string) => {
+    const path = url.split('?')[0]
+    if (path === '/v1/setup') return Response.json({ initialised: true, access_mode: 'public' })
+    if (path === '/v1/session') return refuse(401, 'unauthenticated')
+    if (path === '/v1/repos/ann/a') return Response.json(repo)
+    if (path.endsWith('/locks'))
+      return Response.json({ locks: [bare(fileEntry.path), bare('b.umap')], next_after: null })
+    if (path.endsWith('/branches')) return Response.json({ branches: [], next_after: null })
+    if (path.endsWith('/summary')) return Response.json(summary)
+    if (path.endsWith('/tree')) {
+      const folder = new URL(url, 'http://x').searchParams.get('path') ?? ''
+      const entries = folder ? [locked] : [...rootEntries, locked]
+      return Response.json({ path: folder, entries, ref: onMain })
+    }
+    if (path.endsWith('/content')) return new Response('export {}\n')
+    if (path.endsWith('/policy')) return Response.json({ paths: [] })
+    return refuse(401, 'unauthenticated')
+  })
 }
 
 afterEach(() => vi.unstubAllGlobals())
 
 async function open(path: string) {
   stub()
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w } = await mountApp(path)
   await flushPromises()
   return w
 }

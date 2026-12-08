@@ -17,6 +17,7 @@ import { ownerParam, routes } from '../src/router'
 import OrgView from '../src/views/OrgView.vue'
 import OwnerUsagePanel from '../src/views/OwnerUsagePanel.vue'
 import RepoStorageView from '../src/views/RepoStorageView.vue'
+import { stubFetch } from './helpers/http'
 
 const row = (name: string, bytes: number, cap: number | null = null, lfs = 0): RepoUsage => ({
   repository: `acme/${name}`,
@@ -52,17 +53,14 @@ const breakdown: RepoUsageBreakdown = {
 }
 
 function stubServer(calls: string[], bodies: unknown[] = []) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init?: RequestInit) => {
-      calls.push(`${init?.method ?? 'GET'} ${url}`)
-      if (init?.body) bodies.push(JSON.parse(String(init.body)))
-      if (url.endsWith('/usage/breakdown')) return new Response(JSON.stringify(breakdown))
-      if (url.endsWith('/storage-cap')) return new Response(JSON.stringify({ storage_bytes: 7 }))
-      if (url.startsWith('/v1/owners/')) return new Response(JSON.stringify(ownerUsage))
-      return new Response(JSON.stringify(ownerUsage.repositories[0]))
-    }),
-  )
+  stubFetch(async (url: string, init?: RequestInit) => {
+    calls.push(`${init?.method ?? 'GET'} ${url}`)
+    if (init?.body) bodies.push(JSON.parse(String(init.body)))
+    if (url.endsWith('/usage/breakdown')) return new Response(JSON.stringify(breakdown))
+    if (url.endsWith('/storage-cap')) return new Response(JSON.stringify({ storage_bytes: 7 }))
+    if (url.startsWith('/v1/owners/')) return new Response(JSON.stringify(ownerUsage))
+    return new Response(JSON.stringify(ownerUsage.repositories[0]))
+  })
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -140,10 +138,7 @@ describe('OwnerUsagePanel', () => {
   })
 
   it('shows the server refusal plainly', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Response.json({ code: 'not_org_owner', message: 'x' }, { status: 403 })),
-    )
+    stubFetch(async () => Response.json({ code: 'not_org_owner', message: 'x' }, { status: 403 }))
     const w = mountView()
     await flushPromises()
     expect(w.text()).toContain('Only an owner of the organization can do that.')
@@ -252,16 +247,13 @@ describe('repository Storage section', () => {
 
 describe('owner navigation', () => {
   const mountOrgView = async (path: string, user: string, orgRole: string | null) => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string) => {
-        if (url === '/v1/orgs/acme' && orgRole)
-          return Response.json({ name: 'acme', created_at: '2026-09-02T08:00:00Z', role: orgRole })
-        if (url.startsWith('/v1/orgs/'))
-          return Response.json({ code: 'org_not_found', message: 'x' }, { status: 404 })
-        return Response.json({ frozen: false })
-      }),
-    )
+    stubFetch(async (url: string) => {
+      if (url === '/v1/orgs/acme' && orgRole)
+        return Response.json({ name: 'acme', created_at: '2026-09-02T08:00:00Z', role: orgRole })
+      if (url.startsWith('/v1/orgs/'))
+        return Response.json({ code: 'org_not_found', message: 'x' }, { status: 404 })
+      return Response.json({ frozen: false })
+    })
     const stub = { template: '<i />' }
     const router = createRouter({
       history: createMemoryHistory(),

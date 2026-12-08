@@ -27,6 +27,7 @@ import OrgSettingsView from '../src/views/OrgSettingsView.vue'
 import RepoMembersView from '../src/views/RepoMembersView.vue'
 import RepoGeneralView from '../src/views/RepoGeneralView.vue'
 import { orgs, repoPolicy } from './fixtures/org-data'
+import { jsonLater as json, stubFetch } from './helpers/http'
 
 const freeze = (frozen: boolean, owner = 'acme'): OwnerFreeze => ({
   owner,
@@ -135,10 +136,7 @@ describe('gating', () => {
   const session = { user: ref('acme'), admin: ref(false), expire: vi.fn() }
 
   it('turns force unlock off while frozen', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('[]')),
-    )
+    stubFetch(async () => new Response('[]'))
     const mountLocks = (frozen: boolean) =>
       mount(RepoLocksView, {
         global: {
@@ -164,10 +162,7 @@ describe('gating', () => {
   })
 
   it('turns org member management off while frozen', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('[]')),
-    )
+    stubFetch(async () => new Response('[]'))
     const mountMembers = async (frozen: boolean) => {
       const w = mount(OrgMembersView, {
         global: {
@@ -193,7 +188,6 @@ describe('gating', () => {
   })
 
   describe('read-only components', () => {
-    const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)))
     const route = (url: string) => {
       if (url.endsWith('/members'))
         return json({
@@ -204,11 +198,7 @@ describe('gating', () => {
       if (url.endsWith('/repo-policy')) return json(repoPolicy)
       return json([])
     }
-    const stubFetch = () =>
-      vi.stubGlobal(
-        'fetch',
-        vi.fn((url: string) => route(url)),
-      )
+    const serveRoutes = () => stubFetch((url: string) => route(url))
     const repoCtx = (frozen: boolean, org: unknown = null) => ({
       target: computed(() => ({ owner: 'studio', name: 'game' })),
       repo: ref({
@@ -240,7 +230,7 @@ describe('gating', () => {
     afterEach(() => vi.unstubAllGlobals())
 
     it.each([true, false])('RepoMembersView sets readonly to %s', async (frozen) => {
-      stubFetch()
+      serveRoutes()
       const w = mount(RepoMembersView, {
         global: { provide: provide(repoKey as symbol, repoCtx(frozen, orgs[0])), stubs: {} },
       })
@@ -252,7 +242,7 @@ describe('gating', () => {
     })
 
     it.each([true, false])('RepoGeneralView sets readonly to %s', async (frozen) => {
-      stubFetch()
+      serveRoutes()
       const w = mount(RepoGeneralView, {
         global: {
           provide: {
@@ -267,7 +257,7 @@ describe('gating', () => {
     })
 
     it.each([true, false])('OrgSettingsView sets readonly to %s', async (frozen) => {
-      stubFetch()
+      serveRoutes()
       const policy = mount(OrgPolicyView, {
         global: { provide: provide(orgKey as symbol, orgCtx(frozen)) },
       })

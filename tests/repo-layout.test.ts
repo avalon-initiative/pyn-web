@@ -12,9 +12,8 @@ import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { repoKey, sessionKey } from '../src/state/context.state'
 import RepoSettingsLayout from '../src/views/RepoSettingsLayout.vue'
-
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
+import { jsonLater as json, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 const repo = {
   id: 'r1',
@@ -35,22 +34,19 @@ const listed = [
 ]
 
 function stubServer(permissions: string[], org: unknown = null, visibility = 'private') {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      if (url === '/v1/session')
-        return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
-      if (url === '/v1/setup') return json({ initialised: true })
-      if (url === '/v1/me') return json({ user: 'bob', admin: false })
-      if (url === '/v1/server') return json({ version: '0', revision: 'x' })
-      if (url === '/v1/repos') return json({ repos: listed, next_after: null })
-      if (url === '/v1/repos/acme/game') return json({ ...repo, visibility })
-      if (url === '/v1/repos/acme/game/me') return json({ permissions })
-      if (url === '/v1/orgs/acme') return org ? json(org) : json({ code: 'org_not_found' }, 404)
-      if (url.startsWith('/v1/owners/')) return json({ frozen: false })
-      return json({ code: 'not_found', message: 'x' }, 404)
-    }),
-  )
+  stubFetch((url: string) => {
+    if (url === '/v1/session')
+      return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
+    if (url === '/v1/setup') return json({ initialised: true })
+    if (url === '/v1/me') return json({ user: 'bob', admin: false })
+    if (url === '/v1/server') return json({ version: '0', revision: 'x' })
+    if (url === '/v1/repos') return json({ repos: listed, next_after: null })
+    if (url === '/v1/repos/acme/game') return json({ ...repo, visibility })
+    if (url === '/v1/repos/acme/game/me') return json({ permissions })
+    if (url === '/v1/orgs/acme') return org ? json(org) : json({ code: 'org_not_found' }, 404)
+    if (url.startsWith('/v1/owners/')) return json({ frozen: false })
+    return json({ code: 'not_found', message: 'x' }, 404)
+  })
 }
 
 async function open(
@@ -60,12 +56,7 @@ async function open(
   visibility = 'private',
 ) {
   stubServer(permissions, org, visibility)
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w, router } = await mountApp(path)
   await flushPromises()
   return { w, router }
 }

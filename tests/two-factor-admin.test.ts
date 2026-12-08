@@ -14,9 +14,7 @@ import { orgs } from './fixtures/org-data'
 import AdminAccountsView from '../src/views/AdminAccountsView.vue'
 import AdminTwoFactorView from '../src/views/AdminTwoFactorView.vue'
 import OrgSettingsView from '../src/views/OrgSettingsView.vue'
-
-const reply = (status: number, body: unknown) =>
-  new Response(body === null ? null : JSON.stringify(body), { status })
+import { reply } from './helpers/http'
 
 function serve(routes: Record<string, (body: string) => Response>) {
   const fn = vi.fn((url: string, init?: RequestInit) => {

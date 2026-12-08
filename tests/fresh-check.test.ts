@@ -6,14 +6,12 @@ import {
   PynTokens,
   PynWebhookDetail,
 } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
-import { makeRouter } from '../src/router'
 import { freshPrompt } from '../src/state/fresh.state'
+import { reply, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
-const reply = (status: number, body: unknown) =>
-  new Response(body === null ? null : JSON.stringify(body), { status })
 const stale = () => reply(403, { code: 'fresh_check_required', message: 'x' })
 
 /** A server that refuses `guarded` until a code has been verified. */
@@ -40,24 +38,16 @@ function serve(guarded: string, passed: () => Response) {
     [guarded]: () => (fresh ? passed() : stale()),
   }
   const calls: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const line = `${init?.method ?? 'GET'} ${url.split('?')[0]}`
-      calls.push(line)
-      return Promise.resolve(routes[line]?.() ?? reply(404, { code: 'not_found', message: 'x' }))
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const line = `${init?.method ?? 'GET'} ${url.split('?')[0]}`
+    calls.push(line)
+    return Promise.resolve(routes[line]?.() ?? reply(404, { code: 'not_found', message: 'x' }))
+  })
   return () => calls.filter((c) => c === guarded).length
 }
 
 async function open(path: string) {
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w, router } = await mountApp(path)
   return { w, router }
 }
 
@@ -124,17 +114,14 @@ describe('fresh check over a page', () => {
       return reply(201, { secret: 'whsec_new' })
     })
     const base = globalThis.fetch
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string, init?: RequestInit) => {
-        const path = url.split('?')[0]
-        if (path === '/v1/admin/webhooks') return Promise.resolve(reply(200, [hook]))
-        if (path === '/v1/admin/webhooks/1') return Promise.resolve(reply(200, hook))
-        if (path.endsWith('/deliveries'))
-          return Promise.resolve(reply(200, { deliveries: [], next_before: null }))
-        return base(url, init)
-      }),
-    )
+    stubFetch((url: string, init?: RequestInit) => {
+      const path = url.split('?')[0]
+      if (path === '/v1/admin/webhooks') return Promise.resolve(reply(200, [hook]))
+      if (path === '/v1/admin/webhooks/1') return Promise.resolve(reply(200, hook))
+      if (path.endsWith('/deliveries'))
+        return Promise.resolve(reply(200, { deliveries: [], next_before: null }))
+      return base(url, init)
+    })
     const { w } = await open('/_/admin/webhooks')
     w.findComponent({ name: 'PynWebhooks' }).vm.$emit('select', 1)
     await flushPromises()
@@ -151,20 +138,17 @@ describe('fresh check over a registration change', () => {
   it('asks for a second factor, then changes the mode', async () => {
     const count = serve('PUT /v1/admin/registration', () => reply(200, { registration: 'invite' }))
     const base = globalThis.fetch
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string, init?: RequestInit) =>
-        url === '/v1/setup'
-          ? Promise.resolve(
-              reply(200, {
-                initialised: true,
-                public_url: 'https://pyn.example.com',
-                registration: 'closed',
-                access_mode: 'private',
-              }),
-            )
-          : base(url, init),
-      ),
+    stubFetch((url: string, init?: RequestInit) =>
+      url === '/v1/setup'
+        ? Promise.resolve(
+            reply(200, {
+              initialised: true,
+              public_url: 'https://pyn.example.com',
+              registration: 'closed',
+              access_mode: 'private',
+            }),
+          )
+        : base(url, init),
     )
     const { w } = await open('/_/admin/access')
     const panel = w.findComponent(PynRegistrationMode)
@@ -225,14 +209,11 @@ describe('linking a provider identity', () => {
   })
 
   it('leaves a signed-out failure on the sign-in page', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string) =>
-        Promise.resolve(
-          url.includes('/v1/setup')
-            ? reply(200, { initialised: true })
-            : reply(401, { error: { code: 'unauthenticated', message: 'sign in' } }),
-        ),
+    stubFetch((url: string) =>
+      Promise.resolve(
+        url.includes('/v1/setup')
+          ? reply(200, { initialised: true })
+          : reply(401, { error: { code: 'unauthenticated', message: 'sign in' } }),
       ),
     )
     const { router } = await open('/login?error=external_account_not_linked')

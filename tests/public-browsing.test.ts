@@ -5,10 +5,12 @@ import {
   PynSignInPrompt,
   PynTopBar,
 } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { createMemoryHistory } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeRouter } from '../src/router'
+import { refuse, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 const repo = (owner: string, name: string) => ({
   id: `${owner}-${name}`,
@@ -21,52 +23,42 @@ const repo = (owner: string, name: string) => ({
   max_locks_set_by_policy: false,
   created_at: '2026-10-01T09:00:00Z',
 })
-const refuse = (status: number, code: string) =>
-  Response.json({ code, message: 'x' }, { status, headers: {} })
 
 function stub(access: 'public' | 'private', calls: string[] = []) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      calls.push(url)
-      const path = url.split('?')[0]
-      if (path === '/v1/setup') return Response.json({ initialised: true, access_mode: access })
-      if (path === '/v1/session') return refuse(401, 'unauthenticated')
-      if (path === '/v1/explore/repos') {
-        return url.includes('after=')
-          ? Response.json({ repos: [repo('cy', 'c')], next_after: null })
-          : Response.json({ repos: [repo('ann', 'a'), repo('bo', 'b')], next_after: 'bo/b' })
-      }
-      if (path === '/v1/repos/ann/a') return Response.json(repo('ann', 'a'))
-      if (path === '/v1/repos/ann/secret') return refuse(404, 'repo_not_found')
-      if (path === '/v1/users/ann')
-        return Response.json({
-          user: 'ann',
-          profile: {},
-          created_at: '2026-10-01T09:00:00Z',
-          repositories: [repo('ann', 'a')],
-          organizations: [],
-        })
-      if (path === '/v1/users/studio') return refuse(404, 'user_not_found')
-      if (path.endsWith('/locks')) return Response.json([])
-      if (path.endsWith('/branches')) return Response.json([])
-      if (path.endsWith('/summary') || path.endsWith('/tree') || path.endsWith('/history'))
-        return refuse(404, 'path_not_found')
-      return refuse(401, 'unauthenticated')
-    }),
-  )
+  stubFetch(async (url: string) => {
+    calls.push(url)
+    const path = url.split('?')[0]
+    if (path === '/v1/setup') return Response.json({ initialised: true, access_mode: access })
+    if (path === '/v1/session') return refuse(401, 'unauthenticated')
+    if (path === '/v1/explore/repos') {
+      return url.includes('after=')
+        ? Response.json({ repos: [repo('cy', 'c')], next_after: null })
+        : Response.json({ repos: [repo('ann', 'a'), repo('bo', 'b')], next_after: 'bo/b' })
+    }
+    if (path === '/v1/repos/ann/a') return Response.json(repo('ann', 'a'))
+    if (path === '/v1/repos/ann/secret') return refuse(404, 'repo_not_found')
+    if (path === '/v1/users/ann')
+      return Response.json({
+        user: 'ann',
+        profile: {},
+        created_at: '2026-10-01T09:00:00Z',
+        repositories: [repo('ann', 'a')],
+        organizations: [],
+      })
+    if (path === '/v1/users/studio') return refuse(404, 'user_not_found')
+    if (path.endsWith('/locks')) return Response.json([])
+    if (path.endsWith('/branches')) return Response.json([])
+    if (path.endsWith('/summary') || path.endsWith('/tree') || path.endsWith('/history'))
+      return refuse(404, 'path_not_found')
+    return refuse(401, 'unauthenticated')
+  })
   return calls
 }
 
 afterEach(() => vi.unstubAllGlobals())
 
 async function open(path: string) {
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w, router } = await mountApp(path)
   return { w, router }
 }
 
@@ -108,13 +100,10 @@ describe('public browsing, signed out', () => {
 
   it('shows a prompt on explore when the server refuses the list', async () => {
     stub('public')
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string) =>
-        url.startsWith('/v1/setup')
-          ? Response.json({ initialised: true, access_mode: 'public' })
-          : refuse(401, 'unauthenticated'),
-      ),
+    stubFetch(async (url: string) =>
+      url.startsWith('/v1/setup')
+        ? Response.json({ initialised: true, access_mode: 'public' })
+        : refuse(401, 'unauthenticated'),
     )
     const { w } = await open('/_/explore')
     expect(w.findComponent(PynSignInPrompt).exists()).toBe(true)

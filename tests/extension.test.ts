@@ -4,9 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, inject } from 'vue'
 import { createPynApp, EXTENSION_PREFIX, PUBLIC_PAGE_NAMES, sessionKey } from '../src/index'
 import type { PynExtension } from '../src/index'
-
-const reply = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+import { reply, stubFetch } from './helpers/http'
 
 // A signed-in session for alice, a non-admin.
 const signedIn = (url: string) => {
@@ -36,10 +34,7 @@ const signedOutWith =
 const signedOut = signedOutWith('closed')
 
 async function open(path: string, ext?: PynExtension, server = signedIn) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => Promise.resolve(server(url))),
-  )
+  stubFetch((url: string) => Promise.resolve(server(url)))
   const history = createMemoryHistory()
   history.replace(path)
   const el = document.createElement('div')

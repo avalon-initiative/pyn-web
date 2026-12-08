@@ -15,9 +15,8 @@ import { repoKey } from '../src/state/context.state'
 import { newestFirst, tagHref, tagItem } from '../src/state/tags.state'
 import RepoTagsView from '../src/views/RepoTagsView.vue'
 import { repo as repoInfo, rootListing, summary } from './fixtures/landing-data'
-
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
+import { jsonLater as json, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 const tag = (name: string) => ({
   name,
@@ -44,15 +43,12 @@ afterEach(() => {
 describe('tags client', () => {
   it('reads, creates and deletes tags at their addresses', async () => {
     const calls: { url: string; method: string; body?: string }[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string, init?: RequestInit) => {
-        const method = init?.method ?? 'GET'
-        calls.push({ url, method, body: init?.body as string | undefined })
-        if (method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }))
-        return json(url.endsWith('/tags') && method === 'GET' ? [tag('v1')] : tag('v1'))
-      }),
-    )
+    stubFetch((url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET'
+      calls.push({ url, method, body: init?.body as string | undefined })
+      if (method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }))
+      return json(url.endsWith('/tags') && method === 'GET' ? [tag('v1')] : tag('v1'))
+    })
     const r = { owner: 'acme', name: 'game' }
     expect(await listTags(r)).toEqual([tag('v1')])
     await createTag(r, { name: 'v1', target: 'main', message: 'First cut' })
@@ -98,17 +94,14 @@ async function openPage(
   } = {},
 ) {
   const calls: { url: string; method: string; body?: string }[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const method = init?.method ?? 'GET'
-      calls.push({ url, method, body: init?.body as string | undefined })
-      if (method === 'POST') return opts.postReply?.() ?? json(tag('v2'))
-      if (method === 'DELETE')
-        return opts.deleteReply?.() ?? Promise.resolve(new Response(null, { status: 204 }))
-      return json([tag('v1')])
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    calls.push({ url, method, body: init?.body as string | undefined })
+    if (method === 'POST') return opts.postReply?.() ?? json(tag('v2'))
+    if (method === 'DELETE')
+      return opts.deleteReply?.() ?? Promise.resolve(new Response(null, { status: 204 }))
+    return json([tag('v1')])
+  })
   const reloadTags = vi.fn(() => Promise.resolve())
   const router = makeRouter(createMemoryHistory())
   await router.push(opts.url ?? '/acme/game/tags')
@@ -227,47 +220,38 @@ function readRef(url: string) {
 }
 
 function stubServer(calls: string[] = []) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      calls.push(url)
-      const [path] = url.split('?')
-      const at = readRef(url)
-      const reads = ['tree', 'summary', 'history', 'history/authors']
-      if (reads.some((r) => path === `/v1/repos/acme/game/${r}`) && !at)
-        return json({ code: 'ref_not_found', message: 'x' }, 404)
-      if (path === '/v1/session')
-        return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
-      if (path === '/v1/setup') return json({ initialised: true })
-      if (path === '/v1/me') return json({ user: 'bob', admin: false })
-      if (path === '/v1/server') return json({ version: '0', revision: 'x' })
-      if (path === '/v1/repos/acme/game') return json(repo)
-      if (path === '/v1/repos/acme/game/me')
-        return json({ permissions: ['read', 'checkin', 'lock'] })
-      if (path === '/v1/repos/acme/game/branches')
-        return json({ branches: [branch('main', true), branch('feature')], next_after: null })
-      if (path === '/v1/repos/acme/game/tags') return json([tag('v1'), tag('v2')])
-      if (path === '/v1/repos/acme/game/tree') return json({ ...rootListing, ref: at })
-      if (path === '/v1/repos/acme/game/summary') return json({ ...summary, ref: at })
-      if (path === '/v1/repos/acme/game/history/authors') return json({ authors: [], ref: at })
-      if (path === '/v1/repos/acme/game/history')
-        return json({ revisions: [], next_cursor: null, ref: at })
-      if (path === '/v1/orgs/acme') return json({ code: 'org_not_found' }, 404)
-      if (path.startsWith('/v1/owners/')) return json({ frozen: false })
-      return json({ code: 'not_found', message: 'x' }, 404)
-    }),
-  )
+  stubFetch((url: string) => {
+    calls.push(url)
+    const [path] = url.split('?')
+    const at = readRef(url)
+    const reads = ['tree', 'summary', 'history', 'history/authors']
+    if (reads.some((r) => path === `/v1/repos/acme/game/${r}`) && !at)
+      return json({ code: 'ref_not_found', message: 'x' }, 404)
+    if (path === '/v1/session')
+      return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
+    if (path === '/v1/setup') return json({ initialised: true })
+    if (path === '/v1/me') return json({ user: 'bob', admin: false })
+    if (path === '/v1/server') return json({ version: '0', revision: 'x' })
+    if (path === '/v1/repos/acme/game') return json(repo)
+    if (path === '/v1/repos/acme/game/me') return json({ permissions: ['read', 'checkin', 'lock'] })
+    if (path === '/v1/repos/acme/game/branches')
+      return json({ branches: [branch('main', true), branch('feature')], next_after: null })
+    if (path === '/v1/repos/acme/game/tags') return json([tag('v1'), tag('v2')])
+    if (path === '/v1/repos/acme/game/tree') return json({ ...rootListing, ref: at })
+    if (path === '/v1/repos/acme/game/summary') return json({ ...summary, ref: at })
+    if (path === '/v1/repos/acme/game/history/authors') return json({ authors: [], ref: at })
+    if (path === '/v1/repos/acme/game/history')
+      return json({ revisions: [], next_cursor: null, ref: at })
+    if (path === '/v1/orgs/acme') return json({ code: 'org_not_found' }, 404)
+    if (path.startsWith('/v1/owners/')) return json({ frozen: false })
+    return json({ code: 'not_found', message: 'x' }, 404)
+  })
 }
 
 async function openApp(path: string) {
   const calls: string[] = []
   stubServer(calls)
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w, router } = await mountApp(path)
   await flushPromises()
   return { w, router, calls }
 }

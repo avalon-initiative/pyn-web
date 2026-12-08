@@ -6,6 +6,7 @@ import { sessionKey } from '../src/state/context.state'
 import { useExplore } from '../src/state/explore.state'
 import { freshPrompt } from '../src/state/fresh.state'
 import { usePeople } from '../src/state/people.state'
+import { stubFetch } from './helpers/http'
 
 const session = { user: ref('alice'), admin: ref(false), expire: vi.fn() }
 
@@ -24,17 +25,14 @@ function inView<T>(use: () => T): T {
 /** Holds every request until the test answers it. */
 function held() {
   const requests: { url: string; answer: (body: unknown, status?: number) => void }[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(
-      (url: string) =>
-        new Promise<Response>((resolve) => {
-          requests.push({
-            url,
-            answer: (body, status = 200) => resolve(Response.json(body, { status })),
-          })
-        }),
-    ),
+  stubFetch(
+    (url: string) =>
+      new Promise<Response>((resolve) => {
+        requests.push({
+          url,
+          answer: (body, status = 200) => resolve(Response.json(body, { status })),
+        })
+      }),
   )
   return requests
 }

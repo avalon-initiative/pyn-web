@@ -3,12 +3,10 @@ import { ApiError } from '../src/api/client'
 import { api, binaryBody } from '../src/api/http'
 import { uploadAvatar } from '../src/api/profile'
 import { putObject } from '../src/api/repos'
+import { json } from './helpers/http'
 
 const r = { owner: 'acme', name: 'game' }
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 255, 128, 13, 10])
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 function stub(res: () => Response) {
   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => res())

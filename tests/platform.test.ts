@@ -5,9 +5,7 @@ import { createPynApp } from '../src/index'
 import { makeRouter } from '../src/router'
 import { siteFooterColumns, siteVersions } from '../src/state/site.state'
 import { openSignedOut } from '../src/state/sign-in.state'
-
-const reply = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+import { reply } from './helpers/http'
 
 // No session, on a server in private access mode.
 const privateSignedOut = (url: string): Response => {

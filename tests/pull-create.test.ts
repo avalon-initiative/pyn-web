@@ -3,15 +3,13 @@ import {
   PynPullRequestList,
   PynRepoShell,
 } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
-import { makeRouter } from '../src/router'
 import { diffCounts } from '../src/state/pull.state'
 import { repo as repoInfo, rootListing, summary } from './fixtures/landing-data'
+import { jsonLater as json, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
 const repo = { ...repoInfo, owner: 'acme', name: 'game' }
 const branch = (name: string, isDefault = false) => ({
   name,
@@ -82,46 +80,38 @@ type Call = { url: string; method: string; body?: unknown }
 type Reply = (path: string, method: string, url: string) => Promise<Response> | undefined
 
 function stubServer(calls: Call[], reply: Reply, permissions = ['read', 'checkin']) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const method = init?.method ?? 'GET'
-      calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
-      const [path] = url.split('?') as [string]
-      const own = reply(path, method, url)
-      if (own) return own
-      if (path === '/v1/session')
-        return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
-      if (path === '/v1/setup') return json({ initialised: true })
-      if (path === '/v1/me') return json({ user: 'bob', admin: false })
-      if (path === '/v1/server') return json({ version: '0', revision: 'x' })
-      if (path === '/v1/repos/acme/game') return json(repo)
-      if (path === '/v1/repos/acme/game/me') return json({ permissions })
-      if (path === '/v1/repos/acme/game/branches')
-        return json({ branches: [branch('main', true), branch('feature')], next_after: null })
-      if (path === '/v1/repos/acme/game/tags') return json([])
-      if (path === '/v1/repos/acme/game/locks') return json({ locks: [], next_after: null })
-      if (path === '/v1/repos/acme/game/pulls' && method === 'GET')
-        return json({ pulls: [pull(1)], next_before: 1, total: 140 })
-      if (path === '/v1/repos/acme/game/diff') return json(diff)
-      if (path === '/v1/repos/acme/game/tree') return json(rootListing)
-      if (path === '/v1/repos/acme/game/summary') return json(summary)
-      if (path === '/v1/orgs/acme') return json({ code: 'org_not_found' }, 404)
-      if (path.startsWith('/v1/owners/')) return json({ frozen: false })
-      return json({ code: 'not_found', message: 'x' }, 404)
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+    const [path] = url.split('?') as [string]
+    const own = reply(path, method, url)
+    if (own) return own
+    if (path === '/v1/session')
+      return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
+    if (path === '/v1/setup') return json({ initialised: true })
+    if (path === '/v1/me') return json({ user: 'bob', admin: false })
+    if (path === '/v1/server') return json({ version: '0', revision: 'x' })
+    if (path === '/v1/repos/acme/game') return json(repo)
+    if (path === '/v1/repos/acme/game/me') return json({ permissions })
+    if (path === '/v1/repos/acme/game/branches')
+      return json({ branches: [branch('main', true), branch('feature')], next_after: null })
+    if (path === '/v1/repos/acme/game/tags') return json([])
+    if (path === '/v1/repos/acme/game/locks') return json({ locks: [], next_after: null })
+    if (path === '/v1/repos/acme/game/pulls' && method === 'GET')
+      return json({ pulls: [pull(1)], next_before: 1, total: 140 })
+    if (path === '/v1/repos/acme/game/diff') return json(diff)
+    if (path === '/v1/repos/acme/game/tree') return json(rootListing)
+    if (path === '/v1/repos/acme/game/summary') return json(summary)
+    if (path === '/v1/orgs/acme') return json({ code: 'org_not_found' }, 404)
+    if (path.startsWith('/v1/owners/')) return json({ frozen: false })
+    return json({ code: 'not_found', message: 'x' }, 404)
+  })
 }
 
 async function openApp(path: string, reply: Reply = () => undefined, permissions?: string[]) {
   const calls: Call[] = []
   stubServer(calls, reply, permissions)
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
-  await flushPromises()
+  const { w, router } = await mountApp(path)
   await flushPromises()
   return { w, router, calls }
 }

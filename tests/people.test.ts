@@ -4,23 +4,22 @@ import {
   PynTopBar,
   PynViewNotice,
 } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { usePeople } from '../src/state/people.state'
+import { stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 const entry = (user: string) => ({ identity: { user }, links: [] })
 
 function stub(handler: (url: string) => Response) {
   const calls: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      calls.push(url)
-      return handler(url)
-    }),
-  )
+  stubFetch(async (url: string) => {
+    calls.push(url)
+    return handler(url)
+  })
   return calls
 }
 
@@ -90,12 +89,7 @@ describe('people page', () => {
     }
 
   const open = async (path: string) => {
-    const router = makeRouter(createMemoryHistory())
-    await router.push(path)
-    await router.isReady()
-    const { default: App } = await import('../src/App.vue')
-    const w = mount(App, { global: { plugins: [router] } })
-    await flushPromises()
+    const { w, router } = await mountApp(path)
     return { w, router }
   }
 

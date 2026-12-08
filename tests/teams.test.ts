@@ -25,6 +25,7 @@ import { orgs, repoTeams, teams } from './fixtures/org-data'
 import OrgTeamsView from '../src/views/OrgTeamsView.vue'
 import OrgTeamView from '../src/views/OrgTeamView.vue'
 import RepoMembersView from '../src/views/RepoMembersView.vue'
+import { jsonLater as json, stubFetch } from './helpers/http'
 
 describe('team state', () => {
   it('builds team paths under /-/teams', () => {
@@ -165,21 +166,16 @@ describe('team views', () => {
     frozen: ref(false),
     reload: async () => {},
   })
-  const json = (body: unknown, status = 200) =>
-    Promise.resolve(new Response(JSON.stringify(body), { status }))
 
   function stub(extra: (key: string) => Promise<Response> | undefined = () => undefined) {
     const calls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string, init?: RequestInit) => {
-        const key = `${init?.method ?? 'GET'} ${url}`
-        calls.push(key)
-        return (
-          extra(key) ?? (url.endsWith('/teams') && key.startsWith('GET') ? json(teams) : json([]))
-        )
-      }),
-    )
+    stubFetch((url: string, init?: RequestInit) => {
+      const key = `${init?.method ?? 'GET'} ${url}`
+      calls.push(key)
+      return (
+        extra(key) ?? (url.endsWith('/teams') && key.startsWith('GET') ? json(teams) : json([]))
+      )
+    })
     return calls
   }
 
@@ -401,26 +397,23 @@ describe('team views', () => {
     it('reads and sets the base role and lists the base role rows', async () => {
       let base: string | null = 'reader'
       const bodies: string[] = []
-      vi.stubGlobal(
-        'fetch',
-        vi.fn((url: string, init?: RequestInit) => {
-          const key = `${init?.method ?? 'GET'} ${url}`
-          if (key === 'PUT /v1/repos/studio/game/base-role') {
-            bodies.push(String(init?.body))
-            base = JSON.parse(String(init?.body)).role
-          }
-          if (url === '/v1/repos/studio/game/base-role') return json({ role: base })
-          if (key === 'GET /v1/repos/studio/game/members')
-            return json({
-              members: [
-                { user: 'bob', role: 'reader', source: 'direct' },
-                ...(base ? [{ user: 'carol', role: base, source: 'base' }] : []),
-              ],
-              next_after: null,
-            })
-          return routes(key) ?? json([])
-        }),
-      )
+      stubFetch((url: string, init?: RequestInit) => {
+        const key = `${init?.method ?? 'GET'} ${url}`
+        if (key === 'PUT /v1/repos/studio/game/base-role') {
+          bodies.push(String(init?.body))
+          base = JSON.parse(String(init?.body)).role
+        }
+        if (url === '/v1/repos/studio/game/base-role') return json({ role: base })
+        if (key === 'GET /v1/repos/studio/game/members')
+          return json({
+            members: [
+              { user: 'bob', role: 'reader', source: 'direct' },
+              ...(base ? [{ user: 'carol', role: base, source: 'base' }] : []),
+            ],
+            next_after: null,
+          })
+        return routes(key) ?? json([])
+      })
       const w = mountView(true)
       await flushPromises()
       const page = w.findComponent(PynRepoCollaborators)

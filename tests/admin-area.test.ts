@@ -15,9 +15,8 @@ import { sessionKey } from '../src/state/context.state'
 import AdminAuditView from '../src/views/AdminAuditView.vue'
 import AdminView from '../src/views/AdminView.vue'
 import { accounts } from './fixtures/admin-data'
+import { jsonLater as json, stubFetch } from './helpers/http'
 
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }))
 const entry = (id: number) => ({
   id,
   at: '2026-10-07T09:00:00Z',
@@ -48,22 +47,19 @@ describe('admin area', () => {
     audit: () => Promise<Response> = () => json({ entries: [], next_before: null }),
   ) => {
     urls = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string) => {
-        urls.push(url)
-        if (url.startsWith('/v1/admin/audit')) return audit()
-        if (url.startsWith('/v1/admin/webhooks')) return json([])
-        if (url.startsWith('/v1/setup'))
-          return json({
-            initialised: true,
-            public_url: 'https://pyn.example.com',
-            registration: 'invite',
-            access_mode: 'private',
-          })
-        return json(accounts)
-      }),
-    )
+    stubFetch((url: string) => {
+      urls.push(url)
+      if (url.startsWith('/v1/admin/audit')) return audit()
+      if (url.startsWith('/v1/admin/webhooks')) return json([])
+      if (url.startsWith('/v1/setup'))
+        return json({
+          initialised: true,
+          public_url: 'https://pyn.example.com',
+          registration: 'invite',
+          access_mode: 'private',
+        })
+      return json(accounts)
+    })
   }
   afterEach(() => vi.unstubAllGlobals())
 
@@ -124,15 +120,12 @@ describe('AdminAuditView', () => {
 
   it('loads the log and pages with before=next_before', async () => {
     const urls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string) => {
-        urls.push(url)
-        return url.includes('before=')
-          ? json({ entries: [entry(1)], next_before: null })
-          : json({ entries: [entry(3), entry(2)], next_before: 2 })
-      }),
-    )
+    stubFetch((url: string) => {
+      urls.push(url)
+      return url.includes('before=')
+        ? json({ entries: [entry(1)], next_before: null })
+        : json({ entries: [entry(3), entry(2)], next_before: 2 })
+    })
     const w = view()
     await flushPromises()
     const audit = w.findComponent(PynAudit)
@@ -147,10 +140,7 @@ describe('AdminAuditView', () => {
 
   it('passes the entry times to the log', async () => {
     const times = { purge_at: '2026-11-07T09:00:00Z' }
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => json({ entries: [{ ...entry(1), times }], next_before: null })),
-    )
+    stubFetch(() => json({ entries: [{ ...entry(1), times }], next_before: null }))
     const w = view()
     await flushPromises()
     expect(w.findComponent(PynAudit).props('entries')[0].times).toEqual(times)
@@ -159,10 +149,7 @@ describe('AdminAuditView', () => {
   })
 
   it('shows the server error', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => json({ code: 'server_admin_required', message: 'administrators only' }, 403)),
-    )
+    stubFetch(() => json({ code: 'server_admin_required', message: 'administrators only' }, 403))
     const w = view()
     await flushPromises()
     expect(w.findComponent(PynAudit).props('error')).toContain('administrator')

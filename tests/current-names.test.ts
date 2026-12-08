@@ -9,8 +9,8 @@ import RepoAuditView from '../src/views/RepoAuditView.vue'
 import RepoHistoryView from '../src/views/RepoHistoryView.vue'
 import RepoLocksView from '../src/views/RepoLocksView.vue'
 import RepoMembersView from '../src/views/RepoMembersView.vue'
+import { json, stubFetch } from './helpers/http'
 
-const reply = (body: unknown) => new Response(JSON.stringify(body))
 const identity = {
   user: 'alicia',
   display_name: 'Alicia Rivera',
@@ -18,10 +18,7 @@ const identity = {
 }
 
 async function view(component: object, body: unknown, url: string) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((u: string) => Promise.resolve(reply(/\/(invites|roles)$/.test(String(u)) ? [] : body))),
-  )
+  stubFetch((u: string) => Promise.resolve(json(/\/(invites|roles)$/.test(String(u)) ? [] : body)))
   const router = makeRouter(createMemoryHistory())
   await router.push(url)
   const w = mount(component, {

@@ -36,6 +36,7 @@ import { fetchPreferences } from '../src/api/preferences'
 import RepoPullView from '../src/views/RepoPullView.vue'
 import RepoPullsView from '../src/views/RepoPullsView.vue'
 import RepoRulesView from '../src/views/RepoRulesView.vue'
+import { stubFetch } from './helpers/http'
 
 const who = (user: string) => ({ user })
 const summary = (number: number, state = 'open', extra: object = {}) => ({
@@ -324,18 +325,15 @@ async function mountAt(
   opts: { permissions?: string[]; user?: string } = {},
 ) {
   const calls: { url: string; method: string; body?: unknown }[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((u: string, init?: RequestInit) => {
-      const method = init?.method ?? 'GET'
-      calls.push({ url: u, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
-      const out = reply(u, init)
-      if (out instanceof Promise) return out
-      return Promise.resolve(
-        out instanceof Response ? out : new Response(JSON.stringify(out ?? {}), { status: 200 }),
-      )
-    }),
-  )
+  stubFetch((u: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    calls.push({ url: u, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+    const out = reply(u, init)
+    if (out instanceof Promise) return out
+    return Promise.resolve(
+      out instanceof Response ? out : new Response(JSON.stringify(out ?? {}), { status: 200 }),
+    )
+  })
   const router = makeRouter(createMemoryHistory())
   await router.push(url)
   const reloadBranches = vi.fn(() => Promise.resolve())

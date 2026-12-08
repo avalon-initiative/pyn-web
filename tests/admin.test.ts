@@ -15,6 +15,7 @@ import { accounts } from './fixtures/admin-data'
 import AdminAccountsView from '../src/views/AdminAccountsView.vue'
 import { makeRouter } from '../src/router'
 import { createMemoryHistory } from 'vue-router'
+import { jsonLater as json, stubFetch } from './helpers/http'
 
 const [root, bob, carol, dave] = accounts
 const buttons = (w: ReturnType<typeof mount>, text: string) =>
@@ -140,18 +141,13 @@ describe('PynPageNotFound', () => {
 describe('AdminAccountsView', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)))
-
   it('loads accounts only, then disables with a reason', async () => {
     const calls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string, init?: RequestInit) => {
-        calls.push(`${init?.method ?? 'GET'} ${url} ${init?.body ?? ''}`.trim())
-        if (url.endsWith('/disable')) return json({ ...bob, status: 'disabled' })
-        return json(accounts)
-      }),
-    )
+    stubFetch((url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? 'GET'} ${url} ${init?.body ?? ''}`.trim())
+      if (url.endsWith('/disable')) return json({ ...bob, status: 'disabled' })
+      return json(accounts)
+    })
     const w = mount(AdminAccountsView, {
       global: { provide: { [sessionKey as symbol]: { user: ref('root'), admin: ref(true) } } },
     })

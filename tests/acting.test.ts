@@ -6,7 +6,7 @@ import {
   PynTopBar,
   PynViewNotice,
 } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
@@ -22,6 +22,8 @@ import { pageItems } from '../src/state/palette.state'
 import { sessionPermissions } from '../src/state/repo-access.state'
 import { clearSessionData } from '../src/state/session-data.state'
 import { reloadAt } from '../src/state/sign-out.state'
+import { json, stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
 
 vi.mock('../src/state/sign-out.state', async (orig) => ({
   ...(await orig<typeof import('../src/state/sign-out.state')>()),
@@ -39,8 +41,6 @@ const held = {
 }
 
 type Server = { me: () => Response; leave: () => Response }
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const refused = (code: string) => json({ code, message: code }, 403)
 const none = () => new Response(null, { status: 204 })
 
@@ -62,13 +62,8 @@ function respond(line: string): Response {
 let wrappers: { unmount: () => void }[] = []
 
 async function open(path = '/') {
-  const router = makeRouter(createMemoryHistory())
-  await router.push(path)
-  await router.isReady()
-  const { default: App } = await import('../src/App.vue')
-  const w = mount(App, { global: { plugins: [router] } })
+  const { w } = await mountApp(path)
   wrappers.push(w)
-  await flushPromises()
   return w
 }
 
@@ -80,14 +75,11 @@ beforeEach(() => {
   calls = []
   server.me = asBob
   server.leave = none
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string, init?: RequestInit) => {
-      const line = `${init?.method ?? 'GET'} ${url.split('?')[0]}`
-      calls.push({ line, token: new Headers(init?.headers).get('X-Pyn-CSRF') })
-      return Promise.resolve(respond(line))
-    }),
-  )
+  stubFetch((url: string, init?: RequestInit) => {
+    const line = `${init?.method ?? 'GET'} ${url.split('?')[0]}`
+    calls.push({ line, token: new Headers(init?.headers).get('X-Pyn-CSRF') })
+    return Promise.resolve(respond(line))
+  })
 })
 afterEach(() => {
   wrappers.forEach((w) => w.unmount())
