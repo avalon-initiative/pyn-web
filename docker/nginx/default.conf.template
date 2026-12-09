@@ -5,6 +5,8 @@
 server {
     listen 8080;
     listen [::]:8080;
+    # Written at start: the 8443 TLS listener when a certificate is mounted, else a comment.
+    include /etc/nginx/conf.d/pyn-listen-tls.inc;
     server_tokens off;
     root /usr/share/nginx/html;
 

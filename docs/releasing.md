@@ -156,7 +156,7 @@ smoke-tests it read-only against a stub API (`tests/docker/stub-api.py`), includ
 
 ## Running the image
 
-The container is nginx (unprivileged, plain HTTP on port 8080, non-root). The run command, the settings and the
+The container is nginx (unprivileged, plain HTTP on port 8080, optional TLS 1.3 on 8443, non-root). The run command, the settings and the
 proxy notes are in [image.md](image.md).
 
 ## Deploying the tarball

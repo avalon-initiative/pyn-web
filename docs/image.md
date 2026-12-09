@@ -7,7 +7,8 @@ audience: operator
 # The image
 
 `ghcr.io/avalon-initiative/pyn-web` is a small nginx (the unprivileged build) serving the built app. It speaks plain HTTP on
-port 8080: HTTPS comes from a proxy in front of it. It serves the app with the `index.html` fallback for client routes,
+port 8080, and TLS 1.3 on port 8443 when a certificate is mounted ([below](#serving-tls-from-a-mounted-certificate)); public HTTPS
+otherwise comes from a proxy in front of it. It serves the app with the `index.html` fallback for client routes,
 caches the hashed files under `/assets/` for a year and never caches `index.html`, sends the required security headers
 ([headers.md](headers.md)), and forwards `/v1`, `/openapi.json`, `/healthz` and `/readyz` to the API, so the browser sees one
 origin. Request bodies are not limited or buffered, responses are streamed, and the timeouts are 300 seconds.
@@ -30,6 +31,8 @@ what it writes to: `/tmp` for nginx's temporary files, and `/etc/nginx/conf.d` (
 | Variable                   | Default                | Meaning                                                                                                                                                                                                                                                                                                                                                                                         |
 | -------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PYN_API_URL`              | `http://pyn-core:7878` | Address of the server (`scheme://host:port`, no path): one upstream. Resolved per request, so recreating the API container needs no restart.                                                                                                                                                                                                                                                    |
+| `PYN_TLS_CERT_FILE`        | none                   | Optional. Absolute path inside the container to a PEM certificate (with its chain) to serve on port 8443. Set together with `PYN_TLS_KEY_FILE`; one without the other, or a file that cannot be read, stops the container from starting.                                                                                                                                                        |
+| `PYN_TLS_KEY_FILE`         | none                   | Optional. Absolute path inside the container to the PEM private key of that certificate. It must be readable by uid 101.                                                                                                                                                                                                                                                                        |
 | `PYN_API_CA_FILE`          | the public authorities | Optional, for an `https://` server. Absolute path inside the container to a PEM file of the authorities that may sign the server's certificate. It replaces the public ones. A file that cannot be read stops the container from starting.                                                                                                                                                      |
 | `PYN_API_ALLOW_TLS12`      | `false`                | Optional. `true` (or `on`, `yes`, `1`) also accepts TLS 1.2 from the server. Any other value keeps TLS 1.3 only, with a start-up warning unless it is blank, `false`, `off`, `no` or `0`.                                                                                                                                                                                                       |
 | `PYN_API_ALLOW_UNVERIFIED` | `false`                | Optional. `true` (or `on`, `yes`, `1`) stops checking the server's certificate, so anyone on the path to the server can read and change the traffic, passwords and tokens included. Other values as for `PYN_API_ALLOW_TLS12`.                                                                                                                                                                  |
@@ -52,6 +55,28 @@ The font set, icon pack and support setting are read once when the container sta
 Every key is optional (`support` is a boolean), and a missing, unreadable or invalid file leaves the defaults in place. The faces ship inside the app and are served from its own origin.
 
 There is nothing else to set. Several servers are a load balancer's job, not this container's.
+
+## Serving TLS from a mounted certificate
+
+With `PYN_TLS_CERT_FILE` and `PYN_TLS_KEY_FILE` set, the container also listens on port 8443 with TLS 1.3 only (HTTP/2
+included), serving the same app and API paths as port 8080. Port 8080 stays plain HTTP either way, so the health check,
+proxies and existing installs are unchanged. The container issues no certificates: mount a certificate and key made
+elsewhere (a Kubernetes Secret, cert-manager, or files from your own authority).
+
+```bash
+docker run ... \
+  --publish 127.0.0.1:8443:8443 \
+  --volume /etc/pyn/tls:/etc/pyn/tls:ro \
+  --env PYN_TLS_CERT_FILE=/etc/pyn/tls/tls.crt \
+  --env PYN_TLS_KEY_FILE=/etc/pyn/tls/tls.key \
+  ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z>
+```
+
+- The certificate must name the host that clients or the proxy in front connect to.
+- The files are read when the container starts: after the certificate is renewed, restart the container.
+- A request over port 8443 is reported to the API as `https`, and the `Strict-Transport-Security` header is sent (see
+  `PYN_HSTS_MAX_AGE`), unless `PYN_BEHIND_PROXY=true` makes the proxy's headers decide.
+- The `HEALTHCHECK` keeps using plain port 8080.
 
 ## An `https://` server address
 
@@ -134,4 +159,5 @@ a stub API (`tests/docker/stub-api.py`): the app and its fallback, the headers, 
 (replaced at the edge, passed through with `PYN_BEHIND_PROXY=true`), the required security headers
 (`scripts/check-headers.sh`), and HSTS sent only for a request a trusted proxy reports as HTTPS. The same job then runs
 `tests/docker/smoke-upstream-tls.sh` against TLS stubs: an unknown authority, a wrong name and TLS 1.2 are refused, the CA
-file and the opt-outs work, and the name is sent as SNI.
+file and the opt-outs work, and the name is sent as SNI. `tests/docker/smoke-listen-tls.sh` mounts a certificate and checks TLS 1.3 on 8443
+(TLS 1.2 refused), plain 8080 unchanged, no listener without a certificate, and a stop on an unreadable key.
