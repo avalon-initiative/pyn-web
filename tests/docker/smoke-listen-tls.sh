@@ -7,7 +7,7 @@ network=${2:?usage: smoke-listen-tls.sh <image> <network>}
 certs=$(mktemp -d)
 port=8091
 tls_port=8453
-trap 'test $? -eq 0 || { docker ps -a; docker logs listen-tls || true; }; docker rm -f listen-tls >/dev/null 2>&1 || true' EXIT
+trap 'test $? -eq 0 || { docker ps -a; docker logs listen-tls || true; ls -ln "$certs"; docker run --rm -v "$certs:/c:ro" --entrypoint ls "$image" -ln /c; }; docker rm -f listen-tls >/dev/null 2>&1 || true' EXIT
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost' \
   -keyout "$certs/tls.key" -out "$certs/tls.crt" 2>/dev/null
