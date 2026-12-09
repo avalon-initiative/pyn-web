@@ -160,3 +160,7 @@ jobs:
       # An https API: a bad certificate, name or protocol version is refused. Uses the network made above.
       - name: Upstream TLS smoke test
         run: bash tests/docker/smoke-upstream-tls.sh pyn-web:ci smoke
+
+      # A mounted certificate: TLS 1.3 on 8443, plain 8080 unchanged.
+      - name: Listen TLS smoke test
+        run: bash tests/docker/smoke-listen-tls.sh pyn-web:ci smoke
