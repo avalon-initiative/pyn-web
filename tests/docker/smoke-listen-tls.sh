@@ -49,7 +49,7 @@ fi
 
 # an unreadable key stops the container
 docker rm -f listen-tls >/dev/null
-if timeout 30 docker run --name listen-tls --network "$network" -e PYN_API_URL=http://pyn-core:8080 \
+if timeout 30 docker run --name listen-tls --network "$network" -v "$certs:/etc/pyn/tls:ro" -e PYN_API_URL=http://pyn-core:8080 \
   -e PYN_TLS_CERT_FILE=/etc/pyn/tls/tls.crt -e PYN_TLS_KEY_FILE=/etc/pyn/tls/missing.key "$image"; then
   echo 'the container started without its key' >&2
   exit 1
