@@ -11,16 +11,25 @@ Documentation for the web app, with a version per release: [docs.pynlab.cloud/we
 
 ## Run it
 
-Start a pyn server first (`make dev` in the `pyn` repo brings one up with a seeded demo), then:
+You need Node 22.22.2 or later (`.nvmrc` selects 22; 24.15 and 26 also work) and the [GitHub CLI](https://cli.github.com).
+The component library comes from GitHub Packages, which needs a token with `read:packages` even for a public package.
+
+Start a pyn server first (`make dev` in the `pyn` repo brings one up with a seeded demo; it needs Rust, see that README), then:
 
 ```bash
-export NODE_AUTH_TOKEN=$(gh auth token)   # needs read:packages; see .npmrc
+gh auth refresh -s read:packages           # once: adds the scope to your gh login
+export NODE_AUTH_TOKEN=$(gh auth token)    # see .npmrc
 npm ci
 npm run dev        # http://localhost:5173, sign in as alice or bob (alice-password, bob-password)
 ```
 
 The dev server proxies `/v1` to `http://127.0.0.1:7878`, or to `PYN_API` if set. On a server that is not set up yet the
 app shows only the setup wizard, which needs the setup token from the server's log (or `PYN_SETUP_TOKEN`).
+
+Without the GitHub CLI, put a personal access token (classic) with `read:packages` in `NODE_AUTH_TOKEN`.
+
+Before opening a pull request, run `make check` (format, lint, types, public boundary and tests; needs `python3`) and read the
+[contributing guide](https://github.com/avalon-initiative/.github/blob/main/CONTRIBUTING.md).
 
 ## Scripts
 
