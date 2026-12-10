@@ -261,6 +261,7 @@ printf '%s\n' '{"body":"## What'"'"'s Changed\n* a by @newdev in #1\n* b by @dep
 thanked="$(printf '## Special thanks\n\nThank you for contributing to this release: @newdev\n@tester for the report.')"
 [[ "$(body)" == "$(printf '%s\n\n%s\n\n%s' "$min" "$thanked" "$(jq -r .body "$GH_FIX/notes.json")")" ]]; expect "body: thanks outside authors and the Thanks section" $?
 mv "$GH_FIX/notes.keep" "$GH_FIX/notes.json"
+printf '[]\n' >"$GH_FIX/pulls.json"
 
 printf '{"min_server": "0.2.0"}\n' >min-server.json
 [[ "$(body)" == "$(printf '**Minimum pyn server:** 0.2.0 (the app needs this server release or newer).\n\n%s' "$notes")" ]]; expect "body: follows min-server.json" $?
