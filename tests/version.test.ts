@@ -1,4 +1,4 @@
-import { PynShell, PynVersionFooter } from '@avalon-initiative/pyn-common-ui'
+import { PynShell, PynSlimFooter } from '@avalon-initiative/pyn-common-ui'
 import { mount } from '@vue/test-utils'
 import { h } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -36,11 +36,11 @@ describe('fetchServerBuild', () => {
   })
 })
 
-describe('version footer in the shell', () => {
+describe('versions in the signed-in footer', () => {
   const footer = (props: Record<string, string | undefined>) =>
     mount(PynShell, {
-      slots: { footer: () => h(PynVersionFooter, { webVersion: '0.1.2', ...props }) },
-    }).getComponent(PynVersionFooter)
+      slots: { footer: () => h(PynSlimFooter, { webVersion: '0.1.2', ...props }) },
+    }).getComponent(PynSlimFooter)
 
   it('shows both versions', () => {
     const w = footer({ serverVersion: '0.1.4' })

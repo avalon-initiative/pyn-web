@@ -1,14 +1,14 @@
 ---
 title: 'Extending the app at build time'
-description: 'Add routes, menu entries, signed-out pages, a footer and a banner to the standard web app from a separately built application.'
+description: 'Add routes, menu entries, signed-out pages, footer content and a banner to the standard web app from a separately built application.'
 audience: operator
 ---
 
 # Extending the app at build time
 
 A separately built application can add routes, nav entries (shown in the account menu), account-menu entries, a
-signed-out home page, signed-out pages at reserved top-level names, signed-out top-bar links, a footer, a banner and an
-invite link to the standard app. There is
+signed-out home page, signed-out pages at reserved top-level names, signed-out top-bar links, a signed-out footer,
+links in the signed-in footer bar, a banner and an invite link to the standard app. There is
 no runtime loading: nothing is fetched from an address, and the extras are compiled into the consumer's own web build
 (decision pyn#816). With nothing registered the app is exactly the standard one.
 
@@ -37,6 +37,7 @@ const app = createPynApp({
   publicPages: { help: { component: HelpView, flush: true }, terms: TermsView },
   signedOutNav: [{ id: 'help', label: 'Help', href: '/help' }],
   footer: SiteFooter,
+  footerLinks: [{ label: 'Status', href: 'https://status.example.org' }],
   banner: MaintenanceBanner,
   inviteAction: { label: 'Request an invite', href: '/contact' },
 })
@@ -58,7 +59,8 @@ as the standard app does; skip it when the build is not served by the image.
 | `home`             | `Component \| PublicPage`                 | Shown at `/` to signed-out visitors, in the signed-out shell. Signed in, `/` stays the dashboard.                                                                                                                                                          |
 | `publicPages`      | `Record<string, Component \| PublicPage>` | Pages at `/<name>`, open signed out (on any server) and signed in. Each name must be in `PUBLIC_PAGE_NAMES`.                                                                                                                                               |
 | `signedOutNav`     | `NavItem[]`                               | Links in the top bar for signed-out visitors, after the built-in Platform and About links and beside Sign in and Sign up. Internal hrefs; ids must not be `home`, `explore`, `platform`, `about`, `sign-in`, `sign-up`, `request-invite` or a built-in id. |
-| `footer`           | `Component`                               | Replaces the stock footer (versions and the support button) on every page in the shell, signed in and out.                                                                                                                                                 |
+| `footer`           | `Component`                               | The footer of every signed-out page in the shell. Signed-in pages do not use it, and a build with one has no support button.                                                                                                                               |
+| `footerLinks`      | `SiteFooterLink[]`                        | `{ label, href }`, after Documentation and Contact in the signed-in footer bar. Internal, `https:` or `mailto:` hrefs.                                                                                                                                     |
 | `banner`           | `Component`                               | Rendered under the top bar, in flow, on every page in the shell, signed in and out.                                                                                                                                                                        |
 | `inviteAction`     | `InviteAction`                            | `{ label, href }`: a signed-out top-bar link shown only when the server takes sign-ups by invitation. Internal href.                                                                                                                                       |
 
@@ -91,20 +93,31 @@ core does not reserve could shadow an account, so it is refused; a new public na
 
 ## Footer and banner
 
-The extension's `footer` and `banner` render in every page that uses the shell: signed in and signed out, public pages
-and the rest. One footer keeps a site's own links (terms, privacy, contact) on every page, and the stock footer
-only carried the versions and the support button, which a build that replaces it takes over or drops. They do not show
-on the full-screen sign-in, setup and pending-deletion screens. Use `PynSiteFooter` and `PynBanner` from
-`pyn-common-ui`; a banner that should show only signed out reads the session (`inject(sessionKey)`) and the banner owns
-its own dismissal. Without a build's `footer`, the built-in public pages (`/platform`, `/about`) show a `PynSiteFooter` with the
-project's links and the versions in place of the stock footer.
+What is under a page depends on who is looking. These rules cover the pages in the shell; the full-screen sign-in,
+setup and pending-deletion screens have no footer.
+
+| Visitor    | Page             | Footer                                                       |
+| ---------- | ---------------- | ------------------------------------------------------------ |
+| Signed in  | Repository pages | None.                                                        |
+| Signed in  | Any other page   | The one-line bar, public and administration pages included.  |
+| Signed out | Any page         | The build's `footer`.                                        |
+| Signed out | Any page         | No `footer`: the stock one on `/platform` and `/about` only. |
+
+The bar is `PynSlimFooter`. It carries the Avalon Initiative copyright line, Documentation and Contact, the build's `footerLinks`, the
+"Support pyn" button and the web and server versions, flagged when they disagree. Contact points at the project's
+getting-help page, or at `/contact` when the build registers a `contact` public page, so do not repeat it in
+`footerLinks`.
+
+A build's `footer` can use `PynSiteFooter` from `pyn-common-ui`. The `banner` renders on every page in the shell,
+signed in and out; use `PynBanner`. A banner that should show only signed out reads the session (`inject(sessionKey)`)
+and the banner owns its own dismissal.
 
 ## Support button
 
-The footer carries a "Support pyn" button that opens a dialog with the project's Ko-fi page (a link and a bundled QR code;
-no third-party script is loaded). It always points at the pyn project: a build can hide it with `support: false`, and a
-host with `PYN_SUPPORT=false` ([image.md](image.md)), but neither can change where it points. A build's own `footer`
-replaces the stock one, button included.
+The signed-in bar carries a "Support pyn" button that opens a dialog with the project's Ko-fi page (a link and a
+bundled QR code; no third-party script is loaded), and the stock signed-out footer links to the same page. It always
+points at the pyn project: a build can hide it with `support: false`, and a host with `PYN_SUPPORT=false`
+([image.md](image.md)), but neither can change where it points. A build with its own `footer` has no support button.
 
 ## Reserved prefix
 

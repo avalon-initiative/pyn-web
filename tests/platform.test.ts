@@ -77,10 +77,11 @@ describe('/platform', () => {
     expect(el.querySelector('header a[href="/platform"]')?.textContent).toContain('Platform')
   })
 
-  it('shows the site footer, not the version footer, to a signed-in visitor', async () => {
+  it('shows the slim bar, not the site footer, to a signed-in visitor', async () => {
     const { el } = await open('/platform', signedIn)
     expect(el.textContent).toContain('Built for teams that mix code and art')
-    expect(el.querySelector('footer a[href="/_/explore"]')).not.toBeNull()
+    expect(el.querySelector('[data-slim-footer]')).not.toBeNull()
+    expect(el.querySelector('footer a[href="/_/explore"]')).toBeNull()
   })
 })
 

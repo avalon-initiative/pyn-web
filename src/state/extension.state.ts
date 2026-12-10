@@ -120,6 +120,11 @@ export function validateExtension(
   checkEntries([...(ext.navItems ?? []), ...(ext.accountMenuItems ?? [])], taken.navIds)
   // The signed-out bar is its own menu, so its ids only need to avoid the built-in ones.
   checkEntries(ext.signedOutNav ?? [], new Set([...taken.navIds, ...SIGNED_OUT_IDS]))
+  for (const link of ext.footerLinks ?? []) {
+    if (!link.label.trim()) throw new Error(`footer link "${link.href}" needs a label`)
+    if (!internal(link.href) && !/^(https:\/\/|mailto:)/i.test(link.href))
+      throw new Error(`footer link "${link.label}" needs an internal, https or mailto href`)
+  }
   const invite = ext.inviteAction
   if (invite && !invite.label.trim()) throw new Error('inviteAction needs a label')
   if (invite && !internal(invite.href)) throw new Error('inviteAction needs an internal href')

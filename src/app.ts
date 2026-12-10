@@ -23,6 +23,7 @@ export function createPynApp(ext: PynExtension = {}, history: RouterHistory = cr
     home: ext.home && publicPage(ext.home),
     signedOutNav: ext.signedOutNav ?? [],
     footer: ext.footer,
+    footerLinks: ext.footerLinks ?? [],
     banner: ext.banner,
     inviteAction: ext.inviteAction,
   }).use(makeRouter(history, [...publicPageRoutes(ext.publicPages), ...(ext.routes ?? [])]))
