@@ -110,6 +110,8 @@ release() {
 The tag is created on the merged commit after this PR is squash-merged, with \`make release-publish\`.
 
 ## TLDR
+
+## Thanks
 "
   if confirm "Push the branch and open the pull request? [y/N] "; then
     git push -q -u origin "$branch"
