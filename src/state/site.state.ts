@@ -17,6 +17,7 @@ export const SITE_LINKS = {
   install: `${DOCS}/deployment.md`,
   source: `${ORG}/pyn`,
   releases: `${ORG}/pyn/releases`,
+  contact: `${COMMUNITY}/SUPPORT.md`,
   explore: '/_/explore',
 } as const
 
@@ -33,7 +34,7 @@ export const COMMUNITY_FILES = [
   { label: 'Code of conduct', href: `${COMMUNITY}/CODE_OF_CONDUCT.md` },
   { label: 'Contributing', href: `${COMMUNITY}/CONTRIBUTING.md` },
   { label: 'Security policy', href: `${COMMUNITY}/SECURITY.md` },
-  { label: 'Getting help', href: `${COMMUNITY}/SUPPORT.md` },
+  { label: 'Getting help', href: SITE_LINKS.contact },
 ]
 
 export const MOTTO = "Merge what can be merged, lock what shouldn't be."

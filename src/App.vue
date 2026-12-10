@@ -33,7 +33,7 @@ import { SECURITY_PATH, helpHint, recoveryHint } from './state/two-factor.state'
 import { ownProfile } from './state/own-profile.state'
 import { ownAccessSessions } from './state/access-session.state'
 import { leaveAccessSession } from './api/access-sessions'
-import { accessEnded, acting } from './state/acting.state'
+import { accessEnded, acting, closedPath } from './state/acting.state'
 import { rememberedUser } from './state/remember.state'
 import { clearPrivateStorage } from './state/sign-out.state'
 import { deletedRepo } from './state/repo-deleted.state'
@@ -54,6 +54,7 @@ import { useSecondFactorPrompts } from './state/second-factor-prompts.state'
 import { useSetupWizard } from './state/setup-wizard.state'
 import { useSignInForm } from './state/sign-in-form.state'
 import { useSignInPage } from './state/sign-in-page.state'
+import { SITE_LINKS } from './state/site.state'
 import SiteFooterView from './views/SiteFooterView.vue'
 import type { AccountMenuItem, InviteAction, PublicPage } from './types/extension.types'
 import {
@@ -70,13 +71,13 @@ import {
   PynSecondFactor,
   PynSignIn,
   PynTopBar,
-  PynVersionFooter,
+  PynSlimFooter,
   PynSecurityNotice,
   PynViewError,
   PynViewNotice,
   PynSetup,
 } from '@avalon-initiative/pyn-common-ui'
-import type { NavItem } from '@avalon-initiative/pyn-common-ui'
+import type { NavItem, SiteFooterLink } from '@avalon-initiative/pyn-common-ui'
 
 const props = withDefaults(
   defineProps<{
@@ -86,12 +87,14 @@ const props = withDefaults(
     home?: PublicPage
     signedOutNav?: NavItem[]
     footer?: Component
+    footerLinks?: SiteFooterLink[]
     banner?: Component
     inviteAction?: InviteAction
   }>(),
   {
     signedOutNav: () => [],
     navItems: () => [],
+    footerLinks: () => [],
     accountMenuItems: () => [],
     support: true,
   },
@@ -100,6 +103,11 @@ const showSupport = props.support && inject(hostSupportKey, true)
 const supportOpen = ref(false)
 const router = useRouter()
 const route = useRoute()
+// A build with its own contact page takes the Contact link.
+const contactHref = router.hasRoute('page-contact') ? '/contact' : SITE_LINKS.contact
+const barLinks = computed(() =>
+  acting.value ? props.footerLinks.filter((l) => !closedPath(l.href)) : props.footerLinks,
+)
 const user = ref('')
 const admin = ref(false)
 const serverBuild = ref<ServerBuild | null>(null)
@@ -474,20 +482,16 @@ watch(
           :options="supportOptions"
           @close="supportOpen = false"
         />
-        <template #footer>
-          <component :is="footer" v-if="footer" />
-          <SiteFooterView
-            v-else-if="siteFooter"
-            :server-version="serverBuild?.version"
-            :support="showSupport"
-          />
-          <PynVersionFooter
-            v-else
+        <template v-if="!currentRepo" #footer>
+          <PynSlimFooter
+            :docs-href="SITE_LINKS.docs"
+            :contact-href="contactHref"
+            :links="barLinks"
             :web-version="webVersion"
             :web-revision="webRevision"
             :server-version="serverBuild?.version"
             :server-revision="serverBuild?.revision"
-            :support-button="showSupport ? {} : null"
+            :support-button="showSupport && !footer ? {} : null"
             @support="supportOpen = true"
           />
         </template>

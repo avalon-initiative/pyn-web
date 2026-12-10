@@ -1,4 +1,4 @@
-import type { MenuItem, NavItem } from '@avalon-initiative/pyn-common-ui'
+import type { MenuItem, NavItem, SiteFooterLink } from '@avalon-initiative/pyn-common-ui'
 import type { Component } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
 
@@ -35,8 +35,10 @@ export interface PynExtension {
   publicPages?: Record<string, Component | PublicPage>
   /** Top-bar links for signed-out visitors, beside Sign in and Sign up. */
   signedOutNav?: NavItem[]
-  /** Replaces the stock footer on every page in the shell, signed in and out. */
+  /** The signed-out footer, on every signed-out page in the shell; hides the support button. */
   footer?: Component
+  /** Links added to the signed-in footer bar, after Documentation and Contact. */
+  footerLinks?: SiteFooterLink[]
   /** Rendered under the top bar on every page in the shell, signed in and out. */
   banner?: Component
   /** Shown to signed-out visitors when the server takes sign-ups by invitation only. */
