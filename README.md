@@ -7,6 +7,10 @@ and teams, and account settings (SSH keys, fine-grained API tokens, linked ident
 
 The server is the only authority: this app is a client of its API and enforces nothing itself.
 
+![The Code tab of a demo game repository: three exclusive files locked, the file list and README, and a side column with the description, locked files, contributors and languages.](docs/images/code.png)
+
+![The Insights tab of the same repository: headline counts, commits per week over 12 weeks, commits by contributor, locked files, recent activity and storage.](docs/images/insights.png)
+
 Documentation for the web app, with a version per release: [docs.pynlab.cloud/web](https://docs.pynlab.cloud/web/). The pages live in [`docs/`](https://docs.pynlab.cloud/web/latest/).
 
 ## Run it

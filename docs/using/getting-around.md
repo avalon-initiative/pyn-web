@@ -8,7 +8,7 @@ audience: user
 
 Sign in and the app opens on your dashboard. The top bar stays at the top of every page.
 
-![The dashboard: the menu rail with the account switcher and top repositories, and the Locks held and Locks about to expire cards.](../images/dashboard.png)
+![The dashboard: a side rail with the account switcher and top repositories; cards for Locks held, Locks about to expire and Recent repository activity; an announcement under Latest from this instance; and the footer bar.](../images/dashboard.png)
 
 _The dashboard after signing in._
 
@@ -44,6 +44,12 @@ From left to right:
 - **Side rail**: your top repositories (with a filter) and your organizations.
 
 An account with no repositories and no organizations sees a page that starts with creating the first repository.
+
+## The footer
+
+Outside a repository, a one-line bar at the bottom of the page links to the documentation and the contact page, and
+shows the web app and server versions. It also has the **Support pyn** link, unless the host of the server has turned
+it off.
 
 ## Command palette and shortcuts
 
