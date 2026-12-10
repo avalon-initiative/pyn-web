@@ -4,6 +4,9 @@
   "description": "pyn web app: the standard static build, and a library for composing the app with extra pages at build time.",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/avalon-initiative/pyn-web.git"
