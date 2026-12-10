@@ -77,16 +77,14 @@ const barSummary = computed(() =>
     : null,
 )
 const missing = ref(false)
-const isEmpty = computed(
+// Only the policy file so far: the quick setup stays beside the file list.
+const policyOnly = computed(
   () =>
     !!listing.value &&
     !path.value &&
     !branch.value &&
+    listing.value.entries.length > 0 &&
     listing.value.entries.every((e) => e.name === '.pyn'),
-)
-// The policy file alone is not content: the landing shows the quick setup.
-const shown = computed(() =>
-  listing.value && isEmpty.value ? { ...listing.value, entries: [] } : listing.value,
 )
 const readme = ref<ReadmeDoc | null>(null)
 const now = ref(new Date())
@@ -198,7 +196,8 @@ onMounted(() => void poll.run())
     :repo="repo"
     :path="path"
     :branch="branch"
-    :listing="shown"
+    :listing="listing"
+    :policy-only="policyOnly"
     :summary="barSummary"
     v-bind="picker"
     hide-rail-branches
@@ -206,7 +205,7 @@ onMounted(() => void poll.run())
     :tag-count="tagsLoading || tagsError ? undefined : tags?.length"
     :https-url="permissions.includes('read') ? httpsUrl : undefined"
     :clone-command="`pyn clone ${httpsUrl}`"
-    :download-zip="!isEmpty"
+    download-zip
     :readme="readme"
     :missing="missing"
     :me="user"

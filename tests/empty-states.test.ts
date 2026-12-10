@@ -5,6 +5,7 @@ import {
   PynOrgList,
   PynQuickSetup,
   PynRepoLanding,
+  PynTree,
   PynRepoForm,
   PynRepoList,
   PynSubNav,
@@ -262,14 +263,15 @@ describe('repository with no files yet', () => {
     return w
   }
 
-  it('shows the quick setup with the address when the root has only .pyn', async () => {
+  it('shows the quick setup above the files when the root has only .pyn', async () => {
     const w = await open([entry('.pyn', 'folder')])
     const setup = w.findComponent(PynQuickSetup)
     expect(setup.exists()).toBe(true)
     expect(setup.props('httpsUrl')).toBe(`${window.location.origin}/acme/castle-quest`)
     expect(setup.props('command')).toBe(`pyn clone ${window.location.origin}/acme/castle-quest`)
-    expect(w.findComponent(PynBranchBar).exists()).toBe(false)
-    expect(w.findComponent(PynRepoLanding).props('downloadZip')).toBe(false)
+    expect(setup.text()).toContain('Only the policy file so far')
+    expect(w.findComponent(PynTree).props('entries')).toHaveLength(1)
+    expect(w.findComponent(PynBranchBar).exists()).toBe(true)
   })
 
   it('says SSH is not supported yet on the SSH tab', async () => {
@@ -293,8 +295,10 @@ describe('repository with no files yet', () => {
     expect(w.findComponent(PynActivity).findAll('li')).toHaveLength(5)
   })
 
-  it('also shows it for a completely empty root', async () => {
-    expect((await open([])).findComponent(PynQuickSetup).exists()).toBe(true)
+  it('calls a completely empty root empty', async () => {
+    const w = await open([])
+    expect(w.findComponent(PynQuickSetup).text()).toContain('This repository is empty')
+    expect(w.findComponent(PynBranchBar).exists()).toBe(false)
   })
 
   it('shows the landing page when anything else is in the root', async () => {
