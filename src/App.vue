@@ -36,6 +36,7 @@ import { leaveAccessSession } from './api/access-sessions'
 import { accessEnded, acting } from './state/acting.state'
 import { rememberedUser } from './state/remember.state'
 import { clearPrivateStorage } from './state/sign-out.state'
+import { deletedRepo } from './state/repo-deleted.state'
 import { dismissSecurityNotice, securityNotice } from './state/security-notice.state'
 import { selectAccountItem, signedOutBar } from './state/extension.state'
 import {
@@ -441,6 +442,9 @@ watch(
           {{ serverBuild?.version }}. Some pages may not work until it is updated.
         </PynViewNotice>
         <PynAccessSessionBanner :sessions="ownAccessSessions" />
+        <PynViewNotice v-if="deletedRepo" tone="success" dismissible @dismiss="deletedRepo = ''">
+          Deleted {{ deletedRepo }}
+        </PynViewNotice>
         <PynViewNotice v-if="closed" tone="info" title="Not available in an access session">
           Account settings, organization administration, server administration and creating
           repositories or organizations stay closed while acting as another account.
