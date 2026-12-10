@@ -41,7 +41,8 @@ export const bellEntries = computed<BellEntry[]>(() =>
   ].sort((a, b) => b.at.localeCompare(a.at)),
 )
 
-async function refreshLocks() {
+/** The top bar's lock count; call it after taking, renewing or releasing a lock. */
+export async function refreshLockCount() {
   try {
     const summary = await myLockSummary()
     locksHeld.value = summary.held
@@ -62,7 +63,7 @@ async function refreshNotices() {
 }
 
 /** Loads the lock and notice counts; invitations come from the session refresh. */
-export const loadTopBar = () => Promise.all([refreshLocks(), refreshNotices()])
+export const loadTopBar = () => Promise.all([refreshLockCount(), refreshNotices()])
 
 /** Reloads every count; call it after an action that changes them. */
 export const refreshTopBar = () => Promise.all([loadTopBar(), refreshInvitations()])

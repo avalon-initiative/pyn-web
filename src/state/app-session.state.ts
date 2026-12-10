@@ -47,8 +47,6 @@ export function useAppSession(opts: {
   user: Ref<string>
   admin: Ref<boolean>
   form: SignInFormState
-  /** Whether the build has a signed-out home page to land on. */
-  home: boolean
 }) {
   const { api, router, user, admin, form } = opts
   const deletion = ref<deletionApi.AccountDeletionStatus | null>(null)
@@ -167,11 +165,13 @@ export function useAppSession(opts: {
       await begin(user.value)
     })
 
-  /** Drops everything of the ended session and loads `path` as a new page. */
-  function forget(path: string) {
-    announceAccessChange()
+  const loadSignIn = () => reloadAt(router.resolve(LOGIN_PATH).href)
+
+  /** Drops everything of the signed-out session and loads the sign-in page as a new page. */
+  function forget() {
+    announceAccessChange(true)
     expire()
-    reloadAt(router.resolve(path).href)
+    loadSignIn()
   }
 
   const signOutError = ref('')
@@ -186,7 +186,7 @@ export function useAppSession(opts: {
         return
       }
     }
-    forget(opts.home ? '/' : LOGIN_PATH)
+    forget()
   }
 
   onPendingDeletion(async () => {
@@ -195,7 +195,8 @@ export function useAppSession(opts: {
       if (status?.pending) deletion.value = status
     }
   })
-  onAccessChange(reload)
+  // A reload would leave a signed-out tab on whatever public page it showed.
+  onAccessChange((signedOut) => (signedOut && user.value ? loadSignIn() : reload()))
   onStaleIdentity(() => void verifyIdentity().catch(() => undefined))
   onUnmounted(() => {
     onAccessChange(null)
