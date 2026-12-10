@@ -52,6 +52,10 @@ picking new ones by name needs permission to manage collaborators too.
   to its thread on **Files changed**.
 - People who manage roles can dismiss a review.
 
+![The Overview of a pull request with changes requested: below the review, two line comments on scripts/player.gd, each with the lines of the diff it is about.](../images/pull-review.png)
+
+_A review on the Overview, with the line comments submitted with it._
+
 Below its status, the merge box tracks resolved comment threads and approvals.
 
 ## Conflicts

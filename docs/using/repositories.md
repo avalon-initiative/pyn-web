@@ -16,6 +16,10 @@ someone holds a lock, a yellow strip under the tabs names them, with a link to t
 
 ## Code: files
 
+![The Code tab of moonlight-game: a strip naming who holds three locked files, the file list with a lock count on the models folder, the README below it, and a side column with About, Locked files, Contributors and Languages.](../images/code.png)
+
+_The Code tab, with the side column on the right._
+
 - **Branch picker** at the top left switches branch or tag; next to it, links to all branches and tags.
 - **Go to file** searches every file on the branch or tag in view by name or path, and opens the one you pick.
 - **Code** gives the address to clone with (`pyn clone …`) and a ZIP download of the branch.
@@ -65,7 +69,7 @@ mode and comment, read from `.pyn/pyn.toml` on the default branch. It names the 
 with a link to the history of the policy file. Anyone who can read the repository can see it; people allowed to edit
 the policy get an edit link to the policy settings page.
 
-![The Policy tab: default mode Shared, and two rules making .pyn/pyn.toml and locked/ exclusive.](../images/repo-policy.png)
+![The Policy tab: default mode Shared, and two rules making models/ and audio/ exclusive.](../images/repo-policy.png)
 
 _The Policy tab: everything is shared except the paths the rules make exclusive._
 
@@ -76,6 +80,10 @@ What the modes mean and what the server enforces:
 ## Insights
 
 The **Insights** tab is an overview of the default branch:
+
+![The Insights tab: counts of commits, contributors, files, active locks and stored bytes; a chart of commits per week over 12 weeks; commits by contributor; and cards for locked files, recent activity, storage and repository details.](../images/insights.png)
+
+_The Insights tab._
 
 - The headline numbers of the repository.
 - **Commits** per week over the last 12 weeks, and who made them. Only the newest 2000 commits of that time are

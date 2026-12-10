@@ -15,7 +15,7 @@ lease is, what happens when one runs out) are the server's:
 
 Locks show up in several places:
 
-- A yellow strip under a repository's tabs: `1 exclusive file locked now by qa-erin`, with **View locks**.
+- A yellow strip under a repository's tabs: `1 exclusive file locked now by casey-nguyen`, with **View locks**.
 - The **Locked files** panel beside the files on the Code tab (the five newest) and on the
   [Insights tab](repositories.md#insights), with the holder and the time left on each.
 - The file itself: an exclusive file shows a lock badge with its holder and the time left above the content.
@@ -24,11 +24,12 @@ Locks show up in several places:
 
 ## The Locks tab
 
-![The Locks tab: the views All, Mine, Expiring soon and Stale on the left, and a table with locked/castle.blend held by qa-erin, Exclusive, taken 4 hours ago, Locked with 3h 50m left.](../images/repo-locks.png)
+![The Locks tab: the views All, Mine, Expiring soon and Stale on the left, and a table of three locked files under models/. The row of the signed-in person has Renew and Release; the rows held by blake-ortiz and casey-nguyen have Force release.](../images/repo-locks.png)
 
-_A repository's Locks tab: one file locked by another person, with the time left on its lease._
+_A repository's Locks tab as an administrator sees it: one lock of their own and two held by other people._
 
-Every lock in the repository, one row each: the path, the holder, the mode, when it was taken, and the time left.
+Every lock in the repository, one row each: the path, the holder and the time left. A wide enough table also shows the
+mode and when the lock was taken.
 The views on the left narrow the list:
 
 - **All**: every lock.
