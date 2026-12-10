@@ -13,7 +13,7 @@ import { forkRepo, getRepo, updateRepo } from '../api/repos'
 import { describeError } from '../api/client'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
-import { canonicalName, describeRepoNameError } from '../state/name.state'
+import { canonicalName, describeRepoNameError, useRepoNameCheck } from '../state/name.state'
 import { canFork, defaultForkOwner } from '../state/repo-fork.state'
 import { refreshRepos } from '../state/session-data.state'
 import type { RepoDetails } from '../types/repo.types'
@@ -27,8 +27,7 @@ const owners = computed(() => ownerChoices(user.value, orgs.value))
 // Owners known to hold a repository of the source's name; one the caller cannot read counts as free.
 const taken = ref<ReadonlySet<string>>(new Set())
 const owner = computed(() => chosen.value || defaultForkOwner(owners.value, taken.value))
-const typed = ref('')
-const nameCanonical = computed(() => (typed.value.trim() ? canonicalName(typed.value) : ''))
+const { typed, nameMessage, nameCanonical } = useRepoNameCheck()
 const defaultBranch = computed(() => branches.value.find((b) => b.isDefault)?.name)
 const forkable = computed(() => !!repo.value && !!user.value && canFork(repo.value))
 const sent = ref({ owner: '', name: '' })
@@ -85,6 +84,7 @@ const submit = (v: ForkFormValue) => {
     :owners="owners"
     :name="repo.name"
     :name-canonical="nameCanonical"
+    :name-message="nameMessage"
     :default-branch="defaultBranch"
     :busy="busy"
     :error="error"

@@ -9,6 +9,7 @@ import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
 import { useRepoLocks } from '../state/lock-list.state'
 import { releaseEach, renewOne } from '../state/my-locks.state'
+import { refreshLockCount } from '../state/top-bar.state'
 
 const VIEWS: LockView[] = ['all', 'mine', 'expiring', 'stale']
 
@@ -29,7 +30,7 @@ const hrefs = computed(() => {
   return Object.fromEntries(VIEWS.map((v) => [v, v === 'all' ? base : `${base}?view=${v}`]))
 })
 
-const reread = () => Promise.all([list.refresh(), reloadLocks?.()])
+const reread = () => Promise.all([list.refresh(), reloadLocks?.(), refreshLockCount()])
 
 const release = (lock: LockInfo) =>
   attempt(async () => {

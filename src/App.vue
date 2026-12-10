@@ -40,7 +40,6 @@ import { deletedRepo } from './state/repo-deleted.state'
 import { dismissSecurityNotice, securityNotice } from './state/security-notice.state'
 import { selectAccountItem, signedOutBar } from './state/extension.state'
 import {
-  LOGIN_PATH,
   SIGNUP_PATH,
   isSignInRoute,
   PLATFORM_LINK,
@@ -161,7 +160,6 @@ const {
   user,
   admin,
   form,
-  home: !!props.home,
 })
 
 const {
@@ -228,7 +226,7 @@ provide(sessionKey, {
   user,
   admin,
   expire,
-  signedOut: () => forget(LOGIN_PATH),
+  signedOut: forget,
   recoveryDays,
   scheduled: (status) => (deletion.value = status),
 })
