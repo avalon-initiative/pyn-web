@@ -6,6 +6,7 @@ import type {
   AuditPage,
   BranchComparison,
   CommitDiff,
+  CommitPage,
   HistoryPage,
   HistoryQuery,
   ServerCommit,
@@ -297,6 +298,10 @@ export const historyAuthors = (r: RepoRef, on?: string) =>
       params: { path: r, query: { ref: blank(on) } },
     }),
   )
+
+/** The default branch's commits, newest first. */
+export const listCommits = (r: RepoRef, query: Before & { since?: string } = {}) =>
+  call<CommitPage>(api.GET('/v1/repos/{owner}/{name}/commits', { params: { path: r, query } }))
 
 const atCommit = (r: RepoRef, commit: string) => ({ params: { path: { ...r, commit } } })
 

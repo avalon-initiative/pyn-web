@@ -36,6 +36,7 @@ import RepoCommitView from './views/RepoCommitView.vue'
 import RepoFilesView from './views/RepoFilesView.vue'
 import RepoForkView from './views/RepoForkView.vue'
 import RepoHistoryView from './views/RepoHistoryView.vue'
+import RepoInsightsView from './views/RepoInsightsView.vue'
 import RepoLocksView from './views/RepoLocksView.vue'
 import RepoMembersView from './views/RepoMembersView.vue'
 import RepoRolesView from './views/RepoRolesView.vue'
@@ -224,6 +225,7 @@ export const routes: RouteRecordRaw[] = [
         meta: { public: true, wide: tab === 'files' },
       })),
       { path: 'policy', name: 'policy', component: RepoPolicyReadView, meta: { wide: true } },
+      { path: 'insights', name: 'insights', component: RepoInsightsView, meta: { public: true } },
       ...['members', 'roles', 'audit'].map((section) => ({
         path: section,
         redirect: settingsRedirect(section),

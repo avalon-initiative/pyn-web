@@ -1,7 +1,7 @@
 import {
   PynFileView,
   PynLocksPage,
-  PynRepoLanding,
+  PynRepoInsights,
   PynRepoShell,
 } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises } from '@vue/test-utils'
@@ -48,6 +48,15 @@ function stub() {
       return Response.json({ locks: [bare(fileEntry.path), bare('b.umap')], next_after: null })
     if (path.endsWith('/branches')) return Response.json({ branches: [], next_after: null })
     if (path.endsWith('/summary')) return Response.json(summary)
+    if (path.endsWith('/commits')) return Response.json({ commits: [], next_before: null })
+    if (path.endsWith('/usage'))
+      return Response.json({
+        stored_bytes: 0,
+        lfs_bytes: 0,
+        revisions: 0,
+        files: 0,
+        storage_cap: null,
+      })
     if (path.endsWith('/tree')) {
       const folder = new URL(url, 'http://x').searchParams.get('path') ?? ''
       const entries = folder ? [locked] : [...rootEntries, locked]
@@ -85,11 +94,11 @@ describe('a public repository seen by an outsider', () => {
   })
 
   it('shows the summary and its activity without names or times', async () => {
-    const w = await open('/ann/a')
-    const landing = w.findComponent(PynRepoLanding)
-    expect(landing.props('summary')).toMatchObject({ locks: summary.locks })
-    expect(landing.text()).toContain(`Locked ${fileEntry.path}`)
-    noBrokenValues(landing.text())
+    const w = await open('/ann/a/insights')
+    const insights = w.findComponent(PynRepoInsights)
+    expect(insights.props('summary')).toMatchObject({ locks: summary.locks })
+    expect(insights.text()).toContain(`Locked ${fileEntry.path}`)
+    noBrokenValues(insights.text())
   })
 
   it('shows a locked file without a holder or a lease', async () => {

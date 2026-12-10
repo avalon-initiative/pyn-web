@@ -71,6 +71,7 @@ const REPO_PAGES = new Set([
   'history',
   'commit',
   'policy',
+  'insights',
   'settings',
   'settings-members',
   'settings-roles',

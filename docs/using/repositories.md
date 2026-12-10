@@ -1,6 +1,6 @@
 ---
 title: 'A repository'
-description: 'Browsing files, branches, tags and history, and reading the repository policy on the Policy tab.'
+description: 'Browsing files, branches, tags and history, the Policy tab, and the Insights tab.'
 audience: user
 ---
 
@@ -10,8 +10,8 @@ A repository page opens on its files. The header shows the name, its visibility,
 long a lock lasts), your role, and Watch, Fork and Star buttons. Watch has three levels: all activity, locks only, or
 ignore.
 
-The tabs below are **Code**, **Pull requests**, **Locks**, **Branches**, **History** and **Policy**, plus
-**Settings** when you may manage the repository. Pull requests and Locks show how many are open or held. When
+The tabs below are **Code**, **Pull requests**, **Locks**, **Branches**, **History**, **Policy** and
+**Insights**, plus **Settings** when you may manage the repository. Pull requests and Locks show how many are open or held. When
 someone holds a lock, a yellow strip under the tabs names them, with a link to the [Locks tab](locks.md).
 
 ## Code: files
@@ -20,8 +20,6 @@ someone holds a lock, a yellow strip under the tabs names them, with a link to t
 - **Go to file** searches every file on the branch or tag in view by name or path, and opens the one you pick.
 - **Code** gives the address to clone with (`pyn clone …`) and a ZIP download of the branch.
 - The listing shows each file or folder with its last change. The page refreshes itself every 15 seconds while its tab is showing, pauses in a background tab, refreshes once when you come back, and waits longer after a failed refresh.
-- The side panel shows the description, topics, counts of exclusive and shared files, the lease length, and
-  **Locked files** with who holds each one.
 - A `README` in the folder is rendered below the listing.
 
 Open a file to read it: text with line numbers (click a number to link to a line or a range), images shown inline,
@@ -70,6 +68,18 @@ _The Policy tab: everything is shared except the paths the rules make exclusive.
 What the modes mean and what the server enforces:
 [shared and exclusive paths](https://docs.pynlab.cloud/server/latest/concepts/shared-and-exclusive). The file format:
 [pyn.toml](https://docs.pynlab.cloud/server/latest/concepts/pyn-toml).
+
+## Insights
+
+The **Insights** tab is an overview of the default branch:
+
+- The side column has the description, links, topics, languages and star, watch and fork counts, and the repository
+  details: counts of exclusive and shared files, the lease length and the lock limit. People who may change the
+  repository's general settings can edit the description, links and topics there.
+- **Commits** per week over the last 12 weeks, and who made them. Only the newest 2000 commits of that time are
+  counted; the page says when some are left out.
+- **Storage**: what the repository stores, LFS included, against its cap.
+- **Locked files** with who holds each one, and the recent activity.
 
 ## Settings
 

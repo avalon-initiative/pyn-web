@@ -86,6 +86,7 @@ const table: [string, string, ...(string | undefined)[]][] = [
   ['/alice/game/history', 'history'],
   ['/alice/game/commit/a1b2c3d', 'commit'],
   ['/alice/game/policy', 'policy'],
+  ['/alice/game/insights', 'insights'],
   ['/alice/game/settings', 'settings'],
   ['/alice/game/settings/members', 'settings-members'],
   ['/alice/game/settings/roles', 'settings-roles'],

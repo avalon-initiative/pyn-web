@@ -16,7 +16,7 @@ lease is, what happens when one runs out) are the server's:
 Locks show up in several places:
 
 - A yellow strip under a repository's tabs: `1 exclusive file locked now by qa-erin`, with **View locks**.
-- The **Locked files** panel on the Code tab, with the holder and the time left on each.
+- The **Locked files** panel on the [Insights tab](repositories.md#insights), with the holder and the time left on each.
 - The file itself: an exclusive file shows a lock badge with its holder and the time left above the content.
 - A pull request lists the changed paths someone else has locked (see
   [merging with locks](pull-requests.md#merging-with-locks)).
