@@ -1,6 +1,6 @@
 {
   "name": "@avalon-initiative/pyn-web",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "pyn web app: the standard static build, and a library for composing the app with extra pages at build time.",
   "license": "Apache-2.0",
   "type": "module",
