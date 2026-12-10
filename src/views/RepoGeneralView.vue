@@ -23,6 +23,7 @@ import { computed, inject, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { deleteRepo, removeRepoIcon, updateRepo, uploadRepoIcon } from '../api/repos'
 import { useAction } from '../state/action.state'
+import { useRepoNameCheck } from '../state/name.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { refreshRepos } from '../state/session-data.state'
 import { isRepoOwner } from '../state/repo-access.state'
@@ -71,6 +72,11 @@ watch(
     if (repo.value) about.value = aboutFields(repo.value)
   },
   { immediate: true },
+)
+const { typed: typedName, nameMessage } = useRepoNameCheck()
+watch(
+  () => repo.value?.id,
+  () => (typedName.value = ''),
 )
 const topicsInput = ref<InstanceType<typeof PynTopicsInput>>()
 const linksInput = ref<InstanceType<typeof PynRepoLinksInput>>()
@@ -157,6 +163,8 @@ const remove = () =>
       :readonly="frozen"
       :busy="saving.busy.value"
       :error="saving.error.value"
+      :name-message="nameMessage"
+      @name-input="typedName = $event"
       @submit="save"
     />
     <PynRepoIconUpload
