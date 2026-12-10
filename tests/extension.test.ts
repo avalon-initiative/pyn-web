@@ -214,10 +214,11 @@ describe('footer, banner and layout', () => {
     expect(el.querySelector('#promo')).toBeNull()
   })
 
-  it('replaces the stock footer and shows the banner, signed in and signed out', async () => {
+  it('shows the build footer signed out only, and the banner signed in and out', async () => {
     const ext = { footer: Footer, banner: Banner, home: Home }
     const inside = await open('/', ext)
-    expect(inside.el.querySelector('#site-footer')?.textContent).toBe('legal')
+    expect(inside.el.querySelector('#site-footer')).toBeNull()
+    expect(inside.el.querySelector('[data-slim-footer]')).not.toBeNull()
     expect(inside.el.textContent).not.toContain('Support pyn')
     expect(inside.el.querySelector('#promo')?.textContent).toBe('offer')
     document.body.innerHTML = ''
