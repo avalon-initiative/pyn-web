@@ -68,4 +68,4 @@ straight to a page:
 | `g` `c` | Code (in a repository)                            |
 | `g` `l` | Locks (in a repository)                           |
 | `g` `h` | History (in a repository)                         |
-| `g` `p` | The policy settings page (in a repository)        |
+| `g` `p` | The policy file (in a repository)                 |

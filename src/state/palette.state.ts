@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import {
+  blobPath,
   createShortcutMatcher,
   filterCommands,
   orgPath,
@@ -17,6 +18,7 @@ import type {
   ShortcutGroup,
 } from '@avalon-initiative/pyn-common-ui'
 import { closedPath, isActing } from './acting.state'
+import { POLICY_PATH } from './policy.state'
 import { describeError } from '../api/client'
 import { listPeople } from '../api/people'
 import { PEOPLE_SEARCH_MAX } from './people.state'
@@ -56,8 +58,8 @@ const CHORDS: Chord[] = [
   {
     id: 'policy',
     keys: ['g', 'p'],
-    label: 'Go to policy',
-    to: inRepo((r) => repoPath(r, 'policy')),
+    label: 'Go to the policy file',
+    to: inRepo((r) => blobPath(r, POLICY_PATH)),
   },
   // Outside a repository `g s` opens account settings.
   {

@@ -1,0 +1,390 @@
+import { computed, reactive, ref } from 'vue'
+import type {
+  FetchedContent,
+  FileCommit,
+  FileEditProblem,
+  LockInfo,
+  Mode,
+  PolicyPreview,
+  PolicyProblem,
+  RefKind,
+} from '@avalon-initiative/pyn-common-ui'
+import { ApiError, describeError } from '../api/client'
+import type { CheckinBody } from '../types/policy.types'
+import { EDIT_POLICY, POLICY_PATH } from './policy.state'
+
+export const SYMLINK_MODE = '120000'
+
+/** Server refusals that leave the repository readable and nothing committable. */
+const READONLY_CODES = new Set(['owner_frozen', 'repo_read_only', 'repo_disabled'])
+const NAME_CODES = new Set(['invalid_branch_name', 'branch_exists'])
+
+/** The file as opened: what a commit is based on. */
+export interface EditBase {
+  revision: number
+  commit?: string | null
+  fileMode: CheckinBody['file_mode']
+  mode: Mode
+}
+
+export interface FileEditDeps {
+  /** The path as the branch lists it now; `file` is null when there is none. */
+  find: () => Promise<{ kind?: RefKind; folder?: boolean; file: EditBase | null }>
+  read: (revision: number) => Promise<FetchedContent>
+  lockOn: () => Promise<LockInfo | null>
+  checkout: (baseCommit?: string | null) => Promise<LockInfo>
+  release: () => Promise<unknown>
+  upload: (text: string) => Promise<string>
+  checkin: (body: CheckinBody) => Promise<unknown>
+  createBranch: (name: string, start?: string) => Promise<unknown>
+  deleteBranch: (name: string) => Promise<unknown>
+  createPull: (p: { title: string; body?: string; head: string; base?: string }) => Promise<number>
+  preview: (text: string) => Promise<PolicyPreview>
+  requiredApprovals: () => Promise<number>
+}
+
+export interface FileEditContext {
+  path: string
+  /** The branch the address names; undefined is the default branch. */
+  branch?: string
+  defaultBranch: () => string
+  permissions: () => string[]
+  frozen: () => boolean
+  /** An administrator's reason for restricting the repository, if any. */
+  restriction: () => string | undefined
+  me: () => string
+  now: () => Date
+}
+
+export type CommitOutcome =
+  { kind: 'direct' } | { kind: 'pull'; number: number } | { kind: 'new-pull'; head: string }
+
+/** The file's text with its BOM and line endings, or null when it cannot be edited as text. */
+export function editableText({ bytes, truncated }: FetchedContent): string | null {
+  if (truncated || bytes.includes(0)) return null
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  } catch {
+    return null
+  }
+}
+
+/** One edit of one path on one branch. `close` gives back the lock if this edit took it. */
+export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
+  const policy = ctx.path === POLICY_PATH
+  const text = ref('')
+  const saved = ref('')
+  const base = ref<EditBase | null>(null)
+  const kind = ref<RefKind>()
+  const loading = ref(true)
+  const loadError = ref('')
+  const busy = ref(false)
+  const locking = ref(false)
+  const lock = ref<LockInfo | null>(null)
+  const refused = ref('')
+  const reviewRequired = ref(false)
+  const branchError = ref('')
+  const problem = ref<FileEditProblem | null>(null)
+  const problems = ref<PolicyProblem[]>([])
+  const policyPreview = ref<PolicyPreview | null>(null)
+  const previewLoading = ref(false)
+  const previewError = ref('')
+  // A branch this edit created that holds no commit yet.
+  const orphan = ref('')
+  let took = false
+  let closed = false
+  let previewSeq = 0
+
+  const branchName = computed(() => ctx.branch ?? ctx.defaultBranch())
+  const mode = computed(() => base.value?.mode)
+  const can = (p: string) => ctx.permissions().includes(p)
+
+  const readonlyReason = computed(() => {
+    if (refused.value) return refused.value
+    if (kind.value && kind.value !== 'branch')
+      return 'Tags and commits are read-only. Switch to a branch to edit.'
+    if (!can('checkin')) return 'You do not have permission to commit in this repository.'
+    if (policy && !can(EDIT_POLICY)) return 'Editing the policy needs the edit_policy permission.'
+    if (ctx.frozen()) return describeError(new ApiError(403, 'owner_frozen', ''))
+    const restriction = ctx.restriction()
+    if (restriction !== undefined) return `This repository is read-only: ${restriction}`
+    if (mode.value === 'exclusive' && !can('lock'))
+      return 'This file is exclusive and you do not have permission to lock it.'
+    return undefined
+  })
+
+  const directBlocked = computed(() =>
+    reviewRequired.value
+      ? `Changes to ${branchName.value} need an approving review. Commit to a new branch and open a pull request.`
+      : undefined,
+  )
+
+  const live = (l: LockInfo) => !l.expires_at || new Date(l.expires_at) > ctx.now()
+
+  function dropLock() {
+    lock.value = null
+    took = false
+  }
+
+  async function release() {
+    if (!took) return
+    took = false
+    try {
+      await deps.release()
+      lock.value = null
+    } catch {
+      // The lease runs out on its own.
+    }
+  }
+
+  function refuse(e: unknown): boolean {
+    if (!(e instanceof ApiError && READONLY_CODES.has(e.code))) return false
+    refused.value = describeError(e)
+    return true
+  }
+
+  const failed = (e: unknown): FileEditProblem => ({ kind: 'error', message: describeError(e) })
+
+  async function takeLock() {
+    const file = base.value
+    if (file?.mode !== 'exclusive' || locking.value || readonlyReason.value || closed) return
+    locking.value = true
+    problem.value = null
+    try {
+      const held = await deps.lockOn()
+      if (closed) return
+      if (held && live(held)) {
+        // Mine already, or someone else's: neither is this edit's to release.
+        if (held.owner !== ctx.me()) took = false
+        lock.value = held
+        return
+      }
+      lock.value = await deps.checkout(file.commit)
+      took = true
+      if (closed) await release()
+    } catch (e) {
+      if (refuse(e)) return
+      if (e instanceof ApiError && e.code === 'stale_base') problem.value = { kind: 'stale_base' }
+      else if (e instanceof ApiError && e.code === 'lock_held') {
+        dropLock()
+        lock.value = await deps.lockOn().catch(() => null)
+        if (!lock.value) problem.value = failed(e)
+      } else problem.value = failed(e)
+    } finally {
+      locking.value = false
+    }
+  }
+
+  async function loadRule() {
+    if (can('manage_roles') || branchName.value !== ctx.defaultBranch()) return
+    try {
+      if ((await deps.requiredApprovals()) > 0) reviewRequired.value = true
+    } catch {
+      // The check-in still answers review_required.
+    }
+  }
+
+  /** Reads the file again, dropping edits, and takes the lock an exclusive file needs. */
+  async function open() {
+    loading.value = true
+    loadError.value = ''
+    problem.value = null
+    problems.value = []
+    policyPreview.value = null
+    previewError.value = ''
+    try {
+      const found = await deps.find()
+      const file = found.file
+      kind.value = found.kind
+      if (!file && (!policy || found.folder)) {
+        loadError.value = 'There is no file at this path on this branch.'
+        return
+      }
+      if (file?.fileMode === SYMLINK_MODE) {
+        loadError.value = 'A symbolic link cannot be edited in the browser.'
+        return
+      }
+      let body = ''
+      if (file) {
+        const content = await deps.read(file.revision)
+        const decoded = editableText(content)
+        if (decoded === null) {
+          loadError.value = content.truncated
+            ? 'This file is too large to edit in the browser.'
+            : 'This file is not text, so it cannot be edited in the browser.'
+          return
+        }
+        body = decoded
+      }
+      base.value = file
+      saved.value = body
+      text.value = body
+    } catch (e) {
+      loadError.value = describeError(e)
+    } finally {
+      loading.value = false
+    }
+    if (loadError.value || closed) return
+    await Promise.all([loadRule(), takeLock()])
+  }
+
+  async function preview(proposed: string) {
+    const mine = ++previewSeq
+    policyPreview.value = null
+    previewError.value = ''
+    problem.value = null
+    problems.value = []
+    previewLoading.value = true
+    try {
+      const next = await deps.preview(proposed)
+      if (mine === previewSeq) policyPreview.value = next
+    } catch (e) {
+      if (mine !== previewSeq) return
+      if (e instanceof ApiError && e.code === 'invalid_rules') {
+        problem.value = { kind: 'invalid_rules', message: e.message }
+        problems.value = [{ message: e.message }]
+      } else previewError.value = describeError(e)
+    } finally {
+      if (mine === previewSeq) previewLoading.value = false
+    }
+  }
+
+  async function checkinRefused(e: unknown) {
+    const code = e instanceof ApiError ? e.code : ''
+    if (refuse(e)) problem.value = failed(e)
+    else if (code === 'stale_base') problem.value = { kind: 'stale_base' }
+    else if (code === 'review_required') {
+      reviewRequired.value = true
+      problem.value = { kind: 'review_required' }
+    } else if (code === 'invalid_rules') {
+      const message = describeError(e)
+      problem.value = { kind: 'invalid_rules', message }
+      problems.value = [{ message }]
+    } else {
+      problem.value = failed(e)
+      if (code === 'lock_required') dropLock()
+      if (code === 'lock_held') {
+        dropLock()
+        lock.value = await deps.lockOn().catch(() => null)
+      }
+    }
+  }
+
+  async function removeOrphan() {
+    if (!orphan.value) return
+    try {
+      await deps.deleteBranch(orphan.value)
+      orphan.value = ''
+    } catch {
+      // Kept for the next attempt under the same name.
+    }
+  }
+
+  // False when the server refuses the name or the branch cannot be made.
+  async function startBranch(name: string): Promise<boolean> {
+    if (orphan.value === name) return true
+    await removeOrphan()
+    try {
+      await deps.createBranch(name, base.value?.commit ?? (branchName.value || undefined))
+    } catch (e) {
+      if (e instanceof ApiError && NAME_CODES.has(e.code)) branchError.value = describeError(e)
+      else await checkinRefused(e)
+      return false
+    }
+    orphan.value = name
+    return true
+  }
+
+  /** Null when nothing was committed. */
+  async function commit(c: FileCommit): Promise<CommitOutcome | null> {
+    if (busy.value || readonlyReason.value || loadError.value) return null
+    const head = c.target === 'branch' ? c.branch : undefined
+    busy.value = true
+    problem.value = null
+    problems.value = []
+    branchError.value = ''
+    try {
+      let content: string
+      try {
+        content = await deps.upload(c.text)
+      } catch (e) {
+        await checkinRefused(e)
+        return null
+      }
+      if (head && !(await startBranch(head))) return null
+      const file = base.value
+      const on = head ?? ctx.branch
+      try {
+        await deps.checkin({
+          path: ctx.path,
+          content,
+          message: c.fullMessage,
+          ...(file ? { base_revision: file.revision, file_mode: file.fileMode } : {}),
+          ...(on ? { branch: on } : {}),
+        })
+      } catch (e) {
+        // Only a refusal proves the branch is still empty.
+        if (head && e instanceof ApiError) await removeOrphan()
+        await checkinRefused(e)
+        return null
+      }
+      // The check-in consumed the lock.
+      dropLock()
+      orphan.value = ''
+      saved.value = c.text
+      text.value = c.text
+      if (!head) return { kind: 'direct' }
+      try {
+        const number = await deps.createPull({
+          title: c.message,
+          body: c.description || undefined,
+          head,
+          base: ctx.branch,
+        })
+        return { kind: 'pull', number }
+      } catch {
+        return { kind: 'new-pull', head }
+      }
+    } finally {
+      busy.value = false
+      if (closed) await release()
+    }
+  }
+
+  /** A commit in flight keeps the lock until it settles. */
+  async function close() {
+    closed = true
+    if (!busy.value) await release()
+  }
+
+  return reactive({
+    path: ctx.path,
+    branch: ctx.branch,
+    branchName,
+    text,
+    saved,
+    dirty: computed(() => text.value !== saved.value),
+    loading,
+    loadError,
+    busy,
+    locking,
+    lock,
+    mode,
+    readonlyReason,
+    directBlocked,
+    branchError,
+    problem,
+    problems,
+    policyPreview,
+    previewLoading,
+    previewError,
+    orphan,
+    open,
+    takeLock,
+    preview,
+    commit,
+    close,
+    discard: () => void (text.value = saved.value),
+    dismiss: () => void (problem.value = null),
+  })
+}

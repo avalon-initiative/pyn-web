@@ -17,7 +17,7 @@ const WITHHELD = ['manage_users', MANAGE_ROLES]
 export const sessionPermissions = (permissions: string[]) =>
   isActing() ? permissions.filter((p) => !WITHHELD.includes(p)) : permissions
 
-/** Settings holds owner-only sections and the policy editor; server administrators reach Storage. */
+/** Settings holds owner-only sections and the policy link; server administrators reach Storage. */
 export const canOpenSettings = (permissions: string[], owner: boolean, admin = false) =>
   owner || admin || permissions.includes(EDIT_POLICY)
 

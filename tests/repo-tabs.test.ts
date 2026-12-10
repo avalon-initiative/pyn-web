@@ -1,13 +1,8 @@
-import {
-  PynBranchesPage,
-  PynPolicyView,
-  PynRepoShell,
-  PynFileView,
-} from '@avalon-initiative/pyn-common-ui'
+import { PynBranchesPage, PynRepoShell, PynFileView } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ruleLine } from '../src/state/policy.state'
-import { withPolicyTabs } from '../src/state/repo-tabs.state'
+import { withRepoTabs } from '../src/state/repo-tabs.state'
 import { repo as repoInfo, rootEntries, summary } from './fixtures/landing-data'
 import { jsonLater as json, stubFetch } from './helpers/http'
 import { mountApp } from './helpers/app'
@@ -89,70 +84,31 @@ async function open(path: string, permissions = ['read'], overrides = {}) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('tab row', () => {
-  it('puts Pull requests after Code, Branches before History and Policy after it', () => {
+  it('puts Pull requests after Code and Branches before History, with no Policy tab', () => {
     const tabs = [
       { section: '', label: 'Code' },
       { section: 'locks', label: 'Locks' },
       { section: 'history', label: 'History' },
       { section: 'settings', label: 'Settings' },
     ]
-    expect(withPolicyTabs(tabs).map((t) => t.label)).toEqual([
+    expect(withRepoTabs(tabs).map((t) => t.label)).toEqual([
       'Code',
       'Pull requests',
       'Locks',
       'Branches',
       'History',
-      'Policy',
       'Settings',
     ])
   })
 
-  it('shows both tabs to a reader', async () => {
+  it('shows a reader no Policy tab', async () => {
     const { w } = await open('/acme/game')
     const labels = w
       .findComponent(PynRepoShell)
       .props('tabs')!
       .map((t: { label: string }) => t.label)
     expect(labels).toContain('Branches')
-    expect(labels).toContain('Policy')
-  })
-})
-
-describe('policy tab', () => {
-  it('shows the default mode, the rules and the commit', async () => {
-    const { w } = await open('/acme/game/policy')
-    const view = w.findComponent(PynPolicyView)
-    expect(view.props('mode')).toBe('shared')
-    expect(view.props('rules')).toEqual(policy.rules)
-    expect(w.find('[data-policy-commit]').text()).toContain('abcdef1')
-    expect(w.find('[data-policy-commit] a').attributes('href')).toContain('path=.pyn%2Fpyn.toml')
-  })
-
-  it('links to the editor only with edit_policy', async () => {
-    const reader = await open('/acme/game/policy')
-    expect(reader.w.findComponent(PynPolicyView).props('editHref')).toBeUndefined()
-    const editor = await open('/acme/game/policy', ['read', 'edit_policy'])
-    expect(editor.w.findComponent(PynPolicyView).props('editHref')).toBe(
-      '/acme/game/settings/policy',
-    )
-  })
-
-  it('shows the server warning', async () => {
-    const { w } = await open('/acme/game/policy', ['read'], {
-      '/v1/repos/acme/game/policy': {
-        ...policy,
-        warning: 'pyn.toml is invalid',
-        source: 'initial',
-      },
-    })
-    expect(w.find('[data-policy-warning]').text()).toBe('pyn.toml is invalid')
-  })
-
-  it('shows the error when the policy cannot be read', async () => {
-    const { w } = await open('/acme/game/policy', ['read'], {
-      '/v1/repos/acme/game/policy': { code: 'internal', message: 'boom' },
-    })
-    expect(w.findComponent(PynPolicyView).props('error')).toBeTruthy()
+    expect(labels).not.toContain('Policy')
   })
 })
 

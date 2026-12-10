@@ -1,9 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { blobPath } from '@avalon-initiative/pyn-common-ui'
 import type { RouteLocationNormalized, RouteRecordRaw, RouterHistory } from 'vue-router'
 import { trackPrevious } from './state/navigation.state'
 import { scrollToHash } from './state/hash.state'
 import { passwordChangeGuard } from './state/password-change.state'
 import { linkCheckGuard } from './state/identity-link.state'
+import { POLICY_PATH } from './state/policy.state'
 import AdminAccessView from './views/AdminAccessView.vue'
 import AdminAnnouncementsView from './views/AdminAnnouncementsView.vue'
 import AdminAccessSessionsView from './views/AdminAccessSessionsView.vue'
@@ -42,8 +44,7 @@ import RepoMembersView from './views/RepoMembersView.vue'
 import RepoRolesView from './views/RepoRolesView.vue'
 import RepoTagsView from './views/RepoTagsView.vue'
 import RepoGeneralView from './views/RepoGeneralView.vue'
-import RepoPolicyReadView from './views/RepoPolicyReadView.vue'
-import RepoPolicyView from './views/RepoPolicyView.vue'
+import RepoEditView from './views/RepoEditView.vue'
 import RepoPullNewView from './views/RepoPullNewView.vue'
 import RepoPullView from './views/RepoPullView.vue'
 import RepoPullsView from './views/RepoPullsView.vue'
@@ -79,6 +80,12 @@ const settingsRedirect =
     query: to.query,
     hash: to.hash,
   })
+
+const policyRedirect = (to: Pick<RouteLocationNormalized, 'params' | 'query' | 'hash'>) => ({
+  path: blobPath({ owner: String(to.params.owner), name: String(to.params.name) }, POLICY_PATH),
+  query: to.query,
+  hash: to.hash,
+})
 
 // Account pages live under "/_/" and organization pages under "/:owner/-/": neither "_" nor "-" can be a
 // user, organization or repository name. The owner pattern excludes "_" so unknown "/_/..." paths reach
@@ -205,6 +212,7 @@ export const routes: RouteRecordRaw[] = [
         component: RepoBlobView,
         meta: { public: true, wide: true },
       },
+      { path: 'edit/:path(.+)', name: 'edit', component: RepoEditView, meta: { wide: true } },
       { path: 'locks', name: 'locks', component: RepoLocksView, meta: { public: true } },
       { path: 'history', name: 'history', component: RepoHistoryView, meta: { public: true } },
       {
@@ -224,7 +232,7 @@ export const routes: RouteRecordRaw[] = [
         component: RepoPullView,
         meta: { public: true, wide: tab === 'files' },
       })),
-      { path: 'policy', name: 'policy', component: RepoPolicyReadView, meta: { wide: true } },
+      { path: 'policy', redirect: policyRedirect },
       { path: 'insights', name: 'insights', component: RepoInsightsView, meta: { public: true } },
       ...['members', 'roles', 'audit'].map((section) => ({
         path: section,
@@ -239,12 +247,7 @@ export const routes: RouteRecordRaw[] = [
           { path: 'members', name: 'settings-members', component: RepoMembersView },
           { path: 'roles', name: 'settings-roles', component: RepoRolesView },
           { path: 'invites', redirect: settingsRedirect('members') },
-          {
-            path: 'policy',
-            name: 'settings-policy',
-            component: RepoPolicyView,
-            meta: { wide: true },
-          },
+          { path: 'policy', redirect: policyRedirect },
           { path: 'rules', name: 'settings-rules', component: RepoRulesView },
           { path: 'storage', name: 'settings-storage', component: RepoStorageView },
           { path: 'audit', name: 'settings-audit', component: RepoAuditView },

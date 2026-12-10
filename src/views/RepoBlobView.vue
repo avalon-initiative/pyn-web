@@ -24,10 +24,13 @@ import { REFRESH_MS, useRefresh } from '../state/refresh.state'
 import { toggled } from '../state/file-tree.state'
 import { useFileSearch } from '../state/file-search.state'
 import { refreshLockCount } from '../state/top-bar.state'
-import { ruleLine } from '../state/policy.state'
+import { EDIT_POLICY, POLICY_PATH, ruleLine } from '../state/policy.state'
+import { SYMLINK_MODE } from '../state/file-edit.state'
 import {
   PynBranchDialog,
   PynFileView,
+  PynViewAction,
+  PynViewSummary,
   ancestorFolders,
   contentUrl,
   entryAt,
@@ -36,10 +39,12 @@ import {
   folderParam,
   lineHash,
   blobPath,
+  encodeSegments,
   parentOf,
   parseLineHash,
   repoPath,
   treePath,
+  withBranch,
   VIEW_LIMIT,
   type FileBody,
   type LineRange,
@@ -59,9 +64,11 @@ const branch = useRefName()
 const entry = ref<TreeEntry | null>(null)
 // The commit of the entry's last change, the base a lock names; the library's entry type omits it.
 const baseCommit = ref<string | undefined>()
+const fileMode = ref<string | undefined>()
 const body = ref<FileBody | null>(null)
 const missing = ref(false)
 const rule = ref('')
+const policyWarning = ref('')
 const lines = computed(() => parseLineHash(route.hash))
 const now = ref(new Date())
 const { error, attempt } = useAction()
@@ -92,6 +99,18 @@ const lockable = computed(
 )
 // Giving a lock up stays possible while the owner is frozen.
 const releasable = computed(() => onBranch.value && permissions.value.includes('lock'))
+const editable = computed(
+  () =>
+    creatable.value &&
+    !repo.value?.restriction &&
+    fileMode.value !== SYMLINK_MODE &&
+    (path.value !== POLICY_PATH || permissions.value.includes(EDIT_POLICY)) &&
+    (entry.value?.mode !== 'exclusive' || permissions.value.includes('lock')),
+)
+const policyFile = computed(() => path.value === POLICY_PATH)
+const editHref = computed(() =>
+  withBranch(`${repoPath(target.value, 'edit')}/${encodeSegments(path.value)}`, branch.value),
+)
 const lockLimit = computed(() =>
   lockUsage(
     repo.value?.max_locks_per_user,
@@ -116,8 +135,10 @@ async function bodyFor(p: string, e: TreeEntry, b?: string): Promise<FileBody> {
 // The rule line is a convenience: a failed read shows none.
 async function loadRule(p: string) {
   try {
-    const { paths } = await fetchPolicy(target.value, [p])
-    if (p === path.value) rule.value = ruleLine(paths?.[0])
+    const { paths, warning } = await fetchPolicy(target.value, [p])
+    if (p !== path.value) return
+    rule.value = ruleLine(paths?.[0])
+    policyWarning.value = (p === POLICY_PATH && warning) || ''
   } catch {
     if (p === path.value) rule.value = ''
   }
@@ -145,6 +166,7 @@ function refresh() {
   return attempt(async () => {
     let found: TreeEntry | undefined
     let commit: string | undefined
+    let modeBits: string | undefined
     try {
       const tree = await loadFolder(parent, b)
       const hit = entryAt(tree.entries, p)
@@ -153,7 +175,9 @@ function refresh() {
         return
       }
       found = hit ?? undefined
-      commit = tree.entries.find((e) => e === hit)?.last_change?.commit
+      const last = tree.entries.find((e) => e === hit)?.last_change
+      commit = last?.commit
+      modeBits = last?.file_mode
     } catch (e) {
       if (viewing?.fail(e)) return
       if (!(e instanceof ApiError && e.code === 'path_not_found')) throw e
@@ -162,6 +186,7 @@ function refresh() {
     missing.value = !found
     entry.value = found ?? null
     baseCommit.value = commit
+    fileMode.value = modeBits
     if (!found) return
     if (rulePath !== p) {
       rulePath = p
@@ -185,9 +210,11 @@ watch(branch, () => {
 watch([path, branch], () => {
   entry.value = null
   baseCommit.value = undefined
+  fileMode.value = undefined
   body.value = null
   missing.value = false
   rule.value = ''
+  policyWarning.value = ''
   rulePath = null
   loadedRevision = null
   void poll.run()
@@ -252,6 +279,13 @@ onMounted(() => void poll.run())
 
 <template>
   <PynViewError v-if="error">{{ error }}</PynViewError>
+  <PynViewSummary v-if="policyWarning" data-policy-warning>{{ policyWarning }}</PynViewSummary>
+  <PynViewSummary v-if="missing && policyFile" data-no-policy>
+    This repository has no policy file yet.
+    <PynViewAction v-if="creatable && permissions.includes(EDIT_POLICY)" :href="editHref" primary>
+      Create the policy file
+    </PynViewAction>
+  </PynViewSummary>
   <PynFileView
     :owner="target.owner"
     :name="target.name"
@@ -266,6 +300,7 @@ onMounted(() => void poll.run())
     :lines="lines"
     :lockable="lockable"
     :releasable="releasable"
+    :editable="editable"
     :lock-limit="lockLimit"
     :tree="tree"
     :expanded="expanded"
@@ -279,6 +314,7 @@ onMounted(() => void poll.run())
     @select-lines="selectLines"
     @lock="lock"
     @release="release"
+    @edit="router.push(editHref)"
     @toggle-folder="toggleFolder"
     @search="search"
     @open="open"

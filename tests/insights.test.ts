@@ -72,11 +72,11 @@ describe('Insights tab', () => {
     expect(route.meta.public).toBe(true)
   })
 
-  it('sits after Policy in the repository tabs', async () => {
+  it('sits after History in the repository tabs', async () => {
     const { w } = await open()
     const shell = w.findComponent(PynRepoShell)
     const labels = shell.props('tabs')!.map((t: { label: string }) => t.label)
-    expect(labels.slice(-2)).toEqual(['Policy', 'Insights'])
+    expect(labels.slice(-2)).toEqual(['History', 'Insights'])
     expect(shell.props('current')).toBe('insights')
   })
 

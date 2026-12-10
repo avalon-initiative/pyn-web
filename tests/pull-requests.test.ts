@@ -29,7 +29,7 @@ import {
   toPullSummary,
   withPullStatus,
 } from '../src/state/pull.state'
-import { withPolicyTabs } from '../src/state/repo-tabs.state'
+import { withRepoTabs } from '../src/state/repo-tabs.state'
 import type { ServerDiffFile, ServerDiffHunk } from '../src/types/pull.types'
 import { resetPreferences } from '../src/state/preferences.state'
 import { fetchPreferences } from '../src/api/preferences'
@@ -303,7 +303,7 @@ describe('viewed marks', () => {
 
 describe('repository tabs', () => {
   it('puts Pull requests after Code', () => {
-    const tabs = withPolicyTabs([
+    const tabs = withRepoTabs([
       { section: '', label: 'Code' },
       { section: 'locks', label: 'Locks' },
     ])

@@ -1,6 +1,6 @@
 ---
 title: 'A repository'
-description: 'Browsing files, branches, tags and history, the Policy tab, and the Insights tab.'
+description: 'Browsing and editing files, branches, tags and history, the policy file, and the Insights tab.'
 audience: user
 ---
 
@@ -10,7 +10,7 @@ A repository page opens on its files. The header shows the name, its visibility,
 long a lock lasts), your role, and Watch, Fork and Star buttons. Watch has three levels: all activity, locks only, or
 ignore.
 
-The tabs below are **Code**, **Pull requests**, **Locks**, **Branches**, **History**, **Policy** and
+The tabs below are **Code**, **Pull requests**, **Locks**, **Branches**, **History** and
 **Insights**, plus **Settings** when you may manage the repository. Pull requests and Locks show how many are open or held. When
 someone holds a lock, a yellow strip under the tabs names them, with a link to the [Locks tab](locks.md).
 
@@ -41,6 +41,20 @@ with the files it changes.
 See [browsing a repository](https://docs.pynlab.cloud/server/latest/concepts/browsing) for what the listing and
 summary contain.
 
+## Editing a file
+
+On a branch, a text file of up to 1 MiB has a pencil in its file bar if your role may commit. Change the text, choose
+**Commit changes**, enter a message and commit to the branch, or to a new branch with a pull request. Images, other
+binary files, larger files and symbolic links have no pencil.
+
+- An exclusive file is locked for you when the editor opens, and committing releases the lock. Cancelling or leaving the
+  page releases a lock the editor took; one you already held is left alone. Closing or reloading the browser tab
+  releases nothing: release the lock from the file, or let the lease run out.
+- A file someone else has locked cannot be edited, and the pencil says who holds it.
+- Where the default branch needs an approving review, only a new branch and pull request are offered.
+- If someone commits the file while you edit it, your commit is refused and you can reload the latest version, which
+  replaces your edits.
+
 ## Branches and tags
 
 The **Branches** tab lists branches by view: yours, active, stale and all. With write access you can create, rename
@@ -62,16 +76,13 @@ matches a folder), by author, or by a time range; open a file's history from the
 narrows to that path. A commit's hash opens the commit with its changes, and each entry also links to the repository,
 or the file, as it was at that commit.
 
-## Policy
+## The policy file
 
-The **Policy** tab shows which paths are shared and which are exclusive: the default mode and each rule's pattern,
-mode and comment, read from `.pyn/pyn.toml` on the default branch. It names the commit that set the current policy,
-with a link to the history of the policy file. Anyone who can read the repository can see it; people allowed to edit
-the policy get an edit link to the policy settings page.
-
-![The Policy tab: default mode Shared, and two rules making models/ and audio/ exclusive.](../images/repo-policy.png)
-
-_The Policy tab: everything is shared except the paths the rules make exclusive._
+Which paths are shared and which are exclusive is set in `.pyn/pyn.toml` on the default branch. Open it under `.pyn/`
+to read it; a warning above the file says when the server cannot use it. People who may edit the policy change it like
+any other file, and the **Preview** tab shows what the change would do before it can be committed. A repository without
+the file offers **Create the policy file** at that address; **Policy** in the repository's settings and `g` `p` lead
+there.
 
 What the modes mean and what the server enforces:
 [shared and exclusive paths](https://docs.pynlab.cloud/server/latest/concepts/shared-and-exclusive). The file format:
@@ -96,7 +107,7 @@ _The Insights tab._
 ## Settings
 
 People who manage the repository see **Settings**: the general settings, collaborators and teams (with invitations),
-roles, the policy editor, rules, storage, and the audit log. Which pages appear depends on your role; see
+roles, a link to the policy file, rules, storage, and the audit log. Which pages appear depends on your role; see
 [access](https://docs.pynlab.cloud/server/latest/concepts/access).
 
 The general settings page has **Default branch** under **Branches**, for the owner. Another branch can take over only
