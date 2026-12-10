@@ -13,7 +13,7 @@ import { createRepo } from '../api/repos'
 import { refreshRepos } from '../state/session-data.state'
 import { useAction } from '../state/action.state'
 import { sessionKey } from '../state/context.state'
-import { canonicalName, describeRepoNameError } from '../state/name.state'
+import { canonicalName, describeRepoNameError, useRepoNameCheck } from '../state/name.state'
 import { suggestRepoName } from '../state/repo-suggestion.state'
 
 const user = inject(sessionKey)!.user
@@ -30,8 +30,7 @@ const requested = computed(() => {
   return typeof q === 'string' && owners.value.includes(q) ? q : ''
 })
 const owner = computed(() => chosen.value || requested.value || user.value)
-const typed = ref('')
-const nameCanonical = computed(() => (typed.value.trim() ? canonicalName(typed.value) : ''))
+const { typed, nameMessage, nameCanonical } = useRepoNameCheck()
 const sent = ref('')
 const { busy, error, attempt } = useAction(true, (e) =>
   describeRepoNameError(e, owner.value, sent.value),
@@ -66,6 +65,7 @@ const create = (settings: RepoSettings) => {
     :busy="busy"
     :error="error"
     :name-canonical="nameCanonical"
+    :name-message="nameMessage"
     cancel-href="/"
     @name-input="typed = $event"
     @update:owner="chosen = $event"

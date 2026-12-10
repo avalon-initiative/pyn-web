@@ -80,6 +80,7 @@ describe('repository locks page', () => {
     await flushPromises()
     const force = calls.find((c) => c.url.endsWith('/force-unlock'))!
     expect(JSON.parse(force.body!)).toEqual({ path: 'b.umap', reason: 'left the studio' })
+    expect(calls.filter((c) => c.url.endsWith('/me/locks/summary'))).toHaveLength(2)
   })
 
   it('turns on bulk selection and releases each chosen lock once, reporting failures per row', async () => {

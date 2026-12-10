@@ -23,6 +23,7 @@ import { useHashScroll } from '../state/hash.state'
 import { REFRESH_MS, useRefresh } from '../state/refresh.state'
 import { toggled } from '../state/file-tree.state'
 import { useFileSearch } from '../state/file-search.state'
+import { refreshLockCount } from '../state/top-bar.state'
 import { ruleLine } from '../state/policy.state'
 import {
   PynBranchDialog,
@@ -214,6 +215,7 @@ const changeLock = (change: () => Promise<unknown>) =>
     } finally {
       await poll.run()
       await syncLock(path.value)
+      void refreshLockCount()
     }
   })
 

@@ -1,6 +1,7 @@
 import { PynSessionList, PynTopBar, PynViewError } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ACCESS_CHANNEL } from '../src/state/acting.state'
 import { clearPrivateStorage } from '../src/state/sign-out.state'
 import { json, stubFetch } from './helpers/http'
 import { mountApp } from './helpers/app'
@@ -118,6 +119,72 @@ describe('sign-out', () => {
     expect(calls).toContain('DELETE /v1/me/sessions')
     expect(kept()).toEqual(['pyn.remembered-user', 'pyn.diff-layout', 'pyn-theme'])
     expect(reloadAt).toHaveBeenCalledWith('/login')
+    w.unmount()
+  })
+})
+
+describe('a build with a signed-out home page', () => {
+  const home = { component: { render: () => null } }
+  const open = async (path: string) => {
+    const { w } = await mountApp(path, document.body, { home })
+    await flushPromises()
+    return w
+  }
+
+  it('signs out to the sign-in page, from the account menu and from everywhere', async () => {
+    const menu = await open('/_/settings/keys')
+    menu.findComponent(PynTopBar).vm.$emit('signOut')
+    await flushPromises()
+    expect(reloadAt).toHaveBeenLastCalledWith('/login')
+    menu.unmount()
+
+    const all = await open('/_/settings/security')
+    all.findComponent(PynSessionList).vm.$emit('end-all')
+    await flushPromises()
+    expect(reloadAt).toHaveBeenCalledTimes(2)
+    expect(reloadAt).toHaveBeenLastCalledWith('/login')
+    all.unmount()
+  })
+
+  const fromOtherTab = async (message: string) => {
+    const other = new BroadcastChannel(ACCESS_CHANNEL)
+    other.postMessage(message)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    other.close()
+    await flushPromises()
+  }
+
+  it('sends a signed-in tab to sign-in when another tab signs out', async () => {
+    const w = await open('/platform')
+    await fromOtherTab('signed-out')
+    expect(reloadAt).toHaveBeenCalledWith('/login')
+    w.unmount()
+  })
+
+  it('reloads in place on another identity change, or when it was signed out already', async () => {
+    const w = await open('/platform')
+    await fromOtherTab('changed')
+    expect(reloadAt).toHaveBeenLastCalledWith(window.location.href)
+    w.unmount()
+
+    sessionStatus = 401
+    const visitor = await open('/')
+    await fromOtherTab('signed-out')
+    expect(reloadAt).toHaveBeenCalledTimes(2)
+    expect(reloadAt).toHaveBeenLastCalledWith(window.location.href)
+    visitor.unmount()
+  })
+
+  it('tells the other tabs it was a sign-out', async () => {
+    const heard = vi.fn()
+    const other = new BroadcastChannel(ACCESS_CHANNEL)
+    other.onmessage = (e) => heard(e.data)
+    const w = await open('/_/settings/keys')
+    w.findComponent(PynTopBar).vm.$emit('signOut')
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    other.close()
+    expect(heard.mock.calls).toEqual([['signed-out']])
     w.unmount()
   })
 })

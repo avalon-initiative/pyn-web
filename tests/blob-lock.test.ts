@@ -5,6 +5,7 @@ import { ref } from 'vue'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { repoKey, sessionKey } from '../src/state/context.state'
+import { resetTopBar, useTopBar } from '../src/state/top-bar.state'
 import RepoBlobView from '../src/views/RepoBlobView.vue'
 import { jsonLater as json, stubFetch } from './helpers/http'
 
@@ -49,6 +50,8 @@ async function open(
     if (url.endsWith('/checkout')) return lockReply()
     if (url.endsWith('/release'))
       return shared.releaseReply?.() ?? Promise.resolve(new Response(null, { status: 204 }))
+    if (url.endsWith('/me/locks/summary'))
+      return json({ held: (shared.live ?? []).length, expiring_within_hour: 0 })
     if (url.endsWith('/locks/summary')) return json({ live: (shared.live ?? []).length })
     if (url.includes('/locks?path='))
       return json({
@@ -180,6 +183,20 @@ describe('file view releasing', () => {
     expect(await releasable(['read', 'lock'], false, undefined, undefined, { tag: true })).toBe(
       false,
     )
+  })
+
+  it('updates the top bar count after locking and releasing', async () => {
+    resetTopBar()
+    const live = [mine]
+    const { w } = await open(['read', 'lock'], false, undefined, undefined, { live })
+    const { locksHeld } = useTopBar()
+    w.findComponent(PynFileView).vm.$emit('lock')
+    await flushPromises()
+    expect(locksHeld.value).toBe(1)
+    live.length = 0
+    w.findComponent(PynFileView).vm.$emit('release')
+    await flushPromises()
+    expect(locksHeld.value).toBe(0)
   })
 
   it('releases the file, then rereads it and its lock', async () => {
