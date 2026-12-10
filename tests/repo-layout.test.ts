@@ -175,6 +175,7 @@ describe('shell on repository and dashboard routes', () => {
       'Branches',
       'History',
       'Policy',
+      'Insights',
     ])
     expect(shell.text()).toContain('8h leases')
     expect(shell.text()).toContain('your role')

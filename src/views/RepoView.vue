@@ -297,7 +297,7 @@ const tabs = computed(() =>
   withPolicyTabs(
     repoShellTabs(permissions.value, isRepoOwner(owner.value, user.value, org.value), {
       serverAdmin: admin.value,
-      insights: false,
+      insights: true,
     }),
   ),
 )

@@ -1,5 +1,4 @@
 import {
-  PynActivity,
   PynBranchBar,
   PynEmptyState,
   PynOrgList,
@@ -281,18 +280,6 @@ describe('repository with no files yet', () => {
     const ssh = setup.findAll('[role=tab]').find((t) => t.text() === 'SSH')!
     await ssh.trigger('click')
     expect(setup.find('[data-ssh-unsupported]').exists()).toBe(true)
-  })
-
-  it('caps the recent activity at five items', async () => {
-    const activity = Array.from({ length: 8 }, (_, i) => ({
-      id: i,
-      at: '2026-10-08T10:00:00Z',
-      actor: 'jamie',
-      action: 'checkin',
-      path: `f${i}`,
-    }))
-    const w = await open([entry('a', 'file')], '', { activity })
-    expect(w.findComponent(PynActivity).findAll('li')).toHaveLength(5)
   })
 
   it('calls a completely empty root empty', async () => {

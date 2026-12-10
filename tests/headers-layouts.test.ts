@@ -163,16 +163,14 @@ describe('overview Branches panel', () => {
     expect(w.text()).toContain('Branches')
   })
 
-  it('hides the rail Branches panel and keeps the link to the branches page', async () => {
+  it('keeps the link to the branches page and passes every branch', async () => {
     const many = ['a', 'b', 'c', 'd', 'e', 'f'].map((n, i) =>
       branch(n, `2026-10-0${i + 1}T10:00:00Z`),
     )
     many.push(branch('main', '2026-09-01T10:00:00Z', true))
     const { w } = await open('/acme/game', { branches: many })
     const landing = w.findComponent(PynRepoLanding)
-    expect(landing.props('hideRailBranches')).toBe(true)
     expect(landing.props('branchesHref')).toBe('/acme/game/branches')
-    expect(landing.props('railBranches')).toBeUndefined()
     expect(landing.props('branches')).toHaveLength(7)
   })
 
@@ -180,38 +178,8 @@ describe('overview Branches panel', () => {
     const { w } = await open('/acme/game')
     const landing = w.findComponent(PynRepoLanding)
     expect(landing.props('goToFile')).toBe(true)
-    expect(landing.props('about')).toEqual({
-      description: null,
-      links: [],
-      topics: [],
-      stars: 0,
-      watching: 0,
-      forks: 0,
-      languages: [],
-      canEdit: false,
-    })
     expect(landing.props('downloadZip')).toBe(true)
     expect(landing.props('sshUrl')).toBeUndefined()
-  })
-
-  it('fills About from the repository description, links, topics, forks and languages', async () => {
-    const { w } = await open('/acme/game', {
-      repo: {
-        ...repo,
-        description: 'A castle game',
-        links: [{ name: 'Site', url: 'https://castle.example' }],
-        topics: ['game', 'castle'],
-        fork_count: 3,
-        languages: [{ name: 'Rust', bytes: 900 }],
-      },
-    })
-    expect(w.findComponent(PynRepoLanding).props('about')).toMatchObject({
-      description: 'A castle game',
-      links: [{ name: 'Site', url: 'https://castle.example' }],
-      topics: ['game', 'castle'],
-      forks: 3,
-      languages: [{ name: 'Rust', bytes: 900 }],
-    })
   })
 
   it('adds ahead and behind for the compared branch only', async () => {

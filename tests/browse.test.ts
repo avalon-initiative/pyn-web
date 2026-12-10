@@ -138,12 +138,11 @@ describe('PynRepoLanding', () => {
       props: { repo, path: '', listing: rootListing, summary, me: 'jamie', now, ...props },
     })
 
-  it('composes the table, rail and checkout explainer', () => {
+  it('composes the table and branch bar without a side column', () => {
     const w = landing()
     expect(w.findAll('tbody tr')).toHaveLength(rootEntries.length)
-    expect(w.text()).toContain('Repository details')
-    expect(w.text()).toContain('Locked files')
-    expect(w.text()).toContain('Recent activity')
+    for (const heading of ['Repository details', 'Locked files', 'Recent activity'])
+      expect(w.text()).not.toContain(heading)
     expect(w.text()).toContain('main')
   })
 
