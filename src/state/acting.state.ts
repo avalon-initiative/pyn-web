@@ -46,11 +46,12 @@ export const ACCESS_CHANNEL = 'pyn.access-session'
 const channel =
   typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(ACCESS_CHANNEL)
 
-/** Tells the other tabs that the browser's identity changed. */
-export const announceAccessChange = () => channel?.postMessage('changed')
+/** Tells the other tabs that the browser's identity changed, and whether by signing out. */
+export const announceAccessChange = (signedOut = false) =>
+  channel?.postMessage(signedOut ? 'signed-out' : 'changed')
 
-export function onAccessChange(handler: (() => void) | null) {
-  if (channel) channel.onmessage = handler
+export function onAccessChange(handler: ((signedOut: boolean) => void) | null) {
+  if (channel) channel.onmessage = handler && ((e) => handler(e.data === 'signed-out'))
 }
 
 /** Calls `changed` when `GET /v1/me` reports no session, or another account or access session than the

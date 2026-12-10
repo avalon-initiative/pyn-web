@@ -80,6 +80,7 @@ signed-out visit to a page that needs an account goes to `/login?return_to=<path
 `return_to` is honoured only for a same-origin path (no `//host`, scheme, backslash or control character), else sign-in
 lands on `/`. A signed-in visit to `/login` goes to `return_to` or `/`. `signInHref(path)` builds the address.
 
+Signing out always lands on `/login`, not on `home`.
 Without `home`, a signed-out visit to `/` goes to `/login`. Public repository, profile and explore pages stay open
 signed out unless the server is private. `/platform` and `/about`, the pages about pyn itself, are open to everyone on any server
 and make no API call.
