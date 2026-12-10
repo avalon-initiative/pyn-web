@@ -322,7 +322,7 @@ async function mountAt(
   url: string,
   component: typeof RepoPullView | typeof RepoPullsView,
   reply: Reply,
-  opts: { permissions?: string[]; user?: string } = {},
+  opts: { permissions?: string[]; user?: string; attach?: boolean } = {},
 ) {
   const calls: { url: string; method: string; body?: unknown }[] = []
   stubFetch((u: string, init?: RequestInit) => {
@@ -339,6 +339,7 @@ async function mountAt(
   const reloadBranches = vi.fn(() => Promise.resolve())
   const name = ref('game')
   const w = mount(component, {
+    attachTo: opts.attach ? document.body : undefined,
     global: {
       plugins: [router],
       provide: {
@@ -506,6 +507,7 @@ describe('pull request page', () => {
       '/v1/repos/acme/game/pulls/7/threads',
       '/v1/repos/acme/game/pulls/7/reviewer-candidates?limit=200',
       '/v1/repos/acme/game/pulls/7/events?limit=100',
+      '/v1/repos/acme/game/pulls/7/diff',
     ])
   })
 
@@ -961,8 +963,9 @@ describe('pull request page', () => {
       actor: who('al'),
       at: '2026-11-01T12:00:00Z',
       review_state: 'approve',
+      review: 4,
     } as never)
-    expect(e).toMatchObject({ kind: 'reviewed', review_state: 'approve' })
+    expect(e).toMatchObject({ kind: 'reviewed', review_state: 'approve', review: 4 })
   })
 
   it('offers reviewers with checkin, not the author', () => {
@@ -976,6 +979,95 @@ describe('pull request page', () => {
       { role: 'writer', permissions: ['read', 'checkin'] },
     ]
     expect(reviewerCandidates(members, roles, 'bob')).toEqual(['al'])
+  })
+
+  const reviewed = {
+    id: '2',
+    kind: 'reviewed',
+    actor: who('al'),
+    at: '2026-11-01T12:00:00Z',
+    review_state: 'comment',
+    review: 3,
+    body: 'Two things',
+  }
+  const reviewThread = thread({
+    comments: [
+      { id: 50, author: who('al'), body: 'Why?', created_at: '2026-11-01T12:00:00Z', review: 3 },
+    ],
+  })
+
+  it("lists a review's line comments with their diff lines on the overview", async () => {
+    const { w } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u) =>
+        u.includes('/events?') ? [reviewed] : u.endsWith('/threads') ? [reviewThread] : undefined,
+      ),
+    )
+    const comment = w.find('[data-line-comment]')
+    expect(comment.text()).toContain('Why?')
+    expect(comment.find('[data-context]').text()).toContain('new')
+    expect(comment.find('a').attributes('href')).toBe('/acme/game/pulls/7/files#thread-5')
+  })
+
+  it('reloads the events and the threads after a review from the overview', async () => {
+    let sent = false
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u, init) => {
+        if (u.endsWith('/reviews') && init?.method === 'POST') {
+          sent = true
+          return { id: 3 }
+        }
+        if (u.includes('/events?')) return sent ? [reviewed] : []
+        if (u.endsWith('/threads')) return sent ? [reviewThread] : []
+        return undefined
+      }),
+    )
+    w.findComponent(PynPullRequestPage).vm.$emit('review', { state: 'comment', body: 'Two things' })
+    await flushPromises()
+    expect(w.find('[data-line-comment]').text()).toContain('Why?')
+    expect(calls.filter((c) => c.url.endsWith('/diff'))).toHaveLength(1)
+  })
+
+  it('shares one diff request between the overview and Files changed', async () => {
+    const { calls, router } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u) => (u.endsWith('/diff') ? new Promise<Response>(() => {}) : undefined)),
+    )
+    await router.push('/acme/game/pulls/7/files')
+    await flushPromises()
+    expect(calls.filter((c) => c.url.endsWith('/diff'))).toHaveLength(1)
+  })
+
+  it('scrolls to the linked thread once the diff and the threads have loaded', async () => {
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id)
+    }
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -100, 0, 0))
+    let release = () => {}
+    const { w } = await mountAt(
+      '/acme/game/pulls/7/files#thread-5',
+      RepoPullView,
+      routes(detail(), (u) =>
+        u.endsWith('/threads')
+          ? new Promise<Response>((done) => {
+              release = () => done(new Response(JSON.stringify([reviewThread])))
+            })
+          : undefined,
+      ),
+      { attach: true },
+    )
+    expect(scrolled).toEqual([])
+    release()
+    await flushPromises()
+    expect(scrolled).toEqual(['thread-5'])
+    w.unmount()
+    vi.mocked(Element.prototype.getBoundingClientRect).mockRestore()
+    delete (Element.prototype as Partial<Element>).scrollIntoView
   })
 
   it('submits a review with the pending line comments and the head it saw', async () => {

@@ -34,6 +34,7 @@ import {
 } from '../api/pulls'
 import { forceUnlock, allMembers, listRoles } from '../api/repos'
 import { repoKey, sessionKey } from '../state/context.state'
+import { useHashScroll } from '../state/hash.state'
 import { commentOrder } from '../state/preferences.state'
 import { usePullPage } from '../state/pull-page.state'
 
@@ -67,6 +68,7 @@ const {
   setViewed,
   onExpand,
   lineDraft,
+  threads,
   threadsLoad,
   discussion,
   onLineComment,
@@ -139,6 +141,9 @@ const {
 })
 
 const pageError = computed(() => page.error.value || undefined)
+
+// A link to a line comment lands on its thread once both the diff and the threads are drawn.
+useHashScroll(() => tab.value === 'files' && !!diff.value && !!threads.value)
 </script>
 
 <template>

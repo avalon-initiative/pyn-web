@@ -9,6 +9,7 @@ import type {
 } from '@avalon-initiative/pyn-common-ui'
 import type { RefKind, TagOption } from '@avalon-initiative/pyn-common-ui'
 import type { ReadRef, RepoDetails } from '../types/repo.types'
+import type { useContributorCommits } from './contributors.state'
 
 export interface SessionContext {
   user: Ref<string>
@@ -77,6 +78,8 @@ export interface RepoContext {
   /** The owner's picture, which stands in for a missing icon; null until read or without one. */
   ownerAvatar?: Readonly<Ref<string | null>>
   reload: () => Promise<void>
+  /** The default branch's recent commits, for the Code page's Contributors. */
+  contributors?: ReturnType<typeof useContributorCommits>
 }
 
 /** Opens the command palette, optionally with text typed in, or as a finder over loaded files. */

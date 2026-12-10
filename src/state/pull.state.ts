@@ -74,6 +74,7 @@ export const toPullEvent = (e: ServerPullEvent): PullEvent => ({
   at: e.at,
   body: e.body ?? undefined,
   review_state: e.review_state,
+  review: e.review,
   subject: e.subject,
 })
 

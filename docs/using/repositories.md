@@ -20,6 +20,10 @@ someone holds a lock, a yellow strip under the tabs names them, with a link to t
 - **Go to file** searches every file on the branch or tag in view by name or path, and opens the one you pick.
 - **Code** gives the address to clone with (`pyn clone …`) and a ZIP download of the branch.
 - The listing shows each file or folder with its last change. The page refreshes itself every 15 seconds while its tab is showing, pauses in a background tab, refreshes once when you come back, and waits longer after a failed refresh.
+- The side column has the description, links, topics and star, watch and fork counts, then the five newest locks,
+  the contributors and the languages. People who may change the repository's general settings can edit the
+  description, links and topics there. Contributors are those of the default branch over the last 12 weeks, counted
+  from its newest 200 commits of that time; the page says when some are left out.
 - A `README` in the folder is rendered below the listing.
 
 Open a file to read it: text with line numbers (click a number to link to a line or a range), images shown inline,
@@ -73,13 +77,13 @@ What the modes mean and what the server enforces:
 
 The **Insights** tab is an overview of the default branch:
 
-- The side column has the description, links, topics, languages and star, watch and fork counts, and the repository
-  details: counts of exclusive and shared files, the lease length and the lock limit. People who may change the
-  repository's general settings can edit the description, links and topics there.
+- The headline numbers of the repository.
 - **Commits** per week over the last 12 weeks, and who made them. Only the newest 2000 commits of that time are
   counted; the page says when some are left out.
 - **Storage**: what the repository stores, LFS included, against its cap.
-- **Locked files** with who holds each one, and the recent activity.
+- **Locked files** with who holds each one.
+- The repository details: counts of exclusive and shared files, the lease length and the lock limit.
+- The five newest entries of the recent activity.
 
 ## Settings
 

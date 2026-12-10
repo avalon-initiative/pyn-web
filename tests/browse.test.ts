@@ -138,10 +138,11 @@ describe('PynRepoLanding', () => {
       props: { repo, path: '', listing: rootListing, summary, me: 'jamie', now, ...props },
     })
 
-  it('composes the table and branch bar without a side column', () => {
+  it('composes the table and branch bar, with locks beside them', () => {
     const w = landing()
     expect(w.findAll('tbody tr')).toHaveLength(rootEntries.length)
-    for (const heading of ['Repository details', 'Locked files', 'Recent activity'])
+    expect(w.text()).toContain('Locked files')
+    for (const heading of ['Repository details', 'Recent activity'])
       expect(w.text()).not.toContain(heading)
     expect(w.text()).toContain('main')
   })
