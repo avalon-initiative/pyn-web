@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ApiError, describeError } from '../api/client'
 import { NAME_RULES } from '../types/name.types'
 
@@ -27,6 +27,31 @@ export function useNameCheck() {
     nameCanonical.value = name.trim() && !nameMessage.value ? canonicalName(name) : ''
   }
   return { nameMessage, nameCanonical, checkName }
+}
+
+const REPO_NAME_MAX = 100
+const REPO_NAME_RULE = 'Use letters, digits, "-", "_" or ".".'
+
+/** The server's repository name rule applied to what is typed; '' when it passes or nothing is typed. */
+export function repoNameProblem(name: string): string {
+  const canonical = canonicalName(name)
+  if (!name) return ''
+  const bad = /[^a-z0-9_.-]/u.exec(canonical)?.[0]
+  if (bad) return `"${bad}" is not allowed. ${REPO_NAME_RULE}`
+  if (!/^[a-z0-9]/.test(canonical)) return 'A name starts with a letter or digit.'
+  if (canonical.endsWith('.')) return 'A name cannot end with ".".'
+  if (canonical.length > REPO_NAME_MAX) return `A name has at most ${REPO_NAME_MAX} characters.`
+  return ''
+}
+
+/** The live check of a repository name field: its message, and the preview shown only for a valid name. */
+export function useRepoNameCheck() {
+  const typed = ref('')
+  const nameMessage = computed(() => repoNameProblem(typed.value))
+  const nameCanonical = computed(() =>
+    typed.value && !nameMessage.value ? canonicalName(typed.value) : '',
+  )
+  return { typed, nameMessage, nameCanonical }
 }
 
 /** Words `user_exists` against the canonical name that was sent; other errors as usual. */
