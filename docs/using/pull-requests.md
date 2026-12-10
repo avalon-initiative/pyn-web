@@ -48,6 +48,8 @@ picking new ones by name needs permission to manage collaborators too.
   holds it as pending until you submit the review. Replies and resolving threads happen inline.
 - **Review changes** (on the Overview and on Files changed) finishes a review: **Comment**, **Approve** or **Request
   changes**. Approving and requesting changes need the checkin permission, and an author cannot approve their own pull request.
+- On the Overview, a review lists the line comments submitted with it, each with a few lines of the diff and a link
+  to its thread on **Files changed**.
 - People who manage roles can dismiss a review.
 
 Below its status, the merge box tracks resolved comment threads and approvals.

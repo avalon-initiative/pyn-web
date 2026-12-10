@@ -130,7 +130,9 @@ export function usePullPage(opts: {
         const list = (await api.pullCommits(t, n)).map((c) => toPullCommit(c, t))
         if (!stale()) commits.value = list
       })
-    if (tab.value === 'files' && !diff.value) await changes.loadFiles(t, n)
+    // The Overview shows a review's line comments with their diff lines.
+    if ((tab.value === 'files' || tab.value === 'overview') && !diff.value)
+      await changes.loadFiles(t, n)
   }
 
   // Everything the page shows may have moved after a state change.
@@ -138,7 +140,7 @@ export function usePullPage(opts: {
     server.value = p
     events.value = null
     commits.value = null
-    diff.value = null
+    changes.drop()
     threads.value = null
     await loadTab()
   }

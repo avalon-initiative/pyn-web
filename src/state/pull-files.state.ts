@@ -29,13 +29,28 @@ export function usePullFiles(opts: {
   const filesAction = scope.action()
   const expand = scope.action()
 
-  const loadFiles = (t: RepoRef, n: number) =>
-    scope.forPull(filesAction, async (stale) => {
-      const d = await api.pullDiff(t, n)
-      if (stale()) return
-      diff.value = d
-      viewed.value = viewedPaths(readViewed(viewedKey.value), d.files)
-    })
+  // The Overview and Files changed tabs share the request in flight.
+  let loading: Promise<boolean> | null = null
+  function loadFiles(t: RepoRef, n: number) {
+    if (loading) return loading
+    const made: Promise<boolean> = scope
+      .forPull(filesAction, async (stale) => {
+        const d = await api.pullDiff(t, n)
+        if (stale()) return
+        diff.value = d
+        viewed.value = viewedPaths(readViewed(viewedKey.value), d.files)
+      })
+      .finally(() => {
+        if (loading === made) loading = null
+      })
+    return (loading = made)
+  }
+
+  /** Forgets the diff, so the next load reads it again. */
+  function drop() {
+    loading = null
+    diff.value = null
+  }
 
   function setViewed(paths: string[]) {
     viewed.value = paths
@@ -49,7 +64,7 @@ export function usePullFiles(opts: {
   )
 
   function reset() {
-    diff.value = null
+    drop()
     viewed.value = []
     filter.value = ''
   }
@@ -63,6 +78,7 @@ export function usePullFiles(opts: {
     filesAction,
     expand,
     loadFiles,
+    drop,
     setViewed,
     onExpand,
     reset,
