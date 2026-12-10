@@ -112,6 +112,11 @@ full example are in [docs/extending.md](https://docs.pynlab.cloud/web/latest/ext
 From a checkout, `make pack` builds `lib/` and produces the tarball without publishing, and `make smoke-package` builds a
 minimal composing app against it.
 
+## Contributing
+
+Not sure where to start? The [PYN Contributor Board](https://github.com/orgs/avalon-initiative/projects/4) lists the open work across all public PYN
+repositories. Begin with its [good first issues](https://github.com/orgs/avalon-initiative/projects/4/views/1), and comment `/claim` on an issue to reserve it.
+
 ## License
 
 Apache-2.0.
