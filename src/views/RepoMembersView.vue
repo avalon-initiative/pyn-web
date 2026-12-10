@@ -7,7 +7,9 @@ import {
   type Member,
   type NewUser,
   type RepoTeam,
+  type RoleGrant,
   type TeamInfo,
+  PynConfirmDialog,
   PynLoading,
   PynRepoCollaborators,
   PynViewError,
@@ -30,17 +32,28 @@ import {
   setBaseRole,
   setMember,
 } from '../api/repos'
+import { ApiError } from '../api/client'
+import { fetchRegistration } from '../api/auth'
+import { accessWarning, type AccessChange, type AccessWarning } from '../state/access-change.state'
+import { canonicalName } from '../state/name.state'
 import { listTeams, listRepoTeams, removeRepoTeam, setRepoTeam } from '../api/teams'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { isRepoOwner } from '../state/repo-access.state'
 
 const PAGE_SIZE = 30
-const { target, repo, permissions, org, frozen } = inject(repoKey)!
-const { user } = inject(sessionKey)!
+const { target, repo, permissions, org, frozen, reload } = inject(repoKey)!
+const { user, admin } = inject(sessionKey)!
 const router = useRouter()
 const members = ref<Member[]>([])
-const roles = ref<string[]>([])
+const grants = ref<RoleGrant[]>([])
+const roles = computed(() => grants.value.map((g) => g.role))
+// A change shows in its select at once; one that needs a confirmation waits in the dialog.
+const pending = ref<AccessChange>()
+const warning = ref<AccessWarning | null>(null)
+let afterChange: (() => void) | undefined
+const unknownPerson = ref('')
+const canCreateAccount = ref(false)
 const baseRole = ref<string | null>()
 const granted = ref<RepoTeam[]>([])
 const orgTeams = ref<TeamInfo[]>([])
@@ -67,7 +80,7 @@ const isOwner = computed(() => isRepoOwner(target.value.owner, user.value, org.v
 
 async function load() {
   members.value = await allMembers(target.value)
-  roles.value = (await listRoles(target.value)).map((g) => g.role)
+  grants.value = await listRoles(target.value)
   invites.value = await listInvites(target.value)
   if (!showTeams.value) return
   baseRole.value = await getBaseRole(target.value)
@@ -78,7 +91,11 @@ async function load() {
 const direct = (m: Member) => m.source === 'direct'
 const allRows = computed<Record<AccessTab, AccessRow[]>>(() => {
   const person = (list: Member[]): AccessRow[] =>
-    personGrantees(list).map((g) => ({ ...g, kind: 'person' }))
+    personGrantees(list).map((g) => ({
+      ...g,
+      kind: 'person',
+      owner: !org.value && g.name === target.value.owner,
+    }))
   const team: AccessRow[] = teamGrantees(target.value.owner, granted.value).map((g) => ({
     ...g,
     kind: 'team',
@@ -98,7 +115,16 @@ const matching = computed(() => {
   )
 })
 const rows = computed(() =>
-  matching.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE),
+  matching.value
+    .slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE)
+    .map((r) =>
+      pending.value?.kind === r.kind && pending.value.name === r.name && pending.value.role
+        ? { ...r, role: pending.value.role }
+        : r,
+    ),
+)
+const shownBaseRole = computed(() =>
+  pending.value?.kind === 'base' ? pending.value.role : baseRole.value,
 )
 const countOf = (rs: AccessRow[], kind: AccessRow['kind']) =>
   rs.filter((r) => r.kind === kind).length
@@ -109,38 +135,110 @@ const filter = (id: string, value: string) => {
 }
 watch([tab, query, type, role], () => (page.value = 1))
 
-const run = (state: ReturnType<typeof useAction>, action: () => Promise<void>) =>
+// After a change to the viewer's own role the repository is read again, and a lost right leaves the page.
+const run = (
+  state: ReturnType<typeof useAction>,
+  action: () => Promise<void>,
+  own = false,
+): Promise<unknown> =>
   state.attempt(async () => {
     await action()
+    if (own) {
+      await reload()
+      if (!manage.value) return void (await router.push(repoPath(target.value)))
+    }
     await load()
   })
 
-const setRole = (c: { name: string; role: string }) =>
-  run(people, async () => {
-    const team = granted.value.some((t) => t.slug === c.name) && tab.value === 'direct'
-    if (team) await setRepoTeam(target.value, c.name, c.role)
-    else await setMember(target.value, c.name, c.role)
+const currentRole = (c: AccessChange) => {
+  if (c.kind === 'base') return baseRole.value ?? null
+  if (c.kind === 'team') return granted.value.find((t) => t.slug === c.name)?.role ?? null
+  return members.value.find((m) => m.user === c.name)?.role ?? null
+}
+
+const send = async (c: AccessChange) => {
+  if (c.kind === 'base') baseRole.value = await setBaseRole(target.value, c.role)
+  else if (c.kind === 'person') await setMember(target.value, c.name, c.role!)
+  else if (c.role) await setRepoTeam(target.value, c.name, c.role)
+  else await removeRepoTeam(target.value, c.name)
+}
+
+const stateFor = { person: people, team: teams, base: basing }
+
+async function apply() {
+  const c = pending.value!
+  const own = !!warning.value?.own
+  warning.value = null
+  await run(stateFor[c.kind], () => send(c), own)
+  if (!stateFor[c.kind].error.value) afterChange?.()
+  pending.value = undefined
+}
+
+function change(c: AccessChange, then?: () => void) {
+  if (pending.value) return
+  pending.value = c
+  afterChange = then
+  warning.value = accessWarning(c, {
+    viewer: user.value,
+    members: members.value,
+    teams: orgTeams.value,
+    grants: grants.value,
+    current: currentRole(c),
   })
-const add = (u: NewUser) =>
-  run(people, async () => {
-    await addUser(target.value, u)
-    adding.value = undefined
+  if (!warning.value) void apply()
+}
+
+const cancelChange = () => {
+  warning.value = null
+  pending.value = undefined
+}
+
+const setRole = (c: { name: string; role: string }) => {
+  const team = tab.value === 'direct' && granted.value.some((t) => t.slug === c.name)
+  change({ kind: team ? 'team' : 'person', ...c })
+}
+
+watch(adding, () => (unknownPerson.value = ''))
+
+const mayCreateAccount = async () => {
+  if (admin.value) return true
+  const reg = await fetchRegistration().catch(() => null)
+  return reg?.registration === 'open' && !reg.approval && !reg.email_verification
+}
+
+// Without a password the name is an existing account's; the server says when there is none.
+const add = (u: NewUser) => {
+  const name = canonicalName(u.username)
+  const done = () => (adding.value = undefined)
+  if (!u.password && members.value.some((m) => m.user === name))
+    return change({ kind: 'person', name, role: u.role }, done)
+  return run(people, async () => {
+    if (u.password) await addUser(target.value, { ...u, username: name })
+    else {
+      try {
+        await setMember(target.value, name, u.role)
+      } catch (e) {
+        if (!(e instanceof ApiError && e.code === 'user_not_found')) throw e
+        canCreateAccount.value = await mayCreateAccount()
+        unknownPerson.value = u.username
+        return
+      }
+    }
+    done()
   })
+}
 const grant = (c: { name: string; role: string }) =>
   run(granting, async () => {
     await setRepoTeam(target.value, c.name, c.role)
     adding.value = undefined
   })
-const revoke = (slug: string) => run(teams, () => removeRepoTeam(target.value, slug))
+const revoke = (name: string) => change({ kind: 'team', name, role: null })
 const invite = (f: { role: string; hours: number }) =>
   run(inviting, async () => {
     inviteCode.value = (await createInvite(target.value, f.role, f.hours)).code
     inviteOpen.value = false
   })
-const changeBaseRole = (role: string | null) =>
-  run(basing, async () => {
-    baseRole.value = await setBaseRole(target.value, role)
-  })
+const changeBaseRole = (role: string | null) => change({ kind: 'base', name: '', role })
 const dropInvite = (id: string) => run(inviting, () => revokeInvite(target.value, id))
 
 const busy = computed(() => people.busy.value || teams.busy.value || basing.busy.value)
@@ -164,7 +262,7 @@ onMounted(async () => {
     :rows="rows"
     :count="matching.length"
     :roles="roles"
-    :base-role="baseRole"
+    :base-role="shownBaseRole"
     :can-set-base-role="showTeams && !frozen"
     :visibility="repo?.visibility"
     :can-manage-visibility="isOwner && !frozen"
@@ -185,6 +283,8 @@ onMounted(async () => {
     :invites="invites"
     :invite-code="inviteCode"
     :add-person-error="people.error.value"
+    :add-person-unknown="unknownPerson"
+    :add-person-can-create="canCreateAccount"
     :grant-error="granting.error.value"
     :invite-error="inviting.error.value"
     @manage-visibility="router.push(repoPath(target, 'settings'))"
@@ -201,4 +301,14 @@ onMounted(async () => {
   />
   <PynViewError v-else-if="loading.error.value">{{ loading.error.value }}</PynViewError>
   <PynLoading v-else />
+  <PynConfirmDialog
+    :open="!!warning"
+    title="Change access?"
+    confirm-label="Change access"
+    danger
+    @close="cancelChange"
+    @confirm="apply"
+  >
+    <p>{{ warning?.text }}</p>
+  </PynConfirmDialog>
 </template>
