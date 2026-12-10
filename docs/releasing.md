@@ -127,6 +127,10 @@ heading to the next `## ` heading) followed by GitHub's generated "What's Change
 notes alone (`scripts/release-body.sh`). `make release` opens the pull request with an empty `## TLDR` section: fill it in
 before merging.
 
+Between the TLDR and the generated list, a "Special thanks" section names every outside author in that list. To also thank
+people who reported, tested or reviewed, write a line under `## Thanks` in the release pull request. The section is left out
+when there is nobody to name.
+
 `scripts/release-meta.sh` derives the image tag from the tag: `v1.0.0` and `v1.0.0-first-stable` both give `v1.0.0`. The
 image carries the plain `:v<X.Y.Z>` (never the title), and the moving `:latest` when the release is the newest by version (`scripts/release-latest.sh`, the same rule as the GitHub Release; a backport leaves `latest` alone). Version tags never move. The title lives in the git tag and the GitHub Release.
 Because the image tag would be overwritten, `make release` refuses a version for which any `v<X.Y.Z>` or `v<X.Y.Z>-*` tag

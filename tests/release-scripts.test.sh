@@ -238,7 +238,7 @@ GITHUB_REPOSITORY=o/r bash scripts/release-latest.sh nonsense >/dev/null 2>&1; e
 
 # release-body: TLDR, blank line, generated notes; notes alone without a TLDR
 body() { GITHUB_REPOSITORY=o/r GITHUB_SHA=abc bash scripts/release-body.sh v0.2.0; }
-printf '%s\n' '{"body":"## What'"'"'s Changed\n* a by @x in #1\n"}' >"$GH_FIX/notes.json"
+printf '%s\n' '{"body":"## What'"'"'s Changed\n* a by @LunarVagabond in #1\n"}' >"$GH_FIX/notes.json"
 notes="$(jq -r .body "$GH_FIX/notes.json")"
 printf '%s\n' '[{"number":7,"body":"Intro\n\n## TLDR\n\nFirst line.\n\nSecond line.\n\n\n## Other\nignored"}]' >"$GH_FIX/pulls.json"
 min='**Minimum pyn server:** 0.1.5 (the app needs this server release or newer).'
@@ -253,6 +253,15 @@ printf '%s\n' '[{"number":7,"body":null}]' >"$GH_FIX/pulls.json"
 [[ "$(body)" == "$(printf '%s\n\n%s' "$min" "$notes")" ]]; expect "body: null description gives the minimum server and the notes" $?
 printf '[]\n' >"$GH_FIX/pulls.json"
 [[ "$(body)" == "$(printf '%s\n\n%s' "$min" "$notes")" ]]; expect "body: no pull request gives the minimum server and the notes" $?
+
+# special thanks: outside authors and the Thanks section, between the minimum server and the notes
+printf '%s\n' '[{"number":7,"body":"## TLDR\n\n## Thanks\n\n@tester for the report."}]' >"$GH_FIX/pulls.json"
+cp "$GH_FIX/notes.json" "$GH_FIX/notes.keep"
+printf '%s\n' '{"body":"## What'"'"'s Changed\n* a by @newdev in #1\n* b by @dependabot in #2\n"}' >"$GH_FIX/notes.json"
+thanked="$(printf '## Special thanks\n\nThank you for contributing to this release: @newdev\n@tester for the report.')"
+[[ "$(body)" == "$(printf '%s\n\n%s\n\n%s' "$min" "$thanked" "$(jq -r .body "$GH_FIX/notes.json")")" ]]; expect "body: thanks outside authors and the Thanks section" $?
+mv "$GH_FIX/notes.keep" "$GH_FIX/notes.json"
+printf '[]\n' >"$GH_FIX/pulls.json"
 
 printf '{"min_server": "0.2.0"}\n' >min-server.json
 [[ "$(body)" == "$(printf '**Minimum pyn server:** 0.2.0 (the app needs this server release or newer).\n\n%s' "$notes")" ]]; expect "body: follows min-server.json" $?
