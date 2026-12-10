@@ -26,6 +26,7 @@ import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { refreshRepos } from '../state/session-data.state'
 import { isRepoOwner } from '../state/repo-access.state'
+import { leaveDeletedRepo } from '../state/repo-deleted.state'
 import {
   DESCRIPTION_MAX,
   aboutChanged,
@@ -139,9 +140,10 @@ const clearIcon = () => changeIcon(() => removeRepoIcon(target.value))
 
 const remove = () =>
   removing.attempt(async () => {
+    const slug = repoSlug(target.value)
     await deleteRepo(target.value)
     void refreshRepos()
-    await router.push('/')
+    await leaveDeletedRepo(router, slug)
   })
 </script>
 
