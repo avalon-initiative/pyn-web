@@ -146,7 +146,7 @@ describe('shortcut tables', () => {
     expect(chordTarget('locks', { owner: 'a', name: 'b' })).toBe('/a/b/locks')
     expect(chordTarget('settings', null)).toBe('/_/settings')
     expect(chordTarget('settings', { owner: 'a', name: 'b' })).toBe('/a/b/settings')
-    expect(chordTarget('policy', { owner: 'a', name: 'b' })).toBe('/a/b/policy')
+    expect(chordTarget('policy', { owner: 'a', name: 'b' })).toBe('/a/b/blob/.pyn/pyn.toml')
   })
 
   it('lists repository shortcuts only inside a repository', () => {

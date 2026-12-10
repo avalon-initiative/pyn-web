@@ -66,11 +66,10 @@ afterEach(() => vi.unstubAllGlobals())
 describe('repository routes', () => {
   const resolve = (path: string) => makeRouter(createMemoryHistory()).resolve(path)
 
-  it('marks only the code view and the policy pages wide', () => {
+  it('marks only the code view and the editor wide', () => {
     const wide = (p: string) => resolve(p).matched.some((r) => r.meta.wide === true)
     expect(wide('/acme/game/blob/a.txt')).toBe(true)
-    expect(wide('/acme/game/policy')).toBe(true)
-    expect(wide('/acme/game/settings/policy')).toBe(true)
+    expect(wide('/acme/game/edit/a.txt')).toBe(true)
     expect(wide('/acme/game')).toBe(false)
     expect(wide('/acme/game/settings/members')).toBe(false)
     expect(wide('/')).toBe(false)
@@ -82,7 +81,7 @@ describe('repository routes', () => {
     expect(resolve('/acme/game/blob/a/b.txt').name).toBe('blob')
     expect(resolve('/acme/game/locks').name).toBe('locks')
     expect(resolve('/acme/game/branches').name).toBe('branches')
-    expect(resolve('/acme/game/policy').name).toBe('policy')
+    expect(resolve('/acme/game/edit/a/b.txt').name).toBe('edit')
     expect(resolve('/acme/game/history').name).toBe('history')
   })
 
@@ -99,6 +98,14 @@ describe('repository routes', () => {
     expect(router.currentRoute.value.params).toMatchObject({ owner: 'acme', name: 'game' })
   })
 
+  it.each(['policy', 'settings/policy'])('redirects /%s to the policy file', async (from) => {
+    const router = makeRouter(createMemoryHistory())
+    await router.push(`/a/b.c/${from}?x=1`)
+    expect(router.currentRoute.value.name).toBe('blob')
+    expect(router.currentRoute.value.path).toBe('/a/b.c/blob/.pyn/pyn.toml')
+    expect(router.currentRoute.value.query).toEqual({ x: '1' })
+  })
+
   it('preserves dotted repository names across a redirect', async () => {
     const router = makeRouter(createMemoryHistory())
     await router.push('/a/b.c/members')
@@ -109,7 +116,6 @@ describe('repository routes', () => {
     ['', 'settings'],
     ['/members', 'settings-members'],
     ['/roles', 'settings-roles'],
-    ['/policy', 'settings-policy'],
     ['/rules', 'settings-rules'],
     ['/storage', 'settings-storage'],
     ['/audit', 'settings-audit'],
@@ -174,7 +180,6 @@ describe('shell on repository and dashboard routes', () => {
       'Locks',
       'Branches',
       'History',
-      'Policy',
       'Insights',
     ])
     expect(shell.text()).toContain('8h leases')
@@ -210,7 +215,8 @@ describe('shell on repository and dashboard routes', () => {
     ['/acme/game/blob/locks', ''],
     ['/acme/game/locks', 'locks'],
     ['/acme/game/history', 'history'],
-    ['/acme/game/settings/policy', 'settings/policy'],
+    ['/acme/game/settings/rules', 'settings/rules'],
+    ['/acme/game/edit/a.txt', ''],
     ['/acme/game/settings/members', 'settings/members'],
   ])('maps %s to current "%s"', async (path, current) => {
     const { w } = await open(path, ['read', 'manage_users', 'edit_policy'])
@@ -301,7 +307,7 @@ describe('RepoSettingsLayout', () => {
 
   it('redirects a policy editor to the policy page', async () => {
     const { router } = await layout('/acme/game/settings', 'bob', ['read', 'edit_policy'])
-    expect(router.currentRoute.value.path).toBe('/acme/game/settings/policy')
+    expect(router.currentRoute.value.path).toBe('/acme/game/blob/.pyn/pyn.toml')
   })
 
   it('redirects to the repository root when the nav is empty', async () => {

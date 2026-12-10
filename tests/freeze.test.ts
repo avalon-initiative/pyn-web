@@ -17,7 +17,6 @@ import { ApiError, describeError } from '../src/api/client'
 import { getOwnerFreeze } from '../src/api/orgs'
 import { orgKey, repoKey, sessionKey } from '../src/state/context.state'
 import { canWrite, useOwnerFreeze } from '../src/state/freeze.state'
-import { policyConflict } from '../src/state/policy.state'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import RepoLocksView from '../src/views/RepoLocksView.vue'
@@ -117,12 +116,6 @@ describe('owner_frozen message', () => {
     const msg = describeError(new ApiError(403, 'owner_frozen', 'server wording'))
     expect(msg).toContain('frozen')
     expect(msg).not.toContain('server wording')
-  })
-
-  it('reaches the policy editor as a forbidden conflict', () => {
-    const c = policyConflict(new ApiError(403, 'owner_frozen', 'x'))
-    expect(c.kind).toBe('forbidden')
-    expect(c.message).toContain('frozen')
   })
 })
 

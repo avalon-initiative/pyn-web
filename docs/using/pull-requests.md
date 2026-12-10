@@ -70,7 +70,7 @@ file that cannot be merged line by line). The web app does not resolve conflicts
 the command line and check in; the pull request then compares the new head.
 
 A conflict on a binary file is the case exclusive paths exist to prevent: if two people need to edit the same file
-and it cannot be merged, make the path exclusive in the [policy](repositories.md#policy) so the second person finds it
+and it cannot be merged, make the path exclusive in the [policy file](repositories.md#the-policy-file) so the second person finds it
 locked instead.
 
 ## Merging with locks

@@ -1,5 +1,5 @@
 import type { FileRow, LockInfo, RepoRef } from '@avalon-initiative/pyn-common-ui'
-import type { FileHead, FilePage, Me, RenewResponse } from '../types/lock.types'
+import type { FilePage, Me, RenewResponse } from '../types/lock.types'
 import type { CheckinBody, CheckinResult, PolicyPreview } from '../types/policy.types'
 import type { InviteInfo, Member, RoleGrant } from '@avalon-initiative/pyn-common-ui'
 import type {
@@ -20,7 +20,6 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import type { ActivePolicy, Branch, RepoDetails, UpdateRepoRequest } from '../types/repo.types'
 import type { Registered } from '../types/auth.types'
-import { ApiError } from './client'
 import { api, binaryBody, call } from './http'
 import { everyPage } from './paging'
 import type { Schemas } from './schema'
@@ -197,19 +196,6 @@ export async function fetchContent(
     at += part.length
   }
   return { bytes, truncated }
-}
-
-/** The head revision of one path and the commit it belongs to, or null when the branch has none. */
-export async function fetchFileHead(r: RepoRef, path: string): Promise<FileHead | null> {
-  const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
-  try {
-    const listing = await fetchTree(r, folder)
-    const last = listing.entries.find((e) => e.path === path)?.last_change
-    return last ? { revision: last.id, commit: last.commit } : null
-  } catch (e) {
-    if (e instanceof ApiError && e.code === 'path_not_found') return null
-    throw e
-  }
 }
 
 /** Uploads the text (as UTF-8) as an object and returns its blob id. */

@@ -32,7 +32,7 @@ describe('catch-all route', () => {
     expect(resolve('/alice/game/tree/src/lib').name).toBe('tree')
     expect(resolve('/alice/game/blob/src/a.txt').name).toBe('blob')
     expect(resolve('/alice/game/locks').name).toBe('locks')
-    expect(resolve('/alice/game/settings/policy').name).toBe('settings-policy')
+    expect(resolve('/alice/game/settings/rules').name).toBe('settings-rules')
     expect(resolve('/acme/-/members').name).toBe('org-members')
     expect(resolve('/a_b/c_d').name).toBe('files')
     expect(resolve('/__/game').name).toBe('files')

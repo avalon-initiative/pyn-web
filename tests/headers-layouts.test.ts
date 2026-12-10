@@ -369,7 +369,7 @@ describe('settings areas keep every section', () => {
 
   it('repository settings', async () => {
     const router = makeRouter(createMemoryHistory())
-    await router.push('/acme/game/settings/policy')
+    await router.push('/acme/game/settings/rules')
     await router.isReady()
     const w = mount(RepoSettingsLayout, {
       global: {
@@ -396,10 +396,11 @@ describe('settings areas keep every section', () => {
       { id: 'members', href: '/acme/game/settings/members' },
       { id: 'roles', href: '/acme/game/settings/roles' },
       { id: 'policy', href: '/acme/game/settings/policy' },
+      { id: 'rules', href: '/acme/game/settings/rules' },
       { id: 'storage', href: '/acme/game/settings/storage' },
       { id: 'audit', href: '/acme/game/settings/audit' },
     ])
-    expect(w.find('[aria-current="page"]').text()).toBe('Policy')
+    expect(w.find('[aria-current="page"]').text()).toBe('Rules')
   })
 
   it('organization tabs for an owner', async () => {

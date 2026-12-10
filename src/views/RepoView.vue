@@ -49,7 +49,7 @@ import { signInHref } from '../state/sign-in.state'
 import { useRepoStar } from '../state/repo-star.state'
 import { useRepoWatch } from '../state/repo-watch.state'
 import { canFork, forkButton, forkLinks, forkOf } from '../state/repo-fork.state'
-import { withPolicyTabs } from '../state/repo-tabs.state'
+import { withRepoTabs } from '../state/repo-tabs.state'
 import { isRepoOwner, readerPermissions, sessionPermissions } from '../state/repo-access.state'
 import { isActing } from '../state/acting.state'
 import { lockHolders, railBranches } from '../state/repo-rail.state'
@@ -68,7 +68,7 @@ const owner = computed(() => String(route.params.owner))
 const name = computed(() => String(route.params.name))
 const section = computed(() => {
   const [first, ...rest] = route.path.split('/').slice(3)
-  return first === 'tree' || first === 'blob' || first === 'commit'
+  return first === 'tree' || first === 'blob' || first === 'edit' || first === 'commit'
     ? ''
     : [first, ...rest].filter(Boolean).join('/')
 })
@@ -301,7 +301,7 @@ provide(repoKey, {
 })
 
 const tabs = computed(() =>
-  withPolicyTabs(
+  withRepoTabs(
     repoShellTabs(permissions.value, isRepoOwner(owner.value, user.value, org.value), {
       serverAdmin: admin.value,
       insights: true,

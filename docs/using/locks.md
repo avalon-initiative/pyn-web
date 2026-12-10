@@ -54,6 +54,7 @@ Open an exclusive file that nobody holds: the file bar has **Lock**. It takes th
 for the repository's lease length. Once you hold as many locks as the repository allows each person, **Lock** is
 disabled with the reason and links to the locks you hold. Most locking happens from the command line (`pyn lock`);
 the web button is there for a quick claim.
+[Editing an exclusive file](repositories.md#editing-a-file) in the browser takes its lock for you.
 
 On a file you hold the lock of, the file bar has **Release**, which gives the lock up. It needs a branch view (not a tag or a
 commit) and a role that may lock, and it works while the owner is frozen.
