@@ -2,9 +2,20 @@
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '../api/client'
-import { archiveHref, fetchContent, fetchFiles, fetchSummary, fetchTree } from '../api/repos'
+import {
+  archiveHref,
+  fetchContent,
+  fetchFiles,
+  fetchSummary,
+  fetchTree,
+  updateRepo,
+} from '../api/repos'
 import { useAction } from '../state/action.state'
+import { canWrite } from '../state/freeze.state'
 import { fileItems } from '../state/palette.state'
+import { aboutRequest } from '../state/repo-about.state'
+import { isRepoOwner } from '../state/repo-access.state'
+import { refreshRepos } from '../state/session-data.state'
 import { paletteKey, repoKey, sessionKey } from '../state/context.state'
 import { useRefName } from '../state/branch.state'
 import { useRefPicker } from '../state/ref-picker.state'
@@ -17,6 +28,7 @@ import {
   readmeEntry,
   VIEW_LIMIT,
   type ReadmeDoc,
+  type RepoAboutValue,
   type RepoSummary,
   type TreeEntry,
   type TreeListing,
@@ -39,6 +51,12 @@ const {
   tagsLoading,
   tagsError,
   compare,
+  starCount,
+  watcherCount,
+  org,
+  frozen,
+  reload,
+  contributors,
 } = context
 const picker = useRefPicker(context)
 const user = inject(sessionKey)!.user
@@ -72,6 +90,15 @@ const policyOnly = computed(
 const readme = ref<ReadmeDoc | null>(null)
 const now = ref(new Date())
 const { error, attempt } = useAction()
+// Same gate as the General settings page.
+const canEditAbout = computed(() =>
+  canWrite(isRepoOwner(target.value.owner, user.value, org.value), frozen.value),
+)
+const aboutEditing = ref(false)
+const savingAbout = useAction()
+watch(aboutEditing, (open) => {
+  if (open) savingAbout.error.value = ''
+})
 let readmeRevision: number | null = null
 
 /** Reloads the README only when its revision changed; one that is not text shows nothing. */
@@ -111,6 +138,7 @@ function refresh() {
       viewing?.see(tree.ref)
       listing.value = tree
       summary.value = sum
+      if (!b) contributors?.see(sum.updated_at ?? null)
       locks.value = sum.locks
       lockCount.value = sum.locks.length
       missing.value = false
@@ -138,6 +166,14 @@ watch([path, branch], () => {
 
 useHashScroll(() => readme.value)
 
+const saveAbout = (v: RepoAboutValue) =>
+  savingAbout.attempt(async () => {
+    await updateRepo(target.value, aboutRequest(v))
+    aboutEditing.value = false
+    void refreshRepos()
+    await reload()
+  })
+
 function goToFile() {
   const t = target.value
   const b = branch.value
@@ -152,7 +188,10 @@ function download() {
   a.click()
 }
 
-onMounted(() => void poll.run())
+onMounted(() => {
+  void poll.run()
+  contributors?.load()
+})
 </script>
 
 <template>
@@ -175,10 +214,27 @@ onMounted(() => void poll.run())
     :missing="missing"
     :me="user"
     :now="now"
+    :about="{
+      description: repo.description,
+      links: repo.links,
+      topics: repo.topics,
+      stars: starCount,
+      watching: watcherCount,
+      forks: repo.fork_count,
+      languages: repo.languages,
+      canEdit: canEditAbout,
+    }"
+    v-model:about-editing="aboutEditing"
+    :about-busy="savingAbout.busy.value"
+    :about-error="savingAbout.error.value || undefined"
+    :commits="contributors?.commits.value"
+    :commits-error="contributors?.error.value || undefined"
+    :commits-truncated="contributors?.truncated.value"
     go-to-file
     @select="(name, kind) => selectBranch?.(name, kind)"
     @go-to-file="goToFile"
     @download="download"
+    @about-save="saveAbout"
   >
     <template v-if="compare?.show.value" #compare>
       <PynBranchCompare v-bind="compare.props.value" @select="compare.open" />

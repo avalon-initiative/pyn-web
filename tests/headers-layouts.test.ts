@@ -178,8 +178,38 @@ describe('overview Branches panel', () => {
     const { w } = await open('/acme/game')
     const landing = w.findComponent(PynRepoLanding)
     expect(landing.props('goToFile')).toBe(true)
+    expect(landing.props('about')).toEqual({
+      description: null,
+      links: [],
+      topics: [],
+      stars: 0,
+      watching: 0,
+      forks: 0,
+      languages: [],
+      canEdit: false,
+    })
     expect(landing.props('downloadZip')).toBe(true)
     expect(landing.props('sshUrl')).toBeUndefined()
+  })
+
+  it('fills About from the repository description, links, topics, forks and languages', async () => {
+    const { w } = await open('/acme/game', {
+      repo: {
+        ...repo,
+        description: 'A castle game',
+        links: [{ name: 'Site', url: 'https://castle.example' }],
+        topics: ['game', 'castle'],
+        fork_count: 3,
+        languages: [{ name: 'Rust', bytes: 900 }],
+      },
+    })
+    expect(w.findComponent(PynRepoLanding).props('about')).toMatchObject({
+      description: 'A castle game',
+      links: [{ name: 'Site', url: 'https://castle.example' }],
+      topics: ['game', 'castle'],
+      forks: 3,
+      languages: [{ name: 'Rust', bytes: 900 }],
+    })
   })
 
   it('adds ahead and behind for the compared branch only', async () => {

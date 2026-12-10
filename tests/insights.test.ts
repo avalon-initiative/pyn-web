@@ -10,7 +10,7 @@ import { repo as repoInfo, summary } from './fixtures/landing-data'
 import { jsonLater as json, stubFetch } from './helpers/http'
 import { mountApp } from './helpers/app'
 
-const repo = { ...repoInfo, owner: 'acme', name: 'game', star_count: 4, watcher_count: 2 }
+const repo = { ...repoInfo, owner: 'acme', name: 'game' }
 const commit = (id: string) =>
   ({
     id,
@@ -80,7 +80,7 @@ describe('Insights tab', () => {
     expect(shell.props('current')).toBe('insights')
   })
 
-  it('wires the repository, summary, commits, storage and About', async () => {
+  it('wires the repository, summary, commits, and storage', async () => {
     const calls: string[] = []
     const { w, view } = await open({ calls }, '/acme/game/insights?branch=feature')
     expect(view().props('repo')).toMatchObject({ owner: 'acme', name: 'game' })
@@ -89,9 +89,8 @@ describe('Insights tab', () => {
     expect(view().props('commitsTruncated')).toBe(false)
     expect(view().props('usage')).toEqual(usage)
     expect(view().props('me')).toBe('bob')
-    expect(view().props('about')).toMatchObject({ stars: 4, watching: 2, canEdit: false })
     expect(w.findComponent(PynRepoShell).props('lockedCount')).toBe(2)
-    expect(calls).toContain('/v1/repos/acme/game/summary?activity=10')
+    expect(calls).toContain('/v1/repos/acme/game/summary?activity=5')
     const asked = calls.find((c) => c.startsWith('/v1/repos/acme/game/commits'))!
     const query = new URLSearchParams(asked.split('?')[1])
     expect(query.get('limit')).toBe('200')

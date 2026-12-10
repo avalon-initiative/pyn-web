@@ -28,6 +28,7 @@ import {
   deleteWatch,
   getRepo,
   listBranches,
+  listCommits,
   listForks,
   listLocks,
   repoLockSummary,
@@ -41,6 +42,7 @@ import { useAction } from '../state/action.state'
 import { useBranches, useRefName, useViewing } from '../state/branch.state'
 import { compareChanges, useBranchCompare } from '../state/compare.state'
 import { repoKey, sessionKey } from '../state/context.state'
+import { useContributorCommits } from '../state/contributors.state'
 import { useOwnerFreeze } from '../state/freeze.state'
 import { refusedSignedOut } from '../state/public.state'
 import { signInHref } from '../state/sign-in.state'
@@ -57,6 +59,7 @@ import type { RepoDetails } from '../types/repo.types'
 
 const STRIP_LOCKS = 50
 const MAX_PAGE = 200
+const CONTRIBUTOR_COMMITS = 200
 const FORK_MENU = 10
 const route = useRoute()
 const router = useRouter()
@@ -97,6 +100,9 @@ const picker = useBranches(target, (t) =>
 )
 const viewing = useViewing(branch)
 const tagList = useTags(target, listTags)
+const contributors = useContributorCommits(target, (t, since) =>
+  listCommits(t, { since, limit: CONTRIBUTOR_COMMITS }),
+)
 const tagsHref = computed(() => repoPath(target.value, 'tags'))
 
 // The address names a tag the same way as a branch; the server tells them apart.
@@ -291,6 +297,7 @@ provide(repoKey, {
   reloadPulls: loadPullCount,
   compare: { props: compareProps, show: showCompare, open: openChange },
   reload: async () => void (await load()),
+  contributors,
 })
 
 const tabs = computed(() =>
