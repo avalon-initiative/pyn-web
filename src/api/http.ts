@@ -43,6 +43,14 @@ async function sameOriginFetch(req: Request): Promise<Response> {
   })
 }
 
+/** A JSON POST sent at once with `keepalive`, so it still goes out while the page unloads. */
+export async function postOnUnload(path: string, body: unknown): Promise<void> {
+  const headers = { 'Content-Type': 'application/json', ...csrfHeaders('POST', path) }
+  const init = { method: 'POST', keepalive: true, headers, body: JSON.stringify(body) }
+  const res = await globalThis.fetch(path, init)
+  if (!res.ok) throw await failure(res)
+}
+
 /** Request options that send `body` unserialized under `type`; the schema types binary bodies as arrays or strings. */
 export const binaryBody = (body: Blob | ArrayBuffer | Uint8Array, type: string) => ({
   body: body as never,

@@ -25,6 +25,7 @@ import {
   previewPolicy,
   putObject,
   releaseLock,
+  releaseLockOnUnload,
 } from '../api/repos'
 import { refParam, useRefName } from '../state/branch.state'
 import { repoKey, sessionKey } from '../state/context.state'
@@ -89,6 +90,7 @@ function start() {
         await releaseLock(t, p)
         locksChanged()
       },
+      releaseOnUnload: () => releaseLockOnUnload(t, p),
       upload: (text) => putObject(t, text),
       checkin: async (body) => {
         await checkin(t, body)
@@ -101,6 +103,7 @@ function start() {
       requiredApprovals: async () => (await getReviewRule(t)).required_approvals,
     },
     {
+      repo: `${t.owner}/${t.name}`,
       path: p,
       branch: b,
       defaultBranch: () => repo.value?.default_branch ?? '',
@@ -123,9 +126,10 @@ const key = computed(() =>
 watch(key, (next) => {
   if (!next) return
   const old = edit.value
-  const session = (edit.value = start())
-  // Its lock goes back first, or the next edit would take it for the person's own.
-  void old.close().then(() => session.open())
+  edit.value = start()
+  // Closed first: opening the same file waits for its lock to go back.
+  void old.close()
+  void edit.value.open()
 })
 
 const branchNames = computed(() =>
@@ -165,8 +169,18 @@ function openPath(file: string) {
   window.open(withBranch(blobPath(target.value, file), branch.value), '_blank')
 }
 
-onMounted(() => void edit.value.open())
-onBeforeUnmount(() => void edit.value.close())
+const hidden = () => edit.value.pageHidden()
+const shown = () => edit.value.pageShown()
+onMounted(() => {
+  window.addEventListener('pagehide', hidden)
+  window.addEventListener('pageshow', shown)
+  void edit.value.open()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', hidden)
+  window.removeEventListener('pageshow', shown)
+  void edit.value.close()
+})
 </script>
 
 <template>

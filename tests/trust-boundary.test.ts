@@ -185,13 +185,15 @@ describe('what the client can change', () => {
   it('keeps nothing the server trusts in browser storage or script-readable cookies', () => {
     // The notice's dismissal is a per-tab display preference, and the recently opened list is
     // display data only (labels and links, no credentials), and so are the remembered username
-    // and the diff layout and viewed marks (sign-out clears the ones naming private content); the server trusts none of them.
+    // and the diff layout and viewed marks (sign-out clears the ones naming private content), and the mark a
+    // reload leaves to repeat its lock release; the server trusts none of them.
     const allowed = [
       'security-notice.state.ts',
       'recent.state.ts',
       'remember.state.ts',
       'pull-diff.state.ts',
       'sign-out.state.ts',
+      'unload-release.state.ts',
     ]
     for (const [p, text] of sources.filter(([p]) => !allowed.some((a) => p.endsWith(a))))
       expect(text, p).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/)
