@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { formatDate } from '@avalon-initiative/pyn-common-ui'
 import type { TwoFactorStatus } from '../types/two-factor.types'
 import { fetchTwoFactor } from '../api/two-factor'
+import { passwordChangeRequired } from './password-change.state'
 import { SECURITY_PATH, twoFactorDue } from './two-factor.state'
 
 const DISMISSED_KEY = 'pyn.security-notice.dismissed'
@@ -54,6 +55,8 @@ export function dismissSecurityNotice() {
 
 /** Props for the library's security notice, or null when nothing should be shown. */
 export const securityNotice = computed(() => {
+  // One call to action at a time: the one-time password comes first.
+  if (passwordChangeRequired.value) return null
   const due = twoFactorDue.value
   if (enabled.value === true || (enabled.value === null && !due)) return null
   if (due) {
