@@ -77,7 +77,8 @@ not in `PUBLIC_PAGE_NAMES`, or when `inviteAction` has a blank label.
 invitation); switching forms on the page switches the address, keeping `return_to`. Both forms link "What is pyn?" to
 `/platform`. The signed-out top bar offers
 Sign up only where anyone can sign up (`open`); on an invite-only server it shows the build's `inviteAction`, or
-nothing, and `/signup` still takes an invitation code. A closed server shows neither. A
+nothing, and `/signup` still takes an invitation code. The sign-in page shows the same `inviteAction` beside "I have an
+invitation", and its logo links to `home` when the build has one. A closed server shows neither. A
 signed-out visit to a page that needs an account goes to `/login?return_to=<path>` and comes back there after sign-in;
 `return_to` is honoured only for a same-origin path (no `//host`, scheme, backslash or control character), else sign-in
 lands on `/`. A signed-in visit to `/login` goes to `return_to` or `/`. `signInHref(path)` builds the address.

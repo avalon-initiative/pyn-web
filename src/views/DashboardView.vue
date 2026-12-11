@@ -5,6 +5,7 @@ import {
   PynDashboardFirstRun,
   PynDashboardLocks,
   PynDashboardNotices,
+  PynOrgInvitations,
   PynViewNotice,
   orgPath,
   repoPath,
@@ -22,8 +23,11 @@ import { everyPage } from '../api/paging'
 import { announcementPath } from '../state/announcements.state'
 import { sessionKey } from '../state/context.state'
 import { ACTIVITY_PAGE, NOTICES_SHOWN, useCard, usePagedCard } from '../state/dashboard.state'
+import { useInvitationAnswers } from '../state/invitation-answers.state'
+import { myInvitations } from '../state/invitations.state'
 import { followClick } from '../state/links.state'
 import { sortRepos } from '../state/repo.state'
+import { refreshInvitations } from '../state/session-data.state'
 import { SITE_LINKS } from '../state/site.state'
 import { joinedByInvite } from '../state/welcome.state'
 import type {
@@ -70,6 +74,13 @@ const joined = computed(() => {
     : repos.data.value.map((r) => ({ name: repoSlug(r), href: repoPath(r) }))
 })
 onBeforeUnmount(() => (joinedByInvite.value = false))
+const invitations = computed(() => (isActing() ? [] : myInvitations.value))
+const {
+  busyOrg,
+  error: inviteError,
+  accept,
+  decline,
+} = useInvitationAnswers(refreshInvitations, (path) => router.push(path))
 const now = new Date()
 const openAnnouncement = (a: Announcement, e: MouseEvent) =>
   followClick(router, e, announcementPath(a))
@@ -92,54 +103,68 @@ onMounted(
       locks.load(),
       announcements.load(),
       activity.load(),
+      refreshInvitations(),
     ]),
 )
 </script>
 
 <template>
-  <PynViewNotice
-    v-if="joined.length"
-    tone="success"
-    :title="`You joined ${joined.map((j) => j.name).join(', ')}`"
-    dismissible
-    persistent
-    @dismiss="joinedByInvite = false"
-  >
-    <template v-for="j in joined" :key="j.name">
-      <a :href="j.href">{{ j.name }} repositories</a> ·
+  <PynDashboard>
+    <template v-if="joined.length || invitations.length || inviteError" #header>
+      <PynViewNotice
+        v-if="joined.length"
+        tone="success"
+        :title="`You joined ${joined.map((j) => j.name).join(', ')}`"
+        dismissible
+        persistent
+        @dismiss="joinedByInvite = false"
+      >
+        <template v-for="j in joined" :key="j.name">
+          <a :href="j.href">{{ j.name }} repositories</a> ·
+        </template>
+        <a :href="SITE_LINKS.gettingStarted">Getting started guide</a>
+      </PynViewNotice>
+      <PynOrgInvitations
+        v-if="invitations.length || inviteError"
+        :invitations="invitations"
+        :busy-org="busyOrg"
+        :error="inviteError"
+        empty=""
+        @accept="accept"
+        @decline="decline"
+      />
     </template>
-    <a :href="SITE_LINKS.gettingStarted">Getting started guide</a>
-  </PynViewNotice>
-  <PynDashboardFirstRun v-if="firstRun" />
-  <PynDashboard v-else>
     <template #main>
-      <PynDashboardLocks
-        :locks="locks.data.value"
-        :now="now"
-        :loading="locks.loading.value"
-        :error="locks.error.value"
-        view-all-href="/_/locks"
-        @retry="locks.load"
-      />
-      <PynDashboardLocks
-        kind="expiring"
-        :locks="locks.data.value"
-        :now="now"
-        :loading="locks.loading.value"
-        :error="locks.error.value"
-        view-all-href="/_/locks"
-        @retry="locks.load"
-      />
-      <PynDashboardActivity
-        :entries="activity.data.value"
-        :now="now"
-        :loading="activity.loading.value"
-        :error="activity.error.value"
-        :has-more="activity.hasMore.value"
-        :busy="activity.busy.value"
-        @retry="activity.load"
-        @more="activity.more"
-      />
+      <PynDashboardFirstRun v-if="firstRun" />
+      <template v-else>
+        <PynDashboardLocks
+          :locks="locks.data.value"
+          :now="now"
+          :loading="locks.loading.value"
+          :error="locks.error.value"
+          view-all-href="/_/locks"
+          @retry="locks.load"
+        />
+        <PynDashboardLocks
+          kind="expiring"
+          :locks="locks.data.value"
+          :now="now"
+          :loading="locks.loading.value"
+          :error="locks.error.value"
+          view-all-href="/_/locks"
+          @retry="locks.load"
+        />
+        <PynDashboardActivity
+          :entries="activity.data.value"
+          :now="now"
+          :loading="activity.loading.value"
+          :error="activity.error.value"
+          :has-more="activity.hasMore.value"
+          :busy="activity.busy.value"
+          @retry="activity.load"
+          @more="activity.more"
+        />
+      </template>
     </template>
     <template #side>
       <PynDashboardNotices

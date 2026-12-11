@@ -36,6 +36,8 @@ From left to right:
 
 ## The dashboard
 
+Pending organization invitations are listed at the top, each with **Accept** and **Decline**.
+
 Right after signing up with an invitation, the dashboard says which organization or repositories you joined and links
 to them and to the getting-started guide.
 
@@ -46,7 +48,8 @@ to them and to the getting-started guide.
 - **Latest from this instance**: announcements from the server's administrators.
 - **Side rail**: your top repositories (with a filter) and your organizations.
 
-An account with no repositories and no organizations sees a page that starts with creating the first repository.
+An account with no repositories and no organizations sees a card for creating the first repository in place of the
+lock and activity cards, with the announcements beside it.
 
 ## The footer
 

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { PynServerInvitations, PynViewHeader, PynViewStack } from '@avalon-initiative/pyn-common-ui'
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { createServerInvitation, listServerInvitations, revokeServerInvitation } from '../api/admin'
 import { useAction } from '../state/action.state'
+import { SIGNUP_PATH } from '../state/sign-in.state'
 import { INVITATION_ROLES, invitationTargets } from '../state/server-invitations.state'
 import { sessionOrgs, sessionRepos } from '../state/session-data.state'
 import type { ServerInvitationCreate } from '@avalon-initiative/pyn-common-ui'
@@ -14,7 +14,7 @@ const invitations = ref<ServerInvitation[]>([])
 const created = ref('')
 const emailed = ref(false)
 const origin = window.location.origin
-const signUpUrl = `${origin}${useRouter().resolve({ name: 'signup' }).href}`
+const signUpUrl = `${origin}${SIGNUP_PATH}`
 const action = useAction()
 const targets = computed(() => invitationTargets(sessionRepos.value, sessionOrgs.value))
 
