@@ -36,6 +36,8 @@ From left to right:
 
 ## The dashboard
 
+Pending organization invitations are listed at the top, each with **Accept** and **Decline**.
+
 - **Locks held**: every lock you hold, across repositories, with the time left on each.
 - **Locks about to expire**: the ones running out soon. Both cards link to [your locks](locks.md#your-locks).
 - **Recent repository activity**: check-ins, locks, new branches and merges, newest first. **Load more** reads
@@ -43,7 +45,8 @@ From left to right:
 - **Latest from this instance**: announcements from the server's administrators.
 - **Side rail**: your top repositories (with a filter) and your organizations.
 
-An account with no repositories and no organizations sees a page that starts with creating the first repository.
+An account with no repositories and no organizations sees a card for creating the first repository in place of the
+lock and activity cards, with the announcements beside it.
 
 ## The footer
 

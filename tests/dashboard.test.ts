@@ -3,6 +3,7 @@ import {
   PynDashboardFirstRun,
   PynDashboardLocks,
   PynDashboardNotices,
+  PynOrgInvitations,
 } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +11,7 @@ import { ref } from 'vue'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import { sessionKey } from '../src/state/context.state'
+import { myInvitations } from '../src/state/invitations.state'
 import {
   RECENT_MAX,
   clearRecent,
@@ -20,7 +22,7 @@ import {
 } from '../src/state/recent.state'
 import { sessionOrgs } from '../src/state/session-data.state'
 import DashboardView from '../src/views/DashboardView.vue'
-import { orgs } from './fixtures/org-data'
+import { invitations, orgs } from './fixtures/org-data'
 import { sampleRepos } from './fixtures/shell-data'
 import { json, stubFetch } from './helpers/http'
 
@@ -87,6 +89,7 @@ beforeEach(() => {
   localStorage.clear()
   setRecentUser('')
   sessionOrgs.value = []
+  myInvitations.value = []
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -347,5 +350,61 @@ describe('routes', () => {
     const router = makeRouter(createMemoryHistory())
     expect(router.resolve('/').matched[0].components?.default).toBe(DashboardView)
     expect(router.resolve('/_/repos').name).toBe('repos')
+  })
+})
+
+describe('dashboard invitations and the empty state', () => {
+  const none: Answers = {
+    'GET /v1/repos': () => json({ repos: [], next_after: null }),
+    'GET /v1/me/orgs': () => json([]),
+  }
+  const pending: Answers = { 'GET /v1/me/invitations': () => json(invitations) }
+
+  it('shows the announcements beside the first-run card', async () => {
+    stub(none)
+    const w = await mountDashboard()
+    expect(w.findComponent(PynDashboardFirstRun).exists()).toBe(true)
+    expect(w.findComponent(PynDashboardNotices).props('announcements')).toEqual([NOTE])
+    expect(w.findComponent(PynDashboardLocks).exists()).toBe(false)
+    expect(w.findComponent(PynOrgInvitations).exists()).toBe(false)
+  })
+
+  it.each([
+    ['without', none],
+    ['with', {}],
+  ])('lists pending invitations %s repositories', async (_, over) => {
+    stub({ ...over, ...pending })
+    const w = await mountDashboard()
+    expect(w.findComponent(PynOrgInvitations).props('invitations')).toEqual(invitations)
+  })
+
+  it('declines an invitation and drops it from the page', async () => {
+    let left = invitations
+    stub({
+      'GET /v1/me/invitations': () => json(left),
+      [`POST /v1/me/invitations/${invitations[0]!.org}/decline`]: () => {
+        left = []
+        return new Response(null, { status: 204 })
+      },
+    })
+    const w = await mountDashboard()
+    w.findComponent(PynOrgInvitations).vm.$emit('decline', invitations[0]!.org)
+    await flushPromises()
+    expect(w.findComponent(PynOrgInvitations).exists()).toBe(false)
+  })
+
+  it('accepts an invitation and opens the organization', async () => {
+    const org = invitations[0]!.org
+    stub({
+      ...pending,
+      [`POST /v1/me/invitations/${org}/accept`]: () => new Response(null, { status: 204 }),
+    })
+    const router = makeRouter(createMemoryHistory())
+    const push = vi.spyOn(router, 'push')
+    const w = mountNow(router)
+    await flushPromises()
+    w.findComponent(PynOrgInvitations).vm.$emit('accept', org)
+    await flushPromises()
+    expect(push).toHaveBeenCalledWith(`/${org}`)
   })
 })

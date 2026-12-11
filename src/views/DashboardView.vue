@@ -5,6 +5,7 @@ import {
   PynDashboardFirstRun,
   PynDashboardLocks,
   PynDashboardNotices,
+  PynOrgInvitations,
   sortOrgs,
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted } from 'vue'
@@ -18,8 +19,11 @@ import { everyPage } from '../api/paging'
 import { announcementPath } from '../state/announcements.state'
 import { sessionKey } from '../state/context.state'
 import { ACTIVITY_PAGE, NOTICES_SHOWN, useCard, usePagedCard } from '../state/dashboard.state'
+import { useInvitationAnswers } from '../state/invitation-answers.state'
+import { myInvitations } from '../state/invitations.state'
 import { followClick } from '../state/links.state'
 import { sortRepos } from '../state/repo.state'
+import { refreshInvitations } from '../state/session-data.state'
 import type {
   Announcement,
   MyLock,
@@ -56,6 +60,13 @@ const activity = usePagedCard<RecentActivity>(async (before) => {
   const page = await listMyActivity(ACTIVITY_PAGE, before)
   return { items: page.entries, next: page.next_before }
 }, expired)
+const invitations = computed(() => (isActing() ? [] : myInvitations.value))
+const {
+  busyOrg,
+  error: inviteError,
+  accept,
+  decline,
+} = useInvitationAnswers(refreshInvitations, (path) => router.push(path))
 const now = new Date()
 const openAnnouncement = (a: Announcement, e: MouseEvent) =>
   followClick(router, e, announcementPath(a))
@@ -78,41 +89,54 @@ onMounted(
       locks.load(),
       announcements.load(),
       activity.load(),
+      refreshInvitations(),
     ]),
 )
 </script>
 
 <template>
-  <PynDashboardFirstRun v-if="firstRun" />
-  <PynDashboard v-else>
+  <PynDashboard>
+    <template v-if="invitations.length || inviteError" #header>
+      <PynOrgInvitations
+        :invitations="invitations"
+        :busy-org="busyOrg"
+        :error="inviteError"
+        empty=""
+        @accept="accept"
+        @decline="decline"
+      />
+    </template>
     <template #main>
-      <PynDashboardLocks
-        :locks="locks.data.value"
-        :now="now"
-        :loading="locks.loading.value"
-        :error="locks.error.value"
-        view-all-href="/_/locks"
-        @retry="locks.load"
-      />
-      <PynDashboardLocks
-        kind="expiring"
-        :locks="locks.data.value"
-        :now="now"
-        :loading="locks.loading.value"
-        :error="locks.error.value"
-        view-all-href="/_/locks"
-        @retry="locks.load"
-      />
-      <PynDashboardActivity
-        :entries="activity.data.value"
-        :now="now"
-        :loading="activity.loading.value"
-        :error="activity.error.value"
-        :has-more="activity.hasMore.value"
-        :busy="activity.busy.value"
-        @retry="activity.load"
-        @more="activity.more"
-      />
+      <PynDashboardFirstRun v-if="firstRun" />
+      <template v-else>
+        <PynDashboardLocks
+          :locks="locks.data.value"
+          :now="now"
+          :loading="locks.loading.value"
+          :error="locks.error.value"
+          view-all-href="/_/locks"
+          @retry="locks.load"
+        />
+        <PynDashboardLocks
+          kind="expiring"
+          :locks="locks.data.value"
+          :now="now"
+          :loading="locks.loading.value"
+          :error="locks.error.value"
+          view-all-href="/_/locks"
+          @retry="locks.load"
+        />
+        <PynDashboardActivity
+          :entries="activity.data.value"
+          :now="now"
+          :loading="activity.loading.value"
+          :error="activity.error.value"
+          :has-more="activity.hasMore.value"
+          :busy="activity.busy.value"
+          @retry="activity.load"
+          @more="activity.more"
+        />
+      </template>
     </template>
     <template #side>
       <PynDashboardNotices
