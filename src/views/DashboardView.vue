@@ -5,9 +5,13 @@ import {
   PynDashboardFirstRun,
   PynDashboardLocks,
   PynDashboardNotices,
+  PynViewNotice,
+  orgPath,
+  repoPath,
+  repoSlug,
   sortOrgs,
 } from '@avalon-initiative/pyn-common-ui'
-import { computed, inject, onMounted } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { isActing } from '../state/acting.state'
 import { listMyActivity } from '../api/activity'
@@ -20,6 +24,8 @@ import { sessionKey } from '../state/context.state'
 import { ACTIVITY_PAGE, NOTICES_SHOWN, useCard, usePagedCard } from '../state/dashboard.state'
 import { followClick } from '../state/links.state'
 import { sortRepos } from '../state/repo.state'
+import { SITE_LINKS } from '../state/site.state'
+import { joinedByInvite } from '../state/welcome.state'
 import type {
   Announcement,
   MyLock,
@@ -56,6 +62,14 @@ const activity = usePagedCard<RecentActivity>(async (before) => {
   const page = await listMyActivity(ACTIVITY_PAGE, before)
   return { items: page.entries, next: page.next_before }
 }, expired)
+/** What the new account was given: its organizations, or else the repositories shared with it. */
+const joined = computed(() => {
+  if (!joinedByInvite.value) return []
+  return orgs.data.value.length
+    ? orgs.data.value.map((o) => ({ name: o.name, href: orgPath(o.name) }))
+    : repos.data.value.map((r) => ({ name: repoSlug(r), href: repoPath(r) }))
+})
+onBeforeUnmount(() => (joinedByInvite.value = false))
 const now = new Date()
 const openAnnouncement = (a: Announcement, e: MouseEvent) =>
   followClick(router, e, announcementPath(a))
@@ -83,6 +97,19 @@ onMounted(
 </script>
 
 <template>
+  <PynViewNotice
+    v-if="joined.length"
+    tone="success"
+    :title="`You joined ${joined.map((j) => j.name).join(', ')}`"
+    dismissible
+    persistent
+    @dismiss="joinedByInvite = false"
+  >
+    <template v-for="j in joined" :key="j.name">
+      <a :href="j.href">{{ j.name }} repositories</a> ·
+    </template>
+    <a :href="SITE_LINKS.gettingStarted">Getting started guide</a>
+  </PynViewNotice>
   <PynDashboardFirstRun v-if="firstRun" />
   <PynDashboard v-else>
     <template #main>

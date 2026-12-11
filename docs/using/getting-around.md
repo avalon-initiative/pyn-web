@@ -36,6 +36,9 @@ From left to right:
 
 ## The dashboard
 
+Right after signing up with an invitation, the dashboard says which organization or repositories you joined and links
+to them and to the getting-started guide.
+
 - **Locks held**: every lock you hold, across repositories, with the time left on each.
 - **Locks about to expire**: the ones running out soon. Both cards link to [your locks](locks.md#your-locks).
 - **Recent repository activity**: check-ins, locks, new branches and merges, newest first. **Load more** reads
