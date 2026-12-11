@@ -572,6 +572,88 @@ describe('pull request page', () => {
     expect(page.props('hasMoreEvents')).toBe(false)
   })
 
+  // A server holding `total` events, to which each review action adds one at the end.
+  function longTimeline(total: number) {
+    const all: Record<string, unknown>[] = eventPage(0, total)
+    const add = (event: object) =>
+      all.push({ id: String(all.length), actor: who('al'), at: '2026-11-01T12:00:00Z', ...event })
+    return routes(detail(), (u, init) => {
+      if (u.endsWith('/reviews') && init?.method === 'POST') {
+        add({ kind: 'reviewed', review: 3, review_state: 'approve' })
+        return { id: 3 }
+      }
+      if (u.endsWith('/dismiss')) {
+        add({ kind: 'review_dismissed', review: 3 })
+        return { id: 3 }
+      }
+      if (u.includes('/reviewers') && init?.method !== 'GET') {
+        const kind = init?.method === 'DELETE' ? 'review_request_removed' : 'review_requested'
+        add({ kind, subject: who('cy') })
+        return {}
+      }
+      if (!u.includes('/events?')) return undefined
+      const after = new URLSearchParams(u.split('?')[1]).get('after')
+      return all.filter((e) => after === null || Number(e.id) > Number(after)).slice(0, 100)
+    })
+  }
+  const approve = { state: 'approve', body: '' }
+
+  it('shows a new review on a long conversation behind Load more', async () => {
+    const { w, calls } = await mountAt('/acme/game/pulls/7', RepoPullView, longTimeline(250))
+    const page = w.findComponent(PynPullRequestPage)
+    page.vm.$emit('review', approve)
+    await flushPromises()
+    expect(page.props('events')).toHaveLength(101)
+    expect(page.props('events')!.at(-1)).toMatchObject({ kind: 'reviewed', review: 3 })
+    expect(page.props('eventsMoreAt')).toBe(100)
+    expect(page.props('hasMoreEvents')).toBe(true)
+    expect(eventUrls(calls).at(-1)).toBe('/v1/repos/acme/game/pulls/7/events?after=199&limit=100')
+    page.vm.$emit('moreEvents')
+    await flushPromises()
+    page.vm.$emit('moreEvents')
+    await flushPromises()
+    const ids = page.props('events')!.map((e) => e.id)
+    expect(ids).toEqual(Array.from({ length: 251 }, (_, i) => String(i)))
+    expect(page.props('eventsMoreAt')).toBeUndefined()
+    expect(page.props('hasMoreEvents')).toBe(false)
+  })
+
+  it('keeps the pages already loaded and adds the review after them', async () => {
+    const { w } = await mountAt('/acme/game/pulls/7', RepoPullView, longTimeline(150))
+    const page = w.findComponent(PynPullRequestPage)
+    page.vm.$emit('moreEvents')
+    await flushPromises()
+    page.vm.$emit('review', approve)
+    await flushPromises()
+    expect(page.props('events')).toHaveLength(151)
+    expect(page.props('hasMoreEvents')).toBe(false)
+    expect(page.props('eventsMoreAt')).toBeUndefined()
+  })
+
+  it('shows a review submitted from Files changed on the Overview', async () => {
+    const { w, router } = await mountAt('/acme/game/pulls/7/files', RepoPullView, longTimeline(120))
+    const page = w.findComponent(PynPullRequestPage)
+    page.vm.$emit('review', approve)
+    await flushPromises()
+    await router.push('/acme/game/pulls/7')
+    await flushPromises()
+    expect(page.props('events')!.at(-1)).toMatchObject({ kind: 'reviewed', review: 3 })
+  })
+
+  it.each([
+    ['dismiss', { review: 3, message: 'old' }, 'review_dismissed'],
+    ['requestReviewer', 'cy', 'review_requested'],
+    ['removeReviewer', 'cy', 'review_request_removed'],
+  ])('shows the event of %s on a long conversation', async (action, payload, kind) => {
+    const { w } = await mountAt('/acme/game/pulls/7', RepoPullView, longTimeline(130))
+    const page = w.findComponent(PynPullRequestPage)
+    page.vm.$emit(action, payload)
+    await flushPromises()
+    expect(page.props('events')).toHaveLength(101)
+    expect(page.props('events')!.at(-1)).toMatchObject({ kind })
+    expect(page.props('eventsMoreAt')).toBe(100)
+  })
+
   it('stops offering more when the cursor does not move', async () => {
     const { w, calls } = await mountAt(
       '/acme/game/pulls/7',

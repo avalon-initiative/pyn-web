@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type {
+  PullEvent,
   PullLineComment,
   PullReviewSubmit,
   PullThread,
@@ -34,7 +35,8 @@ export function usePullReview(opts: {
   threads: Ref<PullThread[] | null>
   seenHead: () => string | null
   onHeadMoved: (e: unknown, stale: Stale) => Promise<void>
-  reloadReviews: (stale: Stale) => Promise<void>
+  /** `added` picks the timeline event the action wrote. */
+  reloadReviews: (stale: Stale, added: (e: PullEvent) => boolean) => Promise<void>
 }) {
   const { api, target, number, scope, server, permissions, abilities, pending } = opts
   const review = scope.action()
@@ -85,8 +87,9 @@ export function usePullReview(opts: {
 
   const onReview = (r: PullReviewSubmit) =>
     scope.forPull(review, async (stale) => {
+      let done: { id: number }
       try {
-        await api.submitReview(target.value, number.value, {
+        done = await api.submitReview(target.value, number.value, {
           state: r.state,
           body: r.body || null,
           comments: pending.value.map(({ path, side, line, body }) => ({ path, side, line, body })),
@@ -100,7 +103,7 @@ export function usePullReview(opts: {
       pending.value = []
       reviewing.value = false
       opts.threads.value = null
-      await opts.reloadReviews(stale)
+      await opts.reloadReviews(stale, (e) => e.kind === 'reviewed' && e.review === done.id)
     })
 
   const onDismiss = (d: { review: number; message: string }) =>
@@ -108,7 +111,7 @@ export function usePullReview(opts: {
       await api.dismissReview(target.value, number.value, d.review, d.message)
       if (stale()) return
       dismissing.value = null
-      await opts.reloadReviews(stale)
+      await opts.reloadReviews(stale, (e) => e.kind === 'review_dismissed' && e.review === d.review)
     })
 
   const onReviewer = (change: 'request' | 'remove', user: string) =>
@@ -117,7 +120,8 @@ export function usePullReview(opts: {
       const n = number.value
       if (change === 'request') await api.requestReviewers(t, n, [user])
       else await api.removeReviewer(t, n, user)
-      await opts.reloadReviews(stale)
+      const kind = change === 'request' ? 'review_requested' : 'review_request_removed'
+      await opts.reloadReviews(stale, (e) => e.kind === kind && e.subject?.user === user)
     })
 
   function reset() {

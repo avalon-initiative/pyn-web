@@ -90,6 +90,7 @@ const {
   onReviewer,
   events,
   eventsAfter,
+  eventsMoreAt,
   draft,
   manage,
   titleAction,
@@ -179,6 +180,7 @@ useHashScroll(() => tab.value === 'files' && !!diff.value && !!threads.value)
       :commits="commits ?? []"
       :events="events ?? []"
       :has-more-events="!!events && eventsAfter !== null"
+      :events-more-at="eventsMoreAt"
       :events-busy="moreEvents.busy.value"
       :order="commentOrder"
       :files="files ?? []"
