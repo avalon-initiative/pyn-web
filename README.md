@@ -90,6 +90,7 @@ See [docs/trust-boundary.md](https://docs.pynlab.cloud/web/latest/trust-boundary
 | `/:owner`                                                                     | an owner's repositories; `/:owner/-/{members,teams,teams/:team,audit,settings}` for an organization      |
 | `/:owner/:name`                                                               | files and lock state; `tree/<path>` for a folder, `blob/<path>` for a file, `edit/<path>` to edit it     |
 | `/:owner/:name/{locks,history,insights,audit,members,roles,invites,settings}` | repository pages; tabs follow the caller's permissions from `GET /v1/repos/{owner}/{name}/me`            |
+| `/:owner/-/settings/webhooks`                                                 | an organization's webhooks (owners)                                                                      |
 | `/:owner/:name/settings/webhooks`                                             | the repository's webhooks, with a test ping (those who manage roles)                                     |
 
 An account with no role in a repository, or any outsider to a private one, sees "Repository not found".

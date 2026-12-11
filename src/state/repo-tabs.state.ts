@@ -1,4 +1,4 @@
-import type { RepoShellTab, RepoTab } from '@avalon-initiative/pyn-common-ui'
+import type { OrgTab, RepoShellTab, RepoTab } from '@avalon-initiative/pyn-common-ui'
 import { MANAGE_ROLES } from './repo-access.state'
 
 /** Adds Pull requests after Code and Branches before History; both need only read access. */
@@ -13,11 +13,20 @@ export function withRepoTabs(tabs: RepoShellTab[]): RepoShellTab[] {
   return out
 }
 
-/** Adds Webhooks, for those who manage roles, before the storage and audit pages. */
-export function withRepoWebhooks(items: RepoTab[], permissions: string[]): RepoTab[] {
-  if (!permissions.includes(MANAGE_ROLES)) return items
-  const at = items.findIndex((i) => i.section === 'storage' || i.section === 'audit')
-  const tab = { section: 'webhooks', label: 'Webhooks', group: 'Integrations', icon: 'link' }
+type SettingsItem = { section: string; label: string; group?: string; icon?: string }
+
+// The library's settings lists lack Webhooks; it goes before the storage and audit pages.
+function addWebhooks<T extends SettingsItem>(items: T[]): (T | SettingsItem)[] {
+  const at = items.findIndex((i) => ['storage', 'usage', 'audit'].includes(i.section))
   const split = at < 0 ? items.length : at
+  const tab = { section: 'webhooks', label: 'Webhooks', group: 'Integrations', icon: 'link' }
   return [...items.slice(0, split), tab, ...items.slice(split)]
 }
+
+/** Repository webhooks are for those who manage roles. */
+export const withRepoWebhooks = (items: RepoTab[], permissions: string[]): RepoTab[] =>
+  permissions.includes(MANAGE_ROLES) ? addWebhooks(items) : items
+
+/** `items` is the owner-only organization list, empty for everyone else. */
+export const withOrgWebhooks = (items: OrgTab[]): OrgTab[] =>
+  items.length ? addWebhooks(items) : items
