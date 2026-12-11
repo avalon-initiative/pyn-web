@@ -16,6 +16,9 @@ import { usePullReview, type PullReviewApi } from './pull-review.state'
 import { usePullScope, type Stale } from './pull-scope.state'
 import { usePullThreads, type PullThreadsApi } from './pull-threads.state'
 
+// The timeline event a state change writes, by the state it leaves the pull request in.
+const STATE_EVENT = { open: 'reopened', closed: 'closed', merged: 'merged' } as const
+
 export type PullPageApi = PullConversationApi &
   PullMergeApi &
   PullReviewApi &
@@ -82,7 +85,7 @@ export function usePullPage(opts: {
     number,
     scope,
     server,
-    refresh,
+    refresh: changeState,
     reloadPulls,
   })
   const { events } = timeline
@@ -93,7 +96,7 @@ export function usePullPage(opts: {
     scope,
     server,
     loadPull,
-    refresh,
+    refresh: changeState,
     reloadBranches,
     reloadPulls,
   })
@@ -135,13 +138,23 @@ export function usePullPage(opts: {
       await changes.loadFiles(t, n)
   }
 
-  // Everything the page shows may have moved after a state change.
-  async function refresh(p: ServerPull) {
+  // Everything the page shows beside the timeline, which only grows, may have moved.
+  function drop(p: ServerPull) {
     server.value = p
-    events.value = null
     commits.value = null
     changes.drop()
     threads.value = null
+  }
+
+  async function refresh(p: ServerPull) {
+    events.value = null
+    drop(p)
+    await loadTab()
+  }
+
+  async function changeState(p: ServerPull) {
+    drop(p)
+    await forPull(page, (s) => timeline.showEvent((e) => e.kind === STATE_EVENT[p.state], s))
     await loadTab()
   }
 
