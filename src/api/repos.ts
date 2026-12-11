@@ -20,7 +20,7 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import type { ActivePolicy, Branch, RepoDetails, UpdateRepoRequest } from '../types/repo.types'
 import type { Registered } from '../types/auth.types'
-import { api, binaryBody, call } from './http'
+import { api, binaryBody, call, postOnUnload } from './http'
 import { everyPage } from './paging'
 import type { Schemas } from './schema'
 
@@ -249,6 +249,12 @@ export const checkout = (r: RepoRef, path: string, baseCommit?: string | null, b
 
 export const releaseLock = (r: RepoRef, path: string) =>
   call<void>(api.POST('/v1/repos/{owner}/{name}/release', { ...at(r), body: { path } }))
+
+/** `releaseLock` for a page that is going away. */
+export const releaseLockOnUnload = (r: RepoRef, path: string) => {
+  const repo = `${encodeURIComponent(r.owner)}/${encodeURIComponent(r.name)}`
+  return postOnUnload(`/v1/repos/${repo}/release`, { path })
+}
 
 /** Renews the caller's leases on `paths`; none renews every lock the caller holds in the repository. */
 export const renewLocks = (r: RepoRef, paths: string[]) =>
