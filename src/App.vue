@@ -37,6 +37,7 @@ import { accessEnded, acting, closedPath } from './state/acting.state'
 import { rememberedUser } from './state/remember.state'
 import { clearPrivateStorage } from './state/sign-out.state'
 import { deletedRepo } from './state/repo-deleted.state'
+import { passwordChanged } from './state/password-change.state'
 import { dismissSecurityNotice, securityNotice } from './state/security-notice.state'
 import { selectAccountItem, signedOutBar } from './state/extension.state'
 import {
@@ -452,6 +453,14 @@ watch(
         <PynAccessSessionBanner :sessions="ownAccessSessions" />
         <PynViewNotice v-if="deletedRepo" tone="success" dismissible @dismiss="deletedRepo = ''">
           Deleted {{ deletedRepo }}
+        </PynViewNotice>
+        <PynViewNotice
+          v-if="passwordChanged"
+          tone="success"
+          dismissible
+          @dismiss="passwordChanged = false"
+        >
+          Password changed.
         </PynViewNotice>
         <PynViewNotice v-if="closed" tone="info" title="Not available in an access session">
           Account settings, organization administration, server administration and creating

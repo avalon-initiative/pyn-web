@@ -1,4 +1,9 @@
-import { PynPasswordForm, PynSignIn } from '@avalon-initiative/pyn-common-ui'
+import {
+  PynPasswordForm,
+  PynSecurityNotice,
+  PynSignIn,
+  PynViewNotice,
+} from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
@@ -102,6 +107,62 @@ describe('password change after an administrator set the password', () => {
     expect(w.findComponent(PynPasswordForm).props('reason')).toBeUndefined()
     await router.push('/_/orgs')
     expect(router.currentRoute.value.path).toBe('/_/orgs')
+  })
+
+  const change = async (w: Awaited<ReturnType<typeof open>>['w']) => {
+    w.findComponent(PynPasswordForm).vm.$emit('submit', {
+      current: 'one-time-pw1',
+      next: 'my-own-password',
+    })
+    await flushPromises()
+  }
+  const required: Routes = {
+    ...base,
+    'GET /v1/session': () => reply(200, session({ password_change_required: true })),
+    'PUT /v1/me/password': () => reply(204, null),
+    'GET /v1/me/two-factor': () => reply(200, { enabled: false }),
+  }
+  const notices = (w: Awaited<ReturnType<typeof open>>['w']) =>
+    w.findAllComponents(PynViewNotice).map((n) => n.text())
+
+  it('returns to the page the person was going to, with a confirmation', async () => {
+    serve(required)
+    const { w, router } = await open('/_/orgs')
+    await change(w)
+    expect(router.currentRoute.value.path).toBe('/_/orgs')
+    expect(notices(w)).toContain('Password changed.')
+    await router.push('/_/people')
+    await flushPromises()
+    expect(notices(w)).not.toContain('Password changed.')
+  })
+
+  it('returns to the return_to of the sign-in page, or else the dashboard', async () => {
+    for (const [from, to] of [
+      ['/login?return_to=%2F_%2Forgs', '/_/orgs'],
+      ['/login', '/'],
+    ] as const) {
+      passwordChangeRequired.value = false
+      serve({
+        ...required,
+        'GET /v1/session': () => reply(401, { code: 'unauthenticated', message: 'x' }),
+        'POST /v1/session': () => reply(200, session({ password_change_required: true })),
+      })
+      const { w, router } = await open(from)
+      w.findComponent(PynSignIn).vm.$emit('signIn', { username: 'wendy', password: 'one-time-pw1' })
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/_/settings/password')
+      await change(w)
+      expect(router.currentRoute.value.fullPath).toBe(to)
+      w.unmount()
+    }
+  })
+
+  it('holds the two-factor banner back until the password is changed', async () => {
+    serve(required)
+    const { w } = await open('/_/orgs')
+    expect(w.findComponent(PynSecurityNotice).exists()).toBe(false)
+    await change(w)
+    expect(w.findComponent(PynSecurityNotice).exists()).toBe(true)
   })
 
   it('stays flagged when the change is refused', async () => {

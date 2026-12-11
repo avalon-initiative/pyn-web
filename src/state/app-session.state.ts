@@ -23,7 +23,7 @@ import {
 import { useAction } from './action.state'
 import { freshPrompt } from './fresh.state'
 import { ownProfile } from './own-profile.state'
-import { passwordChangeRequired } from './password-change.state'
+import { forgetReturnPath, keepReturnPath, passwordChangeRequired } from './password-change.state'
 import { onPendingDeletion } from './pending.state'
 import { setRecentUser } from './recent.state'
 import { startRefresh } from './refresh.state'
@@ -93,6 +93,7 @@ export function useAppSession(opts: {
     user.value = ''
     admin.value = false
     passwordChangeRequired.value = false
+    forgetReturnPath()
     ownProfile.value = {}
     clearActing()
   }
@@ -118,7 +119,10 @@ export function useAppSession(opts: {
     user.value = name
     form.setupUsername.value = ''
     if (!deletion.value) void loadSecurityNotice()
-    if (passwordChangeRequired.value) await router.push({ name: 'password' })
+    if (passwordChangeRequired.value) {
+      keepReturnPath(router.currentRoute.value)
+      await router.push({ name: 'password' })
+    }
   }
 
   /** Shows the account acted as; none of its security or settings reads are open to the session. */

@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { PynPasswordForm } from '@avalon-initiative/pyn-common-ui'
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { fetchMe } from '../api/admin'
 import { changePassword } from '../api/password'
-import { PASSWORD_CHANGE_REASON, passwordChangeRequired } from '../state/password-change.state'
+import {
+  PASSWORD_CHANGE_REASON,
+  leaveChangedPassword,
+  passwordChangeRequired,
+} from '../state/password-change.state'
 import {
   PASSWORD_CHANGED,
   PASSWORD_MIN_LENGTH,
@@ -12,6 +17,7 @@ import {
   passwordError,
 } from '../state/password.state'
 
+const router = useRouter()
 const busy = ref(false)
 const error = ref('')
 const success = ref('')
@@ -29,8 +35,10 @@ async function submit(form: { current?: string; next: string }) {
     const first = !hasPassword.value
     await changePassword(first ? undefined : form.current, form.next)
     if (first) hasPassword.value = true
+    const required = passwordChangeRequired.value
     passwordChangeRequired.value = false
-    success.value = first ? PASSWORD_SET : PASSWORD_CHANGED
+    if (required) await leaveChangedPassword(router)
+    else success.value = first ? PASSWORD_SET : PASSWORD_CHANGED
   } catch (e) {
     error.value = passwordError(e)
   } finally {
