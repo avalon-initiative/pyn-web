@@ -10,6 +10,7 @@ import type {
   RefKind,
 } from '@avalon-initiative/pyn-common-ui'
 import { ApiError, describeError } from '../api/client'
+import type { TakenLock, UnmergedChange } from '../types/lock.types'
 import type { CheckinBody } from '../types/policy.types'
 import { EDIT_POLICY, POLICY_PATH } from './policy.state'
 import { markUnloading, takeUnloading } from './unload-release.state'
@@ -36,7 +37,7 @@ export interface FileEditDeps {
   find: () => Promise<{ kind?: RefKind; folder?: boolean; file: EditBase | null }>
   read: (revision: number) => Promise<FetchedContent>
   lockOn: () => Promise<LockInfo | null>
-  checkout: (baseCommit?: string | null) => Promise<LockInfo>
+  checkout: (baseCommit?: string | null) => Promise<TakenLock>
   release: () => Promise<unknown>
   releaseOnUnload: () => Promise<unknown>
   upload: (text: string) => Promise<string>
@@ -88,6 +89,8 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
   const busy = ref(false)
   const locking = ref(false)
   const lock = ref<LockInfo | null>(null)
+  // Other branches the server named when this edit took the lock.
+  const unmerged = ref<UnmergedChange[]>([])
   const refused = ref('')
   const reviewRequired = ref(false)
   const branchError = ref('')
@@ -136,6 +139,7 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
 
   function dropLock() {
     lock.value = null
+    unmerged.value = []
     took = false
   }
 
@@ -145,6 +149,7 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
     try {
       await deps.release()
       lock.value = null
+      unmerged.value = []
     } catch {
       // The lease runs out on its own.
     }
@@ -178,12 +183,17 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
       if (closed) return
       if (held && live(held)) {
         // Mine already, or someone else's: neither is this edit's to release.
-        if (held.owner !== ctx.me()) took = false
+        if (held.owner !== ctx.me()) {
+          took = false
+          unmerged.value = []
+        }
         lock.value = held
         return
       }
       checkingOut = true
-      lock.value = await deps.checkout(file.commit)
+      const taken = await deps.checkout(file.commit)
+      lock.value = taken
+      unmerged.value = taken.unmerged_changes ?? []
       took = true
     } catch (e) {
       if (refuse(e)) return
@@ -398,6 +408,7 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
     took = false
     unloaded = true
     lock.value = null
+    unmerged.value = []
     markUnloading(lockKey)
     void deps.releaseOnUnload().catch(() => {})
   }
@@ -421,6 +432,7 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
     busy,
     locking,
     lock,
+    unmerged,
     mode,
     readonlyReason,
     directBlocked,
