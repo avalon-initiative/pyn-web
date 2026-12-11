@@ -25,11 +25,14 @@ import { toggled } from '../state/file-tree.state'
 import { useFileSearch } from '../state/file-search.state'
 import { refreshLockCount } from '../state/top-bar.state'
 import { EDIT_POLICY, POLICY_PATH, ruleLine } from '../state/policy.state'
+import { unmergedText } from '../state/unmerged.state'
+import type { UnmergedChange } from '../types/lock.types'
 import { SYMLINK_MODE } from '../state/file-edit.state'
 import {
   PynBranchDialog,
   PynFileView,
   PynViewAction,
+  PynViewNotice,
   PynViewSummary,
   ancestorFolders,
   contentUrl,
@@ -71,6 +74,8 @@ const rule = ref('')
 const policyWarning = ref('')
 const lines = computed(() => parseLineHash(route.hash))
 const now = ref(new Date())
+// Other branches the server named when the lock was taken here.
+const unmerged = ref<UnmergedChange[]>([])
 const { error, attempt } = useAction()
 // Children by folder path ('' is the root); the panel gets them flattened.
 const loaded = ref<Record<string, TreeEntry[]>>({})
@@ -215,6 +220,7 @@ watch([path, branch], () => {
   missing.value = false
   rule.value = ''
   policyWarning.value = ''
+  unmerged.value = []
   rulePath = null
   loadedRevision = null
   void poll.run()
@@ -247,9 +253,18 @@ const changeLock = (change: () => Promise<unknown>) =>
   })
 
 const lock = () =>
-  changeLock(() => checkout(target.value, path.value, baseCommit.value, branch.value))
+  changeLock(async () => {
+    const p = path.value
+    const b = branch.value
+    const taken = await checkout(target.value, p, baseCommit.value, b)
+    if (p === path.value && b === branch.value) unmerged.value = taken.unmerged_changes ?? []
+  })
 
-const release = () => changeLock(() => releaseLock(target.value, path.value))
+const release = () =>
+  changeLock(async () => {
+    await releaseLock(target.value, path.value)
+    unmerged.value = []
+  })
 
 const toggleFolder = (folder: string) =>
   attempt(async () => {
@@ -286,6 +301,16 @@ onMounted(() => void poll.run())
       Create the policy file
     </PynViewAction>
   </PynViewSummary>
+  <PynViewNotice
+    v-if="unmerged.length"
+    title="Unmerged change on another branch"
+    dismissible
+    persistent
+    @dismiss="unmerged = []"
+  >
+    <div v-for="c in unmerged" :key="c.branch">{{ unmergedText(c, now) }}</div>
+    <div>You hold the lock; this is a warning only.</div>
+  </PynViewNotice>
   <PynFileView
     :owner="target.owner"
     :name="target.name"
