@@ -64,6 +64,7 @@ import PeopleView from './views/PeopleView.vue'
 import PlatformView from './views/PlatformView.vue'
 import OrgsView from './views/OrgsView.vue'
 import OrgView from './views/OrgView.vue'
+import OrgWebhooksView from './views/OrgWebhooksView.vue'
 import OwnerUsageView from './views/OwnerUsageView.vue'
 import OwnerView from './views/OwnerView.vue'
 import RepoView from './views/RepoView.vue'
@@ -195,6 +196,7 @@ export const routes: RouteRecordRaw[] = [
           { path: 'members', name: 'org-settings-members', component: OrgMembersView },
           { path: 'teams', name: 'org-settings-teams', component: OrgTeamsView },
           { path: 'policy', name: 'org-settings-policy', component: OrgPolicyView },
+          { path: 'webhooks', name: 'org-settings-webhooks', component: OrgWebhooksView },
           { path: 'usage', name: 'org-settings-usage', component: OwnerUsageView },
           { path: 'audit', name: 'org-settings-audit', component: OrgAuditView },
         ],

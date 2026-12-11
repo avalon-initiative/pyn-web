@@ -75,5 +75,10 @@ Owners see these settings pages:
 - **Members**: invite people, change their role, remove them, and cancel pending invitations.
 - **Teams**: create teams and manage who is in them.
 - **Repository policy**: who besides owners may create repositories in the organization.
+- **Webhooks**: send the organization's events (its repositories and its own limits) to an address of yours. The flows
+  are those of a [repository's webhooks](repositories.md#webhooks): create with the secret shown once, rotate and retire
+  secrets, the delivery log with redelivery, and a test ping. Locks, commits and pull requests go to each repository's
+  webhooks instead. The page needs a server newer than 0.4.5
+  ([organization webhooks](https://docs.pynlab.cloud/server/latest/concepts/webhooks#organization-webhooks)).
 - **Usage**: storage used by the organization's repositories.
 - **Audit log**: what was changed, by whom.

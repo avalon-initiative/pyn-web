@@ -13,7 +13,7 @@ import { api, call } from './http'
 
 type NewWebhook = { name: string; url: string; event_types?: string[] }
 
-/** The subscriptions of one scope: the server's or a repository's. */
+/** The subscriptions of one scope: the server's, an organization's or a repository's. */
 export interface WebhooksApi {
   list: () => Promise<Webhook[]>
   get: (id: number) => Promise<Webhook>
@@ -72,6 +72,46 @@ export const adminWebhooks: WebhooksApi = {
         params: { path: { id, delivery_id: deliveryId } },
       }),
     ),
+}
+
+export const orgWebhooks = (org: string): WebhooksApi => {
+  const one = (id: number) => ({ params: { path: { org, id } } })
+  return {
+    list: () => call<Webhook[]>(api.GET('/v1/orgs/{org}/webhooks', { params: { path: { org } } })),
+    get: (id) => call<Webhook>(api.GET('/v1/orgs/{org}/webhooks/{id}', one(id))),
+    eventTypes: () =>
+      call<WebhookEventTypeInfo[]>(
+        api.GET('/v1/orgs/{org}/webhooks/event-types', { params: { path: { org } } }),
+      ),
+    create: (body) =>
+      call<CreatedWebhook>(
+        api.POST('/v1/orgs/{org}/webhooks', { params: { path: { org } }, body: wire(body) }),
+      ),
+    update: (id, body) =>
+      call<Webhook>(api.PATCH('/v1/orgs/{org}/webhooks/{id}', { ...one(id), body: wire(body) })),
+    remove: (id) => call<void>(api.DELETE('/v1/orgs/{org}/webhooks/{id}', one(id))),
+    rotate: (id) =>
+      call<RotatedWebhookSecret>(api.POST('/v1/orgs/{org}/webhooks/{id}/secrets', one(id))),
+    retire: (id, secretId) =>
+      call<void>(
+        api.DELETE('/v1/orgs/{org}/webhooks/{id}/secrets/{secret_id}', {
+          params: { path: { org, id, secret_id: secretId } },
+        }),
+      ),
+    deliveries: (id, status, before) =>
+      call<WebhookDeliveryPage>(
+        api.GET('/v1/orgs/{org}/webhooks/{id}/deliveries', {
+          params: { path: { org, id }, query: deliveriesAt(status, before) },
+        }),
+      ),
+    redeliver: (id, deliveryId) =>
+      call<WebhookDelivery>(
+        api.POST('/v1/orgs/{org}/webhooks/{id}/deliveries/{delivery_id}/redeliver', {
+          params: { path: { org, id, delivery_id: deliveryId } },
+        }),
+      ),
+    ping: (id) => call<WebhookDelivery>(api.POST('/v1/orgs/{org}/webhooks/{id}/ping', one(id))),
+  }
 }
 
 export const repoWebhooks = ({ owner, name }: RepoRef): WebhooksApi => {

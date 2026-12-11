@@ -67,6 +67,7 @@ const table: [string, string, ...(string | undefined)[]][] = [
     'Settings',
     'Repository policy',
   ],
+  ['/acme/-/settings/webhooks', 'org-settings-webhooks', 'Home', 'acme', 'Settings', 'Webhooks'],
   ['/acme/-/settings/usage', 'org-settings-usage', 'Home', 'acme', 'Settings', 'Usage'],
   ['/acme/-/settings/audit', 'org-settings-audit', 'Home', 'acme', 'Settings', 'Audit log'],
   // Repository pages have no trail: the shell shows the owner / repo title.

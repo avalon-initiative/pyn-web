@@ -8,11 +8,12 @@ import { computed, inject } from 'vue'
 import { useRoute } from 'vue-router'
 import NotFoundView from './NotFoundView.vue'
 import { orgKey } from '../state/context.state'
+import { withOrgWebhooks } from '../state/repo-tabs.state'
 
 const { name, org } = inject(orgKey)!
 const route = useRoute()
 const sections = computed(() =>
-  orgSettingsNav(org.value?.role).map((i) => ({
+  withOrgWebhooks(orgSettingsNav(org.value?.role)).map((i) => ({
     id: i.section,
     label: i.label,
     group: i.group,
