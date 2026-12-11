@@ -11,11 +11,11 @@ import type { PullTab } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  allReviewerCandidates,
   closePull,
   commentPull,
   createThread,
   dismissReview,
+  findReviewers,
   fileLines,
   getPull,
   listThreads,
@@ -85,6 +85,13 @@ const {
   dismissing,
   candidates,
   canRequestReviewers,
+  reviewerSearchable,
+  reviewerSearching,
+  reviewerSearchError,
+  reviewerHasMore,
+  reviewerLoadingMore,
+  onSearchReviewers,
+  onMoreReviewers,
   onReview,
   onDismiss,
   onReviewer,
@@ -112,11 +119,11 @@ const {
 } = usePullPage({
   api: {
     allMembers,
-    allReviewerCandidates,
     closePull,
     commentPull,
     createThread,
     dismissReview,
+    findReviewers,
     fileLines,
     forceUnlock,
     getPull,
@@ -213,6 +220,11 @@ useHashScroll(() => tab.value === 'files' && !!diff.value && !!threads.value)
       :reviewer-candidates="candidates"
       :reviewers-busy="reviewers.busy.value"
       :reviewers-error="reviewers.error.value || undefined"
+      :reviewer-searchable="reviewerSearchable"
+      :reviewer-search-busy="reviewerSearching"
+      :reviewer-search-error="reviewerSearchError || undefined"
+      :reviewer-has-more="reviewerHasMore"
+      :reviewer-loading-more="reviewerLoadingMore"
       @merge="onMerge"
       @force-unlock="onForceUnlock([$event.path], $event.reason)"
       @force-unlock-all="onForceUnlock($event.paths, $event.reason)"
@@ -228,6 +240,8 @@ useHashScroll(() => tab.value === 'files' && !!diff.value && !!threads.value)
       @dismiss="onDismiss"
       @request-reviewer="onReviewer('request', $event)"
       @remove-reviewer="onReviewer('remove', $event)"
+      @search-reviewers="onSearchReviewers"
+      @more-reviewers="onMoreReviewers"
       @compose="onCompose"
       @reply-to="onReplyTo"
       @comment="onLineComment"
