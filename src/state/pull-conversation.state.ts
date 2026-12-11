@@ -64,8 +64,8 @@ export function usePullConversation(opts: {
     served.value += fresh.length
   }
 
-  // A review action adds to the end of the timeline, which may be pages past what is loaded. A
-  // complete timeline takes all that is new; otherwise only that event is shown, behind "Load more".
+  // A review or state change adds to the end of the timeline, which may be pages past what is
+  // loaded. A complete timeline takes all that is new; otherwise only that event, behind "Load more".
   async function showEvent(match: (e: PullEvent) => boolean, stale: Stale) {
     if (!events.value) await loadEvents(stale)
     const mine = eventLoads
