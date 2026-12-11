@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type { PullEvent, RepoRef } from '@avalon-initiative/pyn-common-ui'
 import type * as pullsApi from '../api/pulls'
@@ -38,16 +38,53 @@ export function usePullConversation(opts: {
   // The next page starts after this id; null once a page came back short.
   const eventsAfter = ref<string | null>(null)
   // Events from the server; those after it were posted here and move behind each loaded page.
-  let served = 0
+  const served = ref(0)
   let eventLoads = 0
+  const eventsMoreAt = computed(() =>
+    events.value && events.value.length > served.value ? served.value : undefined,
+  )
 
   async function loadEvents(stale: Stale) {
     const mine = ++eventLoads
     const batch = await api.pullEvents(target.value, number.value, undefined, EVENTS_PAGE)
     if (stale() || mine !== eventLoads) return
     events.value = batch.map(toPullEvent)
-    served = batch.length
+    served.value = batch.length
     eventsAfter.value = nextAfter(batch)
+  }
+
+  // Adds the page that follows what the server gave; events posted here stay behind it.
+  function append(page: PullEvent[]) {
+    const list = events.value ?? []
+    const shown = new Set(list.slice(0, served.value).map((e) => e.id))
+    const fresh = page.filter((e) => !shown.has(e.id))
+    const ids = new Set(fresh.map((e) => e.id))
+    const posted = list.slice(served.value).filter((e) => !ids.has(e.id))
+    events.value = [...list.slice(0, served.value), ...fresh, ...posted]
+    served.value += fresh.length
+  }
+
+  // A review action adds to the end of the timeline, which may be pages past what is loaded. A
+  // complete timeline takes all that is new; otherwise only that event is shown, behind "Load more".
+  async function showEvent(match: (e: PullEvent) => boolean, stale: Stale) {
+    if (!events.value) await loadEvents(stale)
+    const mine = eventLoads
+    const complete = eventsAfter.value === null
+    let after = eventsAfter.value ?? events.value?.[served.value - 1]?.id
+    let found: PullEvent | undefined
+    for (;;) {
+      if (stale() || mine !== eventLoads || !events.value) return
+      const batch = await api.pullEvents(target.value, number.value, after, EVENTS_PAGE)
+      if (stale() || mine !== eventLoads || !events.value) return
+      const page = batch.map(toPullEvent)
+      if (complete) append(page)
+      else found = page.filter(match).at(-1) ?? found
+      const next = nextAfter(batch)
+      if (!next || next === after) break
+      after = next
+    }
+    if (found && !events.value.some((e) => e.id === found.id))
+      events.value = [...events.value, found]
   }
 
   function loadMoreEvents() {
@@ -57,12 +94,7 @@ export function usePullConversation(opts: {
       const mine = eventLoads
       const batch = await api.pullEvents(target.value, number.value, after, EVENTS_PAGE)
       if (stale() || mine !== eventLoads || !events.value) return
-      const shown = new Set(events.value.slice(0, served).map((e) => e.id))
-      const fresh = batch.map(toPullEvent).filter((e) => !shown.has(e.id))
-      const ids = new Set(fresh.map((e) => e.id))
-      const posted = events.value.slice(served).filter((e) => !ids.has(e.id))
-      events.value = [...events.value.slice(0, served), ...fresh, ...posted]
-      served += fresh.length
+      append(batch.map(toPullEvent))
       // A cursor that does not move would ask for the same page forever.
       const next = nextAfter(batch)
       eventsAfter.value = next === after ? null : next
@@ -115,6 +147,8 @@ export function usePullConversation(opts: {
   return {
     events,
     eventsAfter,
+    eventsMoreAt,
+    showEvent,
     draft,
     manage,
     titleAction,

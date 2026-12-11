@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { threadCounts } from '@avalon-initiative/pyn-common-ui'
-import type { PullCommit, PullTab } from '@avalon-initiative/pyn-common-ui'
+import type { PullCommit, PullEvent, PullTab } from '@avalon-initiative/pyn-common-ui'
 import type * as pullsApi from '../api/pulls'
 import { ApiError } from '../api/client'
 import type { ServerPull } from '../types/pull.types'
@@ -146,11 +146,11 @@ export function usePullPage(opts: {
   }
 
   // After a review action the pull request's review status and the timeline have moved.
-  async function reloadReviews(stale: Stale) {
+  async function reloadReviews(stale: Stale, added: (e: PullEvent) => boolean) {
     const p = await api.getPull(target.value, number.value)
     if (stale()) return
     server.value = p
-    events.value = null
+    await forPull(page, (s) => timeline.showEvent(added, s))
     await loadTab()
   }
 
