@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   PynFileEditor,
+  PynViewNotice,
   VIEW_LIMIT,
   blobPath,
   entryAt,
@@ -30,6 +31,7 @@ import {
 import { refParam, useRefName } from '../state/branch.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { useFileEdit } from '../state/file-edit.state'
+import { unmergedText } from '../state/unmerged.state'
 import { REFRESH_MS, useRefresh } from '../state/refresh.state'
 import { refreshLockCount } from '../state/top-bar.state'
 
@@ -184,6 +186,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <PynViewNotice
+    v-if="edit.unmerged.length"
+    title="Unmerged change on another branch"
+    dismissible
+    persistent
+    :key="`unmerged-${edit.path}`"
+    @dismiss="edit.unmerged = []"
+  >
+    <div v-for="c in edit.unmerged" :key="c.branch">{{ unmergedText(c, now) }}</div>
+    <div>You hold the lock; this is a warning only.</div>
+  </PynViewNotice>
   <PynFileEditor
     :key="`${edit.path}@${edit.branch ?? ''}`"
     v-model:text="edit.text"

@@ -1,4 +1,4 @@
-import { PynFileView, PynViewError } from '@avalon-initiative/pyn-common-ui'
+import { PynFileView, PynViewError, PynViewNotice } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -230,5 +230,45 @@ describe('file view releasing', () => {
     await flushPromises()
     expect(w.findComponent(PynViewError).text()).toBe(message)
     expect(calls.filter((c) => c.url.includes('/tree')).length).toBeGreaterThan(before)
+  })
+})
+
+describe('unmerged changes on another branch', () => {
+  const change = {
+    branch: 'feature/sky',
+    revision: 3,
+    author: 'dave',
+    at: '2020-01-02T12:00:00Z',
+  }
+  const taken = () => json({ path: 'a.bin', owner: 'alice', unmerged_changes: [change] })
+  const notice = (w: Awaited<ReturnType<typeof open>>['w']) => w.findComponent(PynViewNotice)
+
+  it('says who changed the file where, and goes with the lock', async () => {
+    const { w } = await open(['read', 'lock'], false, undefined, taken)
+    expect(notice(w).exists()).toBe(false)
+    w.findComponent(PynFileView).vm.$emit('lock')
+    await flushPromises()
+    expect(notice(w).text()).toContain('feature/sky has an unmerged change to this file by dave (')
+    expect(notice(w).text()).toContain('2020')
+    expect(notice(w).get('[role="status"]').text()).toContain('warning only')
+    w.findComponent(PynFileView).vm.$emit('release')
+    await flushPromises()
+    expect(notice(w).exists()).toBe(false)
+  })
+
+  it('can be closed', async () => {
+    const { w } = await open(['read', 'lock'], false, undefined, taken)
+    w.findComponent(PynFileView).vm.$emit('lock')
+    await flushPromises()
+    notice(w).vm.$emit('dismiss')
+    await flushPromises()
+    expect(notice(w).exists()).toBe(false)
+  })
+
+  it('stays away when the server names no branch', async () => {
+    const { w } = await open(['read', 'lock'])
+    w.findComponent(PynFileView).vm.$emit('lock')
+    await flushPromises()
+    expect(notice(w).exists()).toBe(false)
   })
 })
