@@ -505,7 +505,7 @@ describe('pull request page', () => {
     expect(calls.map((c) => c.url)).toEqual([
       '/v1/repos/acme/game/pulls/7',
       '/v1/repos/acme/game/pulls/7/threads',
-      '/v1/repos/acme/game/pulls/7/reviewer-candidates?limit=200',
+      '/v1/repos/acme/game/pulls/7/reviewer-candidates',
       '/v1/repos/acme/game/pulls/7/events?limit=100',
       '/v1/repos/acme/game/pulls/7/diff',
     ])
@@ -1358,27 +1358,90 @@ describe('pull request page', () => {
     expect(page.props('discussion')!.threads.map((t) => t.id)).toEqual([8])
   })
 
-  it('offers an author without checkin every page of candidates, less those asked', async () => {
+  const paged: Reply = (u) => {
+    if (!u.includes('/reviewer-candidates')) return undefined
+    const q = new URL(u, 'http://x').searchParams
+    if (q.get('q') === 'd') return candidatePage(['di'])
+    return q.has('after') ? candidatePage(['di']) : candidatePage(['al', 'cy'], 'cy')
+  }
+
+  it('offers an author without checkin a first page of candidates and more on request', async () => {
     const { w, calls } = await mountAt(
       '/acme/game/pulls/7',
       RepoPullView,
-      routes(detail(requested('cy')), (u) =>
-        u.includes('/reviewer-candidates')
-          ? u.includes('after=cy')
-            ? candidatePage(['di'])
-            : candidatePage(['al', 'cy'], 'cy')
-          : undefined,
-      ),
+      routes(detail(requested('cy')), paged),
       { user: 'bob', permissions: ['read'] },
     )
     const page = w.findComponent(PynPullRequestPage)
-    expect(page.props('reviewerCandidates')).toEqual(['al', 'di'])
+    expect(page.props('reviewerCandidates')).toEqual(['al'])
     expect(page.props('canRequestReviewers')).toBe(true)
+    expect(page.props('reviewerSearchable')).toBe(true)
+    expect(page.props('reviewerHasMore')).toBe(true)
+    page.vm.$emit('moreReviewers')
+    page.vm.$emit('moreReviewers')
+    expect(await flushPromises().then(() => page.props('reviewerCandidates'))).toEqual(['al', 'di'])
+    expect(page.props('reviewerHasMore')).toBe(false)
     expect(candidateUrls(calls)).toEqual([
-      '/v1/repos/acme/game/pulls/7/reviewer-candidates?limit=200',
-      '/v1/repos/acme/game/pulls/7/reviewer-candidates?after=cy&limit=200',
+      '/v1/repos/acme/game/pulls/7/reviewer-candidates',
+      '/v1/repos/acme/game/pulls/7/reviewer-candidates?after=cy',
     ])
     expect(calls.some((c) => c.url.endsWith('/members'))).toBe(false)
+  })
+
+  it('searches on the server, dropping the answer to an older query', async () => {
+    const answers: ((r: Response) => void)[] = []
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u) =>
+        u.includes('q=') ? new Promise<Response>((r) => answers.push(r)) : paged(u),
+      ),
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    const answer = (users: string[]) => new Response(JSON.stringify(candidatePage(users)))
+    page.vm.$emit('searchReviewers', 'a')
+    page.vm.$emit('searchReviewers', 'ab')
+    await flushPromises()
+    expect(page.props('reviewerSearchBusy')).toBe(true)
+    expect(page.props('reviewerHasMore')).toBe(false)
+    answers[1]!(answer(['abe']))
+    await flushPromises()
+    answers[0]!(answer(['ann']))
+    await flushPromises()
+    expect(page.props('reviewerCandidates')).toEqual(['abe'])
+    expect(page.props('reviewerSearchBusy')).toBe(false)
+    expect(candidateUrls(calls).slice(1)).toEqual([
+      '/v1/repos/acme/game/pulls/7/reviewer-candidates?q=a',
+      '/v1/repos/acme/game/pulls/7/reviewer-candidates?q=ab',
+    ])
+  })
+
+  it('shows a failed search and a failed next page, and recovers', async () => {
+    let failing = true
+    const { w } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(), (u) =>
+        failing && (u.includes('q=') || u.includes('after=')) ? refusal(500) : paged(u),
+      ),
+    )
+    const page = w.findComponent(PynPullRequestPage)
+    page.vm.$emit('moreReviewers')
+    await flushPromises()
+    expect(page.props('reviewerSearchError')).toBeTruthy()
+    expect(page.props('reviewerCandidates')).toEqual(['al', 'cy'])
+    expect(page.props('reviewerHasMore')).toBe(true)
+    expect(page.props('reviewerLoadingMore')).toBe(false)
+    page.vm.$emit('searchReviewers', 'd')
+    await flushPromises()
+    expect(page.props('reviewerSearchError')).toBeTruthy()
+    expect(page.props('reviewerCandidates')).toEqual([])
+    expect(page.props('canRequestReviewers')).toBe(true)
+    failing = false
+    page.vm.$emit('searchReviewers', 'd')
+    await flushPromises()
+    expect(page.props('reviewerSearchError')).toBeUndefined()
+    expect(page.props('reviewerCandidates')).toEqual(['di'])
   })
 
   it('offers no menu when the server refuses the candidates, even with open requests', async () => {
@@ -1435,6 +1498,7 @@ describe('pull request page', () => {
     const page = w.findComponent(PynPullRequestPage)
     expect(page.props('reviewerCandidates')).toEqual(['cy'])
     expect(page.props('canRequestReviewers')).toBe(true)
+    expect(page.props('reviewerSearchable')).toBe(false)
     page.vm.$emit('requestReviewer', 'cy')
     await flushPromises()
     expect(calls.find((c) => c.url.endsWith('/reviewers'))).toMatchObject({

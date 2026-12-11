@@ -22,7 +22,6 @@ import type {
   SubmitReview,
 } from '../types/pull.types'
 import { api, call } from './http'
-import { everyPage } from './paging'
 
 const at = (r: RepoRef, number: number) => ({ params: { path: { ...r, number } } })
 
@@ -88,16 +87,12 @@ export const dismissReview = (r: RepoRef, n: number, review: number, message: st
     }),
   )
 
-/** The accounts that can be asked to review, every page; a server before this route answers 404. */
-export const allReviewerCandidates = (r: RepoRef, n: number): Promise<string[]> =>
-  everyPage(
-    (after) =>
-      call<ServerReviewerCandidates>(
-        api.GET('/v1/repos/{owner}/{name}/pulls/{number}/reviewer-candidates', {
-          params: { path: { ...r, number: n }, query: { after, limit: 200 } },
-        }),
-      ),
-    (p) => p.reviewers.map((who) => who.user),
+/** One page of the accounts that can be asked to review; a server before this route answers 404. */
+export const findReviewers = (r: RepoRef, n: number, query: { q?: string; after?: string } = {}) =>
+  call<ServerReviewerCandidates>(
+    api.GET('/v1/repos/{owner}/{name}/pulls/{number}/reviewer-candidates', {
+      params: { path: { ...r, number: n }, query },
+    }),
   )
 
 export const requestReviewers = (r: RepoRef, n: number, reviewers: string[]) =>

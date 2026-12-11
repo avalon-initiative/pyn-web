@@ -39,8 +39,9 @@ The header shows the state, the author, `base ← head` and the size of the chan
 
 The side panel lists activity, reviewers and participants. The author, and people who can check in, can edit the
 title and description, close or reopen the pull request, and mark a draft ready for review. On an open pull request
-they can also request reviewers from the people who can check in. With a server that cannot list those people,
-picking new ones by name needs permission to manage collaborators too.
+they can also request reviewers from the people who can check in: the gear beside Reviewers opens a list you can
+search by name, with Load more for long ones. With a server before 0.4.4 there is no search, and picking new
+reviewers needs permission to manage collaborators too.
 
 ## Reviewing
 
