@@ -1,4 +1,5 @@
 import type { FileRow, LockInfo, RepoRef } from '@avalon-initiative/pyn-common-ui'
+import type { TakenLock } from '../types/lock.types'
 import type { FilePage, Me, RenewResponse } from '../types/lock.types'
 import type { CheckinBody, CheckinResult, PolicyPreview } from '../types/policy.types'
 import type { InviteInfo, Member, RoleGrant } from '@avalon-initiative/pyn-common-ui'
@@ -236,7 +237,7 @@ export const lockOn = async (r: RepoRef, path: string) =>
 
 /** Locks `path` on `branch` (the default when omitted) for a copy based on `baseCommit`, if any. */
 export const checkout = (r: RepoRef, path: string, baseCommit?: string | null, branch?: string) =>
-  call<LockInfo>(
+  call<TakenLock>(
     api.POST('/v1/repos/{owner}/{name}/checkout', {
       ...at(r),
       body: {

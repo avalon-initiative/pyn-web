@@ -56,6 +56,11 @@ disabled with the reason and links to the locks you hold. Most locking happens f
 the web button is there for a quick claim.
 [Editing an exclusive file](repositories.md#editing-a-file) in the browser takes its lock for you.
 
+If another branch changes the file and that change has not been merged into yours, taking the lock shows a warning
+naming the branch, who made the change and when, for example `feature/sky-repaint has an unmerged change to this file
+by dave (2 days ago).` The lock is still yours; merge or talk to that person before you edit. The warning needs server
+0.4.4 or later.
+
 On a file you hold the lock of, the file bar has **Release**, which gives the lock up. It needs a branch view (not a tag or a
 commit) and a role that may lock, and it works while the owner is frozen.
 

@@ -1,4 +1,9 @@
-import { PynFileEditor, PynFileView, PynViewAction } from '@avalon-initiative/pyn-common-ui'
+import {
+  PynFileEditor,
+  PynFileView,
+  PynViewAction,
+  PynViewNotice,
+} from '@avalon-initiative/pyn-common-ui'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { repo as repoInfo, summary } from './fixtures/landing-data'
@@ -223,6 +228,25 @@ describe('opening a file', () => {
 describe('the lock of an exclusive file', () => {
   const mine = { path: 'a.txt', owner: 'ann', expires_at: FUTURE }
   const theirs = { path: 'a.txt', owner: 'bob', expires_at: FUTURE }
+
+  it('warns of an unmerged change on another branch when the editor takes the lock', async () => {
+    const change = {
+      branch: 'feature/sky',
+      revision: 3,
+      author: 'dave',
+      at: '2020-01-02T12:00:00Z',
+    }
+    const e = await open({
+      mode: 'exclusive',
+      on: {
+        [`POST ${REPO}/checkout`]: () =>
+          json({ path: 'a.txt', owner: 'ann', unmerged_changes: [change] }),
+      },
+    })
+    expect(e.w.findComponent(PynViewNotice).text()).toContain(
+      'feature/sky has an unmerged change to this file by dave (',
+    )
+  })
 
   it('is taken at the opened commit and released on cancel', async () => {
     const e = await open({ mode: 'exclusive' })
