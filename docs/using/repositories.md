@@ -108,9 +108,26 @@ _The Insights tab._
 ## Settings
 
 People who manage the repository see **Settings**: the general settings, collaborators and teams (with invitations),
-roles, a link to the policy file, rules, storage, and the audit log. Which pages appear depends on your role; see
+roles, a link to the policy file, rules, webhooks, storage, and the audit log. Which pages appear depends on your role; see
 [access](https://docs.pynlab.cloud/server/latest/concepts/access).
 
 The general settings page has **Default branch** under **Branches**, for the owner. Another branch can take over only
 while it holds the same revision of `.pyn/pyn.toml` as the current default; otherwise the server refuses and the page
 shows why. In a repository with no commits any valid name can be typed. No branch is renamed or deleted by the change.
+
+## Webhooks
+
+**Settings, Webhooks** is for those who may manage roles. A webhook sends the repository's events (locks, commits, policy
+and member changes, branches and pull requests) to an address of yours. **Create webhook** takes a name, an `https`
+address, the event types (none chosen means all of them) and whether it is enabled. The signing secret is shown once.
+Creating and changing webhooks can ask for your second factor again.
+
+Select a webhook to:
+
+- turn it on or off, **Edit** it or **Delete** it;
+- **Rotate secret**, then **Retire** the old one once the receiver uses the new one;
+- **Send test ping**, which queues a `ping` delivery for that webhook alone (it must be enabled);
+- read its deliveries, filtered by status, and **Redeliver** one.
+
+The page needs server 0.4.4 or later. How deliveries are signed and retried:
+[webhooks](https://docs.pynlab.cloud/server/latest/concepts/webhooks).

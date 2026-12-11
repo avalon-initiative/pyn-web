@@ -67,6 +67,7 @@ import OrgView from './views/OrgView.vue'
 import OwnerUsageView from './views/OwnerUsageView.vue'
 import OwnerView from './views/OwnerView.vue'
 import RepoView from './views/RepoView.vue'
+import RepoWebhooksView from './views/RepoWebhooksView.vue'
 import ReposView from './views/ReposView.vue'
 import ExploreView from './views/ExploreView.vue'
 import WatchingView from './views/WatchingView.vue'
@@ -250,6 +251,7 @@ export const routes: RouteRecordRaw[] = [
           { path: 'policy', redirect: policyRedirect },
           { path: 'rules', name: 'settings-rules', component: RepoRulesView },
           { path: 'storage', name: 'settings-storage', component: RepoStorageView },
+          { path: 'webhooks', name: 'settings-webhooks', component: RepoWebhooksView },
           { path: 'audit', name: 'settings-audit', component: RepoAuditView },
         ],
       },

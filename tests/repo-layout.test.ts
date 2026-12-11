@@ -117,6 +117,7 @@ describe('repository routes', () => {
     ['/members', 'settings-members'],
     ['/roles', 'settings-roles'],
     ['/rules', 'settings-rules'],
+    ['/webhooks', 'settings-webhooks'],
     ['/storage', 'settings-storage'],
     ['/audit', 'settings-audit'],
   ])('routes settings%s to %s', (suffix, name) => {
@@ -279,10 +280,18 @@ describe('RepoSettingsLayout', () => {
       'roles',
       'policy',
       'rules',
+      'webhooks',
       'storage',
       'audit',
     ])
     expect(w.findComponent(PynRepoSettings).props('current')).toBe('settings')
+  })
+
+  it('offers Webhooks only to those who manage roles', async () => {
+    const offered = async (permissions: string[]) =>
+      sections((await layout('/acme/game/settings', 'acme', permissions)).w)
+    expect(await offered(['read', 'manage_roles'])).toContain('webhooks')
+    expect(await offered(['read', 'manage_users', 'view_audit'])).not.toContain('webhooks')
   })
 
   it('takes current from the segment after settings/', async () => {
