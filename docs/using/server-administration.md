@@ -90,7 +90,8 @@ logs. See [audit logs](https://docs.pynlab.cloud/server/latest/concepts/access/a
 
 ## Webhooks
 
-A webhook sends server events to an address of yours. **Create webhook** takes a name, an `https` address, the event
+A webhook sends server events (accounts, organizations, repositories and limits) to an address of yours. Locks, commits,
+branches and pull requests go to the [repository's own webhooks](repositories.md#webhooks). **Create webhook** takes a name, an `https` address, the event
 types (none chosen means all of them) and whether it is enabled. The signing secret is shown once. The server needs a
 secret key (`PYN_SECRET_KEY`) to create or rotate secrets.
 

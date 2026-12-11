@@ -76,6 +76,7 @@ const REPO_PAGES = new Set([
   'settings-members',
   'settings-roles',
   'settings-rules',
+  'settings-webhooks',
   'settings-storage',
   'settings-audit',
 ])
