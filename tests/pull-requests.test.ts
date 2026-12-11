@@ -4,7 +4,7 @@ import {
   PynPullRequestPage,
   PynReviewRuleSettings,
 } from '@avalon-initiative/pyn-common-ui'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { createMemoryHistory } from 'vue-router'
@@ -572,12 +572,22 @@ describe('pull request page', () => {
     expect(page.props('hasMoreEvents')).toBe(false)
   })
 
-  // A server holding `total` events, to which each review action adds one at the end.
-  function longTimeline(total: number) {
+  // A server holding `total` events, to which each action adds one at the end.
+  function longTimeline(total: number, from: object = {}) {
     const all: Record<string, unknown>[] = eventPage(0, total)
     const add = (event: object) =>
       all.push({ id: String(all.length), actor: who('al'), at: '2026-11-01T12:00:00Z', ...event })
-    return routes(detail(), (u, init) => {
+    return routes(detail(from), (u, init) => {
+      const change = /\/(close|reopen|merge)$/.exec(u)?.[1]
+      if (change) {
+        const state = { close: 'closed', reopen: 'open', merge: 'merged' }[change]!
+        add({ kind: change === 'close' ? 'closed' : change === 'reopen' ? 'reopened' : 'merged' })
+        return detail({ state })
+      }
+      if (u.endsWith('/comments') && init?.method === 'POST') {
+        add({ kind: 'comment', body: 'Done' })
+        return all.at(-1)
+      }
       if (u.endsWith('/reviews') && init?.method === 'POST') {
         add({ kind: 'reviewed', review: 3, review_state: 'approve' })
         return { id: 3 }
@@ -652,6 +662,61 @@ describe('pull request page', () => {
     expect(page.props('events')).toHaveLength(101)
     expect(page.props('events')!.at(-1)).toMatchObject({ kind })
     expect(page.props('eventsMoreAt')).toBe(100)
+  })
+
+  const stateChanges = [
+    [
+      'merge',
+      {},
+      'merged',
+      (w: VueWrapper) => w.findComponent(PynPullRequestPage).vm.$emit('merge', 'allow'),
+    ],
+    [
+      'close',
+      {},
+      'closed',
+      (w: VueWrapper) => w.findComponent(PynCommentForm).vm.$emit('close', ''),
+    ],
+    [
+      'reopen',
+      { state: 'closed' },
+      'reopened',
+      (w: VueWrapper) => w.findComponent(PynPullRequestPage).vm.$emit('reopen'),
+    ],
+  ] as const
+
+  it.each(stateChanges)(
+    'keeps the loaded pages on a long conversation after %s',
+    async (_, from, kind, act) => {
+      const { w } = await mountAt('/acme/game/pulls/7', RepoPullView, longTimeline(250, from))
+      const page = w.findComponent(PynPullRequestPage)
+      page.vm.$emit('moreEvents')
+      await flushPromises()
+      act(w)
+      await flushPromises()
+      expect(page.props('events')).toHaveLength(201)
+      expect(page.props('events')!.at(-1)).toMatchObject({ kind })
+      expect(page.props('eventsMoreAt')).toBe(200)
+      expect(page.props('hasMoreEvents')).toBe(true)
+    },
+  )
+
+  it('shows a comment and the close behind Load more on a long conversation', async () => {
+    const { w } = await mountAt('/acme/game/pulls/7', RepoPullView, longTimeline(130))
+    const page = w.findComponent(PynPullRequestPage)
+    w.findComponent(PynCommentForm).vm.$emit('close', 'Done')
+    await flushPromises()
+    expect(
+      page
+        .props('events')!
+        .slice(100)
+        .map((e) => e.kind),
+    ).toEqual(['comment', 'closed'])
+    expect(page.props('eventsMoreAt')).toBe(100)
+    page.vm.$emit('moreEvents')
+    await flushPromises()
+    const ids = page.props('events')!.map((e) => e.id)
+    expect(ids).toEqual(Array.from({ length: 132 }, (_, i) => String(i)))
   })
 
   it('stops offering more when the cursor does not move', async () => {
