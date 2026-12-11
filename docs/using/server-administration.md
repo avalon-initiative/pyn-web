@@ -57,8 +57,9 @@ role.
   repository list (reader, writer, maintainer or admin). For a repository that an organization of yours owns, grant a
   role in the organization instead.
 
-The code is shown once. The person enters it in the sign-up form or runs `pyn register <name> --invite <code>`, and the
-account is active at once. Codes work only while registration is `invite`. The list shows each invitation as pending,
+The code is shown once, with **Copy sign-up link** for an address that opens the sign-up form with the code filled in.
+The code travels after the `#` of that address, so it does not reach web server or proxy logs. The person can also enter
+it in the form or run `pyn register <name> --invite <code>`; the account is active at once. Codes work only while registration is `invite`. The list shows each invitation as pending,
 used, expired or revoked; **Revoke** stops a code that has not been used.
 
 ## Server access

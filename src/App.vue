@@ -35,6 +35,7 @@ import { ownAccessSessions } from './state/access-session.state'
 import { leaveAccessSession } from './api/access-sessions'
 import { accessEnded, acting, closedPath } from './state/acting.state'
 import { rememberedUser } from './state/remember.state'
+import { PASSWORD_RULES } from './state/password.state'
 import { clearPrivateStorage } from './state/sign-out.state'
 import { deletedRepo } from './state/repo-deleted.state'
 import { passwordChanged } from './state/password-change.state'
@@ -181,6 +182,7 @@ const {
   shownSignedOut,
   signInPage,
   returnTo,
+  inviteCode,
   signInMain,
   signUpView,
   passkeysOffered,
@@ -323,6 +325,8 @@ watch(
         :home-href="home ? '/' : undefined"
         :invite-link="inviteAction"
         :return-to="returnTo"
+        :initial-invite="inviteCode"
+        :password-hint="PASSWORD_RULES[0]"
         :initial-username="setupUsername || rememberedUser() || undefined"
         :callback-error="callbackError"
         :email-verification="registration?.email_verification"

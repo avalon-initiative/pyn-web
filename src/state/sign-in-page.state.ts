@@ -5,10 +5,12 @@ import type { RegisterForm, SecondFactorForm, SignInForm } from '@avalon-initiat
 import type { SignInView } from '@avalon-initiative/pyn-common-ui'
 import type * as authApi from '../api/auth'
 import type { RegistrationInfo, Session, SignInOptions } from '../types/auth.types'
+import { inviteFromAddress, withoutInvite } from './invite-link.state'
 import { canonicalName } from './name.state'
 import { rememberedUser, rememberUser } from './remember.state'
 import { focusFirstField, isSignInRoute, openSignedOut, safeReturnTo } from './sign-in.state'
 import type { SessionView } from './sign-in.state'
+import { joinedByInvite } from './welcome.state'
 import type { SignInFormState } from './sign-in-form.state'
 import { needsSecondFactor } from './two-factor.state'
 import { getPasskey, passkeysSupported } from './webauthn.state'
@@ -54,6 +56,17 @@ export function useSignInPage(opts: {
   const shownSignedOut = computed(() => openSignedOut(route, sessionView.value))
   const signInPage = computed(() => ready.value && !user.value && isSignInRoute(route))
   const returnTo = computed(() => safeReturnTo(route.query.return_to) ?? '/')
+  const inviteCode = ref<string>()
+  watch(
+    () => route.fullPath,
+    () => {
+      const code = isSignInRoute(route) ? inviteFromAddress(route) : undefined
+      if (!code) return
+      inviteCode.value = code
+      void router.replace(withoutInvite(route))
+    },
+    { immediate: true },
+  )
   const signInMain = ref<HTMLElement>()
   const baseTitle = document.title
   const signUpView = computed(() => route.name === 'signup')
@@ -123,8 +136,11 @@ export function useSignInPage(opts: {
       const named = { ...details, username: typedName.value }
       pendingUser.value = named.username
       const { status } = await api.register(named)
-      if (status === 'active') await signedIn(await api.signIn(named))
-      else
+      if (status === 'active') {
+        const session = await api.signIn(named)
+        joinedByInvite.value = !!named.invite
+        await signedIn(session)
+      } else
         notice.value = {
           status: status === 'disabled' ? 'account_disabled' : status,
           user: named.username,
@@ -154,6 +170,7 @@ export function useSignInPage(opts: {
     shownSignedOut,
     signInPage,
     returnTo,
+    inviteCode,
     signInMain,
     signUpView,
     passkeysOffered,
