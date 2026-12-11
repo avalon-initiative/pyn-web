@@ -319,6 +319,8 @@ watch(
         :passkeys="passkeysOffered"
         :initial-view="signUpView ? 'register' : 'sign-in'"
         :info-link="PLATFORM_LINK"
+        :home-href="home ? '/' : undefined"
+        :invite-link="inviteAction"
         :return-to="returnTo"
         :initial-username="setupUsername || rememberedUser() || undefined"
         :callback-error="callbackError"

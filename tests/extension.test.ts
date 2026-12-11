@@ -274,6 +274,24 @@ describe('signed-out sign-up by registration mode', () => {
     expect(await bar('invite', { inviteAction })).toEqual({ signUp: false, invite: '/contact' })
   })
 
+  const signInPage = async (registration: 'open' | 'invite', ext: PynExtension = {}) => {
+    const { el } = await open('/login', ext, signedOutWith(registration))
+    const found = {
+      invite: el.querySelector('[data-invite-link]')?.getAttribute('href') ?? null,
+      home: el.querySelector('[data-logo] a')?.getAttribute('href') ?? null,
+    }
+    document.body.innerHTML = ''
+    return found
+  }
+
+  it('offers the invite link and a way home on the sign-in page', async () => {
+    expect(await signInPage('invite', { home: Home, inviteAction })).toEqual({
+      invite: '/contact',
+      home: '/',
+    })
+    expect(await signInPage('open', { inviteAction })).toEqual({ invite: null, home: null })
+  })
+
   it('offers nothing on a closed server', async () => {
     expect(await bar('closed', { inviteAction })).toEqual({ signUp: false, invite: null })
   })
