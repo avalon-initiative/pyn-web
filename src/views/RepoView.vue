@@ -342,7 +342,7 @@ const ownerHref = computed(() => (org.value ? orgPath(owner.value) : `/${owner.v
       :icon-url="repo.icon_url ?? null"
       :locked-count="lockCount ?? 0"
       :pull-count="openPulls"
-      :lock-holders="lockHolders(locks ?? [])"
+      :lock-holders="lockHolders(locks ?? [], user)"
       :facts="facts"
       :hide-lock-strip="section === 'locks'"
       :social="social"

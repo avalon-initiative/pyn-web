@@ -132,7 +132,8 @@ describe('repository page header', () => {
     const { w } = await open('/acme/game/history', { calls })
     const shell = w.findComponent(PynRepoShell)
     expect(shell.props('lockedCount')).toBe(2)
-    expect(shell.props('lockHolders')).toEqual(['jamie', 'bob'])
+    expect(shell.props('lockHolders')).toEqual(['you', 'jamie'])
+    expect(w.find('[data-lock-strip]').text()).toContain('by you, jamie')
     expect(w.find('[data-lock-strip]').exists()).toBe(true)
     expect(w.find('[aria-hidden="true"][data-count]').text()).toBe('2')
     expect(calls.filter((c) => c === '/v1/repos/acme/game/locks/summary')).toHaveLength(1)
@@ -259,6 +260,9 @@ describe('overview Branches panel', () => {
     expect(lockHolders([unnamed, ...summary.locks])).toEqual(['jamie', 'bob'])
     const nameless = { ...summary.locks[0], owner: undefined }
     expect(lockHolders([nameless, ...summary.locks])).toEqual(['jamie', 'bob'])
+    expect(lockHolders(summary.locks, 'bob')).toEqual(['you', 'jamie'])
+    expect(lockHolders(summary.locks, 'carol')).toEqual(['jamie', 'bob'])
+    expect(lockHolders(summary.locks, '')).toEqual(['jamie', 'bob'])
   })
 
   it('carries the capped flag of the compared branch', () => {
