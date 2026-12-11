@@ -47,9 +47,10 @@ On a branch, a text file of up to 1 MiB has a pencil in its file bar if your rol
 **Commit changes**, enter a message and commit to the branch, or to a new branch with a pull request. Images, other
 binary files, larger files and symbolic links have no pencil.
 
-- An exclusive file is locked for you when the editor opens, and committing releases the lock. Cancelling or leaving the
-  page releases a lock the editor took; one you already held is left alone. Closing or reloading the browser tab
-  releases nothing: release the lock from the file, or let the lease run out.
+- An exclusive file is locked for you when the editor opens, and committing releases the lock. Cancelling, leaving the
+  page and closing or reloading the browser tab release a lock the editor took; one you already held is left alone. If
+  the browser goes away without telling the server (a crash, a lost connection), release the lock from the file, or let
+  the lease run out.
 - A file someone else has locked cannot be edited, and the pencil says who holds it.
 - Where the default branch needs an approving review, only a new branch and pull request are offered.
 - If someone commits the file while you edit it, your commit is refused and you can reload the latest version, which

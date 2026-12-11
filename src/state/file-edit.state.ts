@@ -12,12 +12,16 @@ import type {
 import { ApiError, describeError } from '../api/client'
 import type { CheckinBody } from '../types/policy.types'
 import { EDIT_POLICY, POLICY_PATH } from './policy.state'
+import { markUnloading, takeUnloading } from './unload-release.state'
 
 export const SYMLINK_MODE = '120000'
 
 /** Server refusals that leave the repository readable and nothing committable. */
 const READONLY_CODES = new Set(['owner_frozen', 'repo_read_only', 'repo_disabled'])
 const NAME_CODES = new Set(['invalid_branch_name', 'branch_exists'])
+
+// Lock work of edits already left, by file; the next edit of that file waits for it.
+const settling = new Map<string, Promise<unknown>>()
 
 /** The file as opened: what a commit is based on. */
 export interface EditBase {
@@ -34,6 +38,7 @@ export interface FileEditDeps {
   lockOn: () => Promise<LockInfo | null>
   checkout: (baseCommit?: string | null) => Promise<LockInfo>
   release: () => Promise<unknown>
+  releaseOnUnload: () => Promise<unknown>
   upload: (text: string) => Promise<string>
   checkin: (body: CheckinBody) => Promise<unknown>
   createBranch: (name: string, start?: string) => Promise<unknown>
@@ -44,6 +49,8 @@ export interface FileEditDeps {
 }
 
 export interface FileEditContext {
+  /** `owner/name`, which with the path identifies the lock. */
+  repo: string
   path: string
   /** The branch the address names; undefined is the default branch. */
   branch?: string
@@ -91,8 +98,14 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
   const previewError = ref('')
   // A branch this edit created that holds no commit yet.
   const orphan = ref('')
+  const lockKey = `${ctx.repo}/${ctx.path}`
   let took = false
   let closed = false
+  let unloaded = false
+  let checkingOut = false
+  let checkingIn = false
+  let taking: Promise<unknown> | undefined
+  let committing: Promise<unknown> | undefined
   let previewSeq = 0
 
   const branchName = computed(() => ctx.branch ?? ctx.defaultBranch())
@@ -145,12 +158,22 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
 
   const failed = (e: unknown): FileEditProblem => ({ kind: 'error', message: describeError(e) })
 
-  async function takeLock() {
+  function takeLock(): Promise<void> {
     const file = base.value
-    if (file?.mode !== 'exclusive' || locking.value || readonlyReason.value || closed) return
+    if (file?.mode !== 'exclusive' || locking.value || readonlyReason.value || closed)
+      return Promise.resolve()
+    const run = take(file)
+    taking = run
+    return run
+  }
+
+  async function take(file: EditBase) {
     locking.value = true
     problem.value = null
     try {
+      await settling.get(lockKey)
+      if (takeUnloading(lockKey)) await deps.release().catch(() => {})
+      if (closed) return
       const held = await deps.lockOn()
       if (closed) return
       if (held && live(held)) {
@@ -159,9 +182,9 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
         lock.value = held
         return
       }
+      checkingOut = true
       lock.value = await deps.checkout(file.commit)
       took = true
-      if (closed) await release()
     } catch (e) {
       if (refuse(e)) return
       if (e instanceof ApiError && e.code === 'stale_base') problem.value = { kind: 'stale_base' }
@@ -171,6 +194,7 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
         if (!lock.value) problem.value = failed(e)
       } else problem.value = failed(e)
     } finally {
+      checkingOut = false
       locking.value = false
     }
   }
@@ -296,8 +320,14 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
   }
 
   /** Null when nothing was committed. */
-  async function commit(c: FileCommit): Promise<CommitOutcome | null> {
-    if (busy.value || readonlyReason.value || loadError.value) return null
+  function commit(c: FileCommit): Promise<CommitOutcome | null> {
+    if (busy.value || readonlyReason.value || loadError.value) return Promise.resolve(null)
+    const run = send(c)
+    committing = run
+    return run
+  }
+
+  async function send(c: FileCommit): Promise<CommitOutcome | null> {
     const head = c.target === 'branch' ? c.branch : undefined
     busy.value = true
     problem.value = null
@@ -315,6 +345,7 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
       const file = base.value
       const on = head ?? ctx.branch
       try {
+        checkingIn = true
         await deps.checkin({
           path: ctx.path,
           content,
@@ -327,6 +358,8 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
         if (head && e instanceof ApiError) await removeOrphan()
         await checkinRefused(e)
         return null
+      } finally {
+        checkingIn = false
       }
       // The check-in consumed the lock.
       dropLock()
@@ -347,14 +380,33 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
       }
     } finally {
       busy.value = false
-      if (closed) await release()
     }
   }
 
-  /** A commit in flight keeps the lock until it settles. */
-  async function close() {
+  /** Releases once the lock requests and commit in flight have settled. */
+  function close(): Promise<unknown> {
     closed = true
-    if (!busy.value) await release()
+    const done = Promise.allSettled([settling.get(lockKey), taking, committing]).then(release)
+    settling.set(lockKey, done)
+    void done.finally(() => settling.get(lockKey) === done && settling.delete(lockKey))
+    return done
+  }
+
+  /** The page is unloading, so nothing can be awaited. A check-in in flight keeps its lock. */
+  function pageHidden() {
+    if (!(took || checkingOut) || checkingIn) return
+    took = false
+    unloaded = true
+    lock.value = null
+    markUnloading(lockKey)
+    void deps.releaseOnUnload().catch(() => {})
+  }
+
+  /** The page came back from the back/forward cache without its lock. */
+  function pageShown() {
+    if (!unloaded) return
+    unloaded = false
+    void takeLock()
   }
 
   return reactive({
@@ -384,6 +436,8 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
     preview,
     commit,
     close,
+    pageHidden,
+    pageShown,
     discard: () => void (text.value = saved.value),
     dismiss: () => void (problem.value = null),
   })

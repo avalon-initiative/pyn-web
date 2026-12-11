@@ -10,7 +10,7 @@ const FUTURE = '2099-01-01T00:00:00Z'
 const REPO = '/v1/repos/acme/game'
 const ALL = ['read', 'checkin', 'lock']
 
-type Call = { method: string; path: string; query: string; body?: unknown }
+type Call = { method: string; path: string; query: string; body?: unknown; keepalive?: boolean }
 type Answer = () => Response | Promise<Response>
 
 interface Server {
@@ -67,7 +67,7 @@ function server(over: Partial<Server> = {}) {
     const method = init?.method ?? 'GET'
     const raw = init?.body
     const body = typeof raw === 'string' ? JSON.parse(raw) : raw
-    calls.push({ method, path, query, body })
+    calls.push({ method, path, query, body, keepalive: init?.keepalive })
     const own = s.on[`${method} ${path}`]
     if (own) return Promise.resolve(own())
     const done = (b: unknown, status = 200) => Promise.resolve(json(b, status))
@@ -128,6 +128,7 @@ function server(over: Partial<Server> = {}) {
 async function open(over: Partial<Server> = {}, at = '/acme/game/edit/a.txt') {
   const srv = server(over)
   const { w, router } = await mountApp(at)
+  mounted.push(w)
   await flushPromises()
   const editor = () => w.findComponent(PynFileEditor)
   const type = async (value: string) => {
@@ -154,12 +155,19 @@ async function open(over: Partial<Server> = {}, at = '/acme/game/edit/a.txt') {
 }
 
 const confirm = vi.fn(() => true)
+const mounted: Awaited<ReturnType<typeof mountApp>>['w'][] = []
 
 beforeEach(() => {
   confirm.mockReset().mockReturnValue(true)
   vi.stubGlobal('confirm', confirm)
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(async () => {
+  // A left page must not answer the next test's window events.
+  mounted.splice(0).forEach((w) => w.unmount())
+  await flushPromises()
+  sessionStorage.clear()
+  vi.unstubAllGlobals()
+})
 
 describe('opening a file', () => {
   it('keeps the BOM and CRLF endings through the upload', async () => {
@@ -359,6 +367,140 @@ describe('the lock of an exclusive file', () => {
     await flushPromises()
     expect(e.sent('POST', 'release')).toHaveLength(releases)
     expect(e.path()).toBe('/acme/game/locks')
+  })
+})
+
+describe('closing or reloading the tab', () => {
+  const mine = { path: 'a.txt', owner: 'ann', expires_at: FUTURE }
+  const hide = async () => {
+    window.dispatchEvent(new Event('pagehide'))
+    await flushPromises()
+  }
+  const exclusive = (over: Partial<Server> = {}) => open({ mode: 'exclusive', ...over })
+
+  it('releases the lock it took with a request that outlives the page', async () => {
+    const e = await exclusive()
+    window.dispatchEvent(new Event('pagehide'))
+    // Sent before anything is awaited.
+    expect(e.sent('POST', 'release')).toMatchObject([{ keepalive: true, body: { path: 'a.txt' } }])
+    await flushPromises()
+    await e.leave()
+    expect(e.sent('POST', 'release')).toHaveLength(1)
+  })
+
+  it.each([
+    ['a shared file', { mode: 'shared' }],
+    ['a lock held already', { locks: [mine] }],
+  ] as const)('sends nothing for %s', async (_, over) => {
+    const e = await exclusive(over as Partial<Server>)
+    await hide()
+    expect(e.sent('POST', 'release')).toHaveLength(0)
+  })
+
+  it('releases a lock still being granted', async () => {
+    let grant: () => void = () => {}
+    const e = await exclusive({
+      on: {
+        [`POST ${REPO}/checkout`]: () =>
+          new Promise<Response>((r) => (grant = () => r(json({ path: 'a.txt', owner: 'ann' })))),
+      },
+    })
+    await hide()
+    expect(e.sent('POST', 'release')).toHaveLength(1)
+    grant()
+  })
+
+  it('leaves the lock to a check-in already sent', async () => {
+    let settle: () => void = () => {}
+    const e = await exclusive({
+      on: {
+        [`POST ${REPO}/checkin`]: () =>
+          new Promise<Response>((r) => (settle = () => r(json({ id: 8 })))),
+      },
+    })
+    await e.type('two\n')
+    await e.commit()
+    await hide()
+    expect(e.sent('POST', 'release')).toHaveLength(0)
+    settle()
+  })
+
+  it('takes the lock again when the page is restored', async () => {
+    const e = await exclusive()
+    await hide()
+    expect(e.editor().props('lock')).toBeNull()
+    window.dispatchEvent(new Event('pageshow'))
+    await flushPromises()
+    expect(e.sent('POST', 'checkout')).toHaveLength(2)
+    expect(e.editor().props('lock')).toMatchObject({ owner: 'ann' })
+  })
+
+  it('releases before reading the lock after a reload', async () => {
+    await exclusive()
+    await hide()
+    mounted.splice(0).forEach((w) => w.unmount())
+    await flushPromises()
+    // The unload release has not landed yet, so the lock still reads as held.
+    const next = server({ mode: 'exclusive', locks: [mine] })
+    next.s.on[`POST ${REPO}/release`] = () => {
+      next.s.locks = []
+      return new Response(null, { status: 204 })
+    }
+    const { w, router } = await mountApp('/acme/game/edit/a.txt')
+    mounted.push(w)
+    await flushPromises()
+    expect(next.sent('POST', 'checkout')).toHaveLength(1)
+    await router.push('/acme/game/locks')
+    await flushPromises()
+    expect(next.sent('POST', 'release')).toHaveLength(2)
+  })
+})
+
+describe('leaving and coming back before the lock settles', () => {
+  const EDIT = '/acme/game/edit/a.txt'
+
+  it('waits for the release, then takes the lock again', async () => {
+    const e = await open({ mode: 'exclusive' })
+    let released: () => void = () => {}
+    e.s.on[`POST ${REPO}/release`] = () =>
+      new Promise<Response>((r) => {
+        released = () => {
+          e.s.locks = []
+          r(new Response(null, { status: 204 }))
+        }
+      })
+    e.s.locks = [{ path: 'a.txt', owner: 'ann', expires_at: FUTURE }]
+    await e.leave()
+    await e.leave(EDIT)
+    expect(e.sent('POST', 'checkout')).toHaveLength(1)
+    expect(e.editor().props('locking')).toBe(true)
+    released()
+    await flushPromises()
+    expect(e.sent('POST', 'checkout')).toHaveLength(2)
+    expect(e.sent('POST', 'release')).toHaveLength(1)
+    delete e.s.on[`POST ${REPO}/release`]
+  })
+
+  it('waits for a checkout of the edit that was left', async () => {
+    const grants: (() => void)[] = []
+    const e = await open({
+      mode: 'exclusive',
+      on: {
+        [`POST ${REPO}/checkout`]: () =>
+          new Promise<Response>((r) => grants.push(() => r(json({ path: 'a.txt', owner: 'ann' })))),
+      },
+    })
+    await e.leave()
+    await e.leave(EDIT)
+    expect(grants).toHaveLength(1)
+    grants[0]()
+    await flushPromises()
+    expect(e.sent('POST', 'release')).toHaveLength(1)
+    expect(grants).toHaveLength(2)
+    grants[1]()
+    await flushPromises()
+    expect(e.sent('POST', 'release')).toHaveLength(1)
+    expect(e.editor().props('lock')).toMatchObject({ owner: 'ann' })
   })
 })
 
