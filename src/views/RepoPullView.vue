@@ -9,7 +9,8 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import type { PullTab } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject } from 'vue'
-import { useRoute } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
+import type { RouteLocationNormalized } from 'vue-router'
 import {
   closePull,
   commentPull,
@@ -38,6 +39,7 @@ import { useHashScroll } from '../state/hash.state'
 import { commentOrder } from '../state/preferences.state'
 import { usePullPage } from '../state/pull-page.state'
 
+const DISCARD = 'Discard what you have written and not sent?'
 const TABS: Record<string, PullTab> = {
   pull: 'overview',
   'pull-commits': 'commits',
@@ -68,6 +70,7 @@ const {
   setViewed,
   onExpand,
   lineDraft,
+  pending,
   threads,
   threadsLoad,
   discussion,
@@ -152,6 +155,17 @@ const pageError = computed(() => page.error.value || undefined)
 
 // A link to a line comment lands on its thread once both the diff and the threads are drawn.
 useHashScroll(() => tab.value === 'files' && !!diff.value && !!threads.value)
+
+/** Text and line comments live only on this page: the tabs of one pull request keep them, any other address asks. */
+function mayLeave(to: RouteLocationNormalized, from: RouteLocationNormalized) {
+  const same =
+    String(to.name) in TABS &&
+    (['owner', 'name', 'number'] as const).every((k) => to.params[k] === from.params[k])
+  const unsent = !!draft.value.trim() || !!lineDraft.value.trim() || pending.value.length > 0
+  return same || !unsent || window.confirm(DISCARD)
+}
+onBeforeRouteLeave(mayLeave)
+onBeforeRouteUpdate(mayLeave)
 </script>
 
 <template>

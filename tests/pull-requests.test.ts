@@ -36,7 +36,9 @@ import { fetchPreferences } from '../src/api/preferences'
 import RepoPullView from '../src/views/RepoPullView.vue'
 import RepoPullsView from '../src/views/RepoPullsView.vue'
 import RepoRulesView from '../src/views/RepoRulesView.vue'
-import { stubFetch } from './helpers/http'
+import { mountApp } from './helpers/app'
+import { jsonLater, stubFetch } from './helpers/http'
+import { repo as landingRepo } from './fixtures/landing-data'
 
 const who = (user: string) => ({ user })
 const summary = (number: number, state = 'open', extra: object = {}) => ({
@@ -493,6 +495,43 @@ describe('pull request page', () => {
                       lines: ['a', 'b'],
                     }
                   : pull)
+
+  it('asks before text that was not sent is dropped, and not between its own tabs', async () => {
+    const ask = vi.fn(() => false)
+    vi.stubGlobal('confirm', ask)
+    const pullRoutes = routes(detail())
+    stubFetch((url: string, init?: RequestInit) => {
+      const [path] = url.split('?') as [string]
+      if (path === '/v1/session') return jsonLater({ user: 'bob', csrf_token: 't' })
+      if (path === '/v1/repos/acme/game') return jsonLater(landingRepo)
+      if (path === '/v1/repos/acme/game/me')
+        return jsonLater({ permissions: ['read', 'checkin', 'lock'] })
+      if (!path.includes('/pulls/7') && !path.endsWith('/diff'))
+        return jsonLater({ code: 'not_found', message: 'x' }, 404)
+      const got = pullRoutes(url, init)
+      return got instanceof Response ? Promise.resolve(got) : jsonLater(got)
+    })
+    const { w, router } = await mountApp('/acme/game/pulls/7', document.body)
+    const at = () => router.currentRoute.value.path
+    await w.findComponent(PynCommentForm).find('textarea').setValue('Looks good, but')
+
+    await router.push('/acme/game/pulls/7/files')
+    expect(at()).toBe('/acme/game/pulls/7/files')
+    await router.push('/acme/game/pulls/7')
+    expect(ask).not.toHaveBeenCalled()
+
+    await router.push('/al')
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(at()).toBe('/acme/game/pulls/7')
+    await router.push('/acme/game/pulls/8')
+    expect(ask).toHaveBeenCalledTimes(2)
+    expect(at()).toBe('/acme/game/pulls/7')
+
+    ask.mockReturnValue(true)
+    await router.push('/al')
+    expect(at()).toBe('/al')
+    w.unmount()
+  })
 
   it('shows the overview with the timeline and the viewer abilities', async () => {
     const { w, calls } = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()))
