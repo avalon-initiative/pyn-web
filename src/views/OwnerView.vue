@@ -37,7 +37,8 @@ const self = inject(sessionKey)!.user
 const router = useRouter()
 const route = useRoute()
 const PEOPLE_SHOWN = 12
-const orgRepos = useRepoList(name)
+const NO_ROLE = 'Read (public)'
+const orgRepos = useRepoList(name, undefined, true)
 const starredList = useStarred(name)
 const ownRepos = ref<RepoDetails[]>([])
 const repos = computed(() => (org.value ? orgRepos.items.value : ownRepos.value))
@@ -50,7 +51,8 @@ const moreBusy = computed(() =>
 const starred = computed(() => (starredList.loaded.value ? starredList.items.value : undefined))
 // A failed first page; a failed later page leaves the loaded ones showing.
 const starredError = computed(() => (starredList.loaded.value ? '' : starredList.error.value))
-const rows = computed(() => repoRows(repos.value))
+// A signed-in viewer without a role sees a public repository as read-only.
+const rows = computed(() => repoRows(repos.value, self.value ? NO_ROLE : undefined))
 const starredRows = computed(() => starred.value && repoRows(starred.value))
 const languages = computed(() => topLanguages(repos.value))
 const topics = computed(() => topTopics(repos.value))

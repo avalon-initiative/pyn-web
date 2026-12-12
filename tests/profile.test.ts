@@ -106,7 +106,7 @@ describe('OwnerView on an organization', () => {
     stub()
     const w = mountView('bob', { id: 'o', name: 'ada', created_at: '' })
     await flushPromises()
-    expect(calls).toEqual(['/v1/repos?owner=ada'])
+    expect(calls).toEqual(['/v1/repos?owner=ada&include=public'])
     expect(w.findComponent(PynRepoList).exists()).toBe(true)
     expect(w.findComponent(PynProfileLayout).exists()).toBe(false)
   })

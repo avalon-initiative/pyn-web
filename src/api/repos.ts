@@ -30,7 +30,7 @@ type Role = Schemas['Role']
 const at = (r: RepoRef) => ({ params: { path: r } })
 const blank = (v: string | null | undefined) => v || undefined
 
-type After = { after?: string; limit?: number }
+type After = { after?: string; limit?: number; include?: 'public' }
 type Before = { before?: string; limit?: number }
 
 export const listRepos = (owner?: string, page: After = {}) =>
