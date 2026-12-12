@@ -1,4 +1,5 @@
 import {
+  PynConfirmDialog,
   PynNotices,
   PynPasskeys,
   PynPasswordPrompt,
@@ -94,7 +95,14 @@ describe('SecurityView', () => {
     const w = await mountView()
     w.findComponent(PynTwoFactor).vm.$emit('remove', 'f1')
     await flushPromises()
+    expect(api.removeFactor).not.toHaveBeenCalled()
+    const dialog = w.findComponent(PynConfirmDialog)
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.text()).toContain('last second factor')
+    dialog.vm.$emit('confirm')
+    await flushPromises()
     expect(api.removeFactor).toHaveBeenCalledWith('f1')
+    expect(w.findComponent(PynConfirmDialog).props('open')).toBe(false)
     w.findComponent(PynTwoFactor).vm.$emit('regenerate-codes')
     await flushPromises()
     expect(w.findComponent(PynRecoveryCodes).props('codes')).toEqual(['n1', 'n2'])
@@ -184,12 +192,75 @@ describe('SecurityView', () => {
   })
 
   it('renames and removes a passkey', async () => {
+    vi.mocked(api.fetchTwoFactor).mockResolvedValue({
+      ...on,
+      passkeys: [{ id: 'p1', name: 'laptop', created_at: '2026-11-19T00:00:00Z', transports: [] }],
+    } as never)
     const w = await mountView()
     w.findComponent(PynPasskeys).vm.$emit('rename', { id: 'p1', name: 'laptop' })
     w.findComponent(PynPasskeys).vm.$emit('remove', 'p1')
     await flushPromises()
     expect(api.renamePasskey).toHaveBeenCalledWith('p1', 'laptop')
+    expect(api.removePasskey).not.toHaveBeenCalled()
+    expect(w.findComponent(PynConfirmDialog).text()).not.toContain('last second factor')
+    w.findComponent(PynConfirmDialog).vm.$emit('confirm')
+    await flushPromises()
     expect(api.removePasskey).toHaveBeenCalledWith('p1')
+  })
+
+  it('closes the dialog once the removal succeeded, and reports a failed refresh apart', async () => {
+    vi.mocked(api.fetchTwoFactor).mockResolvedValueOnce(on as never)
+    const w = await mountView()
+    vi.mocked(api.fetchTwoFactor).mockRejectedValueOnce(
+      new ApiError(500, 'internal', 'refresh broke'),
+    )
+    w.findComponent(PynTwoFactor).vm.$emit('remove', 'f1')
+    await flushPromises()
+    w.findComponent(PynConfirmDialog).vm.$emit('confirm')
+    await flushPromises()
+    expect(api.removeFactor).toHaveBeenCalledTimes(1)
+    expect(w.findComponent(PynConfirmDialog).props('open')).toBe(false)
+    expect(w.text()).toContain('refresh broke')
+  })
+
+  it('opens the removal dialog without an earlier error', async () => {
+    vi.mocked(api.fetchTwoFactor).mockResolvedValue(on as never)
+    vi.mocked(api.regenerateRecoveryCodes).mockRejectedValueOnce(
+      new ApiError(500, 'internal', 'old trouble'),
+    )
+    const w = await mountView()
+    w.findComponent(PynTwoFactor).vm.$emit('regenerate-codes')
+    await flushPromises()
+    w.findComponent(PynTwoFactor).vm.$emit('remove', 'f1')
+    await flushPromises()
+    expect(w.findComponent(PynConfirmDialog).props('error')).toBeFalsy()
+  })
+
+  it('removes nothing when the confirmation is cancelled', async () => {
+    vi.mocked(api.fetchTwoFactor).mockResolvedValue(on as never)
+    const w = await mountView()
+    w.findComponent(PynTwoFactor).vm.$emit('remove', 'f1')
+    await flushPromises()
+    w.findComponent(PynConfirmDialog).vm.$emit('close')
+    await flushPromises()
+    expect(w.findComponent(PynConfirmDialog).props('open')).toBe(false)
+    expect(api.removeFactor).not.toHaveBeenCalled()
+  })
+
+  it('asks for the second factor through the fresh check when the server wants one', async () => {
+    vi.mocked(api.fetchTwoFactor).mockResolvedValue(on as never)
+    vi.mocked(api.removeFactor)
+      .mockRejectedValueOnce(new ApiError(403, 'fresh_check_required', 'x'))
+      .mockResolvedValueOnce(undefined)
+    const w = await mountView()
+    w.findComponent(PynTwoFactor).vm.$emit('remove', 'f1')
+    await flushPromises()
+    w.findComponent(PynConfirmDialog).vm.$emit('confirm')
+    await flushPromises()
+    expect(freshPrompt.value).not.toBeNull()
+    freshPrompt.value?.settle(true)
+    await flushPromises()
+    expect(api.removeFactor).toHaveBeenCalledTimes(2)
   })
 })
 

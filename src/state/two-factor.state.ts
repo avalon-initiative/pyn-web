@@ -20,7 +20,7 @@ export function reportEnrolmentRequired(code: string) {
   if (code === ENROLMENT_REQUIRED) listener?.()
 }
 
-export const needsSecondFactor = (e: unknown) =>
+export const needsSecondFactor = (e: unknown): e is ApiError =>
   e instanceof ApiError && e.status === 401 && e.code === SECOND_FACTOR_REQUIRED
 
 export const recoveryHint =

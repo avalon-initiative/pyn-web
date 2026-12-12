@@ -186,6 +186,7 @@ const {
   signInMain,
   signUpView,
   passkeysOffered,
+  secondFactorMethods,
   syncView,
   loadOptions,
   submitSignIn,
@@ -224,12 +225,13 @@ const { setup, setupDone, finishSetup, leaveSetup } = useSetupWizard({
   loadOptions,
 })
 
-const { freshPasskeys, submitFresh, freshWithPasskey, cancelFresh } = useSecondFactorPrompts({
-  api: { beginPasskeyVerify, fetchTwoFactor, finishPasskeyVerify, verifySecondFactor },
-  route,
-  router,
-  form,
-})
+const { freshMethods, freshPasskeys, submitFresh, freshWithPasskey, cancelFresh } =
+  useSecondFactorPrompts({
+    api: { beginPasskeyVerify, fetchTwoFactor, finishPasskeyVerify, verifySecondFactor },
+    route,
+    router,
+    form,
+  })
 
 provide(paletteKey, { show: palette.show, showFiles: palette.showFiles })
 provide(sessionKey, {
@@ -307,6 +309,7 @@ watch(
         v-if="challenge"
         :recovery-hint="recoveryHint"
         :help-hint="helpHint"
+        :methods="secondFactorMethods"
         :passkeys="passkeysOffered"
         :busy="busy"
         :error="error"
@@ -476,6 +479,7 @@ watch(
           <PynSecondFactor
             :recovery-hint="recoveryHint"
             :help-hint="helpHint"
+            :methods="freshMethods"
             :passkeys="freshPasskeys"
             :busy="busy"
             :error="error"

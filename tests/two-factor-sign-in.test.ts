@@ -51,6 +51,12 @@ const base: Routes = {
 }
 const needsCode = () => reply(401, { code: 'second_factor_required', message: 'x' })
 
+function stubBrowser() {
+  vi.stubGlobal('PublicKeyCredential', {})
+  const get = vi.fn(async () => ({ toJSON: () => ({ id: 'cred', response: {} }) }))
+  vi.stubGlobal('navigator', { credentials: { get } })
+}
+
 async function open(path = '/') {
   const { w, router } = await mountApp(path)
   return { w, router }
@@ -106,6 +112,53 @@ describe('second-factor sign-in', () => {
   })
 })
 
+describe('second step offers only what the account has', () => {
+  const needs = (methods: string[]) => () =>
+    reply(401, { code: 'second_factor_required', message: 'x', methods })
+
+  async function challenged(methods: string[] | undefined) {
+    stubBrowser()
+    serve({
+      ...base,
+      'POST /v1/session': methods
+        ? needs(methods)
+        : () => reply(401, { code: 'second_factor_required', message: 'x' }),
+    })
+    const { w } = await open()
+    w.findComponent(PynSignIn).vm.$emit('sign-in', { username: 'wendy', password: 'pw' })
+    await flushPromises()
+    return w.findComponent(PynSecondFactor)
+  }
+
+  it('leaves the passkey out for an account without one', async () => {
+    const step = await challenged(['totp', 'recovery'])
+    expect(step.props('methods')).toEqual(['totp', 'recovery'])
+  })
+
+  it('keeps the passkey for an account that has one', async () => {
+    const step = await challenged(['passkey', 'recovery'])
+    expect(step.props('methods')).toEqual(['passkey', 'recovery'])
+  })
+
+  it('keeps the named passkey when sign-in options could not be read', async () => {
+    stubBrowser()
+    serve({
+      ...base,
+      'GET /v1/sign-in-options': () => reply(500, { code: 'error', message: 'x' }),
+      'POST /v1/session': needs(['passkey', 'recovery']),
+    })
+    const { w } = await open()
+    w.findComponent(PynSignIn).vm.$emit('sign-in', { username: 'wendy', password: 'pw' })
+    await flushPromises()
+    expect(w.findComponent(PynSecondFactor).props('methods')).toEqual(['passkey', 'recovery'])
+  })
+
+  it('leaves the choice to the form when the server names no methods', async () => {
+    const step = await challenged(undefined)
+    expect(step.props('methods')).toBeUndefined()
+  })
+})
+
 describe('passkey sign-in', () => {
   const begun = {
     ceremony: 'c1',
@@ -117,12 +170,6 @@ describe('passkey sign-in', () => {
       allowCredentials: [],
       userVerification: 'required',
     },
-  }
-
-  function stubBrowser() {
-    vi.stubGlobal('PublicKeyCredential', {})
-    const get = vi.fn(async () => ({ toJSON: () => ({ id: 'cred', response: {} }) }))
-    vi.stubGlobal('navigator', { credentials: { get } })
   }
 
   it('offers the button only when the server and the browser can', async () => {
@@ -330,5 +377,30 @@ describe('fresh check prompt', () => {
     expect(await done).toBe(true)
     expect(sent(fn, 'POST /v1/me/two-factor/verify')[0]).toEqual({ code: '654321' })
     expect(w.findComponent(PynSecondFactor).exists()).toBe(false)
+  })
+
+  it.each([
+    [
+      'a passkey-only account',
+      { enabled: true, factors: [], passkeys: [{ id: 'p' }], recovery_codes_left: 10 },
+      ['passkey', 'recovery'],
+    ],
+    [
+      'an authenticator-only account',
+      { enabled: true, factors: [{ id: 'f' }], passkeys: [], recovery_codes_left: 0 },
+      ['totp'],
+    ],
+  ])('asks %s only for its own methods', async (_name, status, methods) => {
+    stubBrowser()
+    serve({
+      ...base,
+      'GET /v1/session': () => reply(200, session),
+      'GET /v1/me/two-factor': () => reply(200, { ...status, passkeys_available: true }),
+    })
+    const { w } = await open()
+    const { requestFresh } = await import('../src/state/fresh.state')
+    void requestFresh()
+    await flushPromises()
+    expect(w.findComponent(PynSecondFactor).props('methods')).toEqual(methods)
   })
 })

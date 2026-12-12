@@ -1,6 +1,6 @@
 import { onUnmounted, ref, watch } from 'vue'
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router'
-import type { SecondFactorForm } from '@avalon-initiative/pyn-common-ui'
+import type { SecondFactorForm, SecondFactorMethod } from '@avalon-initiative/pyn-common-ui'
 import type * as twoFactorApi from '../api/two-factor'
 import { freshPrompt } from './fresh.state'
 import type { SignInFormState } from './sign-in-form.state'
@@ -22,6 +22,7 @@ export function useSecondFactorPrompts(opts: {
   const { api, route, router, form } = opts
   const { attempt, ceremony, error } = form
   const freshPasskeys = ref(false)
+  const freshMethods = ref<SecondFactorMethod[]>()
 
   const submitFresh = (second: SecondFactorForm) =>
     attempt(async () => {
@@ -46,10 +47,17 @@ export function useSecondFactorPrompts(opts: {
   watch(freshPrompt, async (prompt) => {
     error.value = ''
     freshPasskeys.value = false
+    freshMethods.value = undefined
     if (!prompt) return
     const status = await api.fetchTwoFactor().catch(() => null)
     freshPasskeys.value =
       !!status?.passkeys_available && (status.passkeys?.length ?? 0) > 0 && passkeysSupported()
+    if (status)
+      freshMethods.value = [
+        ...(status.factors.length ? (['totp'] as const) : []),
+        ...(freshPasskeys.value ? (['passkey'] as const) : []),
+        ...(status.recovery_codes_left > 0 ? (['recovery'] as const) : []),
+      ]
   })
 
   onEnrolmentRequired(async () => {
@@ -59,5 +67,5 @@ export function useSecondFactorPrompts(opts: {
   })
   onUnmounted(() => onEnrolmentRequired(null))
 
-  return { freshPasskeys, submitFresh, freshWithPasskey, cancelFresh }
+  return { freshMethods, freshPasskeys, submitFresh, freshWithPasskey, cancelFresh }
 }
