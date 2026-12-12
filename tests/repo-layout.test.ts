@@ -66,13 +66,35 @@ afterEach(() => vi.unstubAllGlobals())
 describe('repository routes', () => {
   const resolve = (path: string) => makeRouter(createMemoryHistory()).resolve(path)
 
-  it('marks only the code view and the editor wide', () => {
+  it('marks only code and diff pages wide', () => {
     const wide = (p: string) => resolve(p).matched.some((r) => r.meta.wide === true)
-    expect(wide('/acme/game/blob/a.txt')).toBe(true)
-    expect(wide('/acme/game/edit/a.txt')).toBe(true)
-    expect(wide('/acme/game')).toBe(false)
-    expect(wide('/acme/game/settings/members')).toBe(false)
-    expect(wide('/')).toBe(false)
+    for (const p of [
+      '/acme/game/blob/a.txt',
+      '/acme/game/edit/a.txt',
+      '/acme/game/commit/abc1234',
+      '/acme/game/pulls/3/files',
+    ])
+      expect(wide(p), p).toBe(true)
+    for (const p of [
+      '/',
+      '/acme/game',
+      '/acme/game/tree/src',
+      '/acme/game/locks',
+      '/acme/game/history',
+      '/acme/game/branches',
+      '/acme/game/tags',
+      '/acme/game/pulls',
+      '/acme/game/pulls/new',
+      '/acme/game/pulls/3',
+      '/acme/game/pulls/3/commits',
+      '/acme/game/pulls/3/checks',
+      '/acme/game/fork',
+      '/acme/game/insights',
+      '/acme/game/settings',
+      '/acme/game/settings/members',
+      '/acme/game/settings/webhooks',
+    ])
+      expect(wide(p), p).toBe(false)
   })
 
   it('keeps files, tree, blob, locks and history', () => {

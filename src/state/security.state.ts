@@ -68,12 +68,6 @@ export function useSecurity() {
       if (pending) await removeFactor(pending.id).catch(() => undefined)
     })
 
-  const removeTotp = (id: string) =>
-    attempt(async () => {
-      await removeFactor(id)
-      await refresh()
-    })
-
   const regenerate = () =>
     attempt(async () => {
       codes.value = await regenerateRecoveryCodes()
@@ -110,11 +104,41 @@ export function useSecurity() {
       await refresh()
     })
 
-  const removeKey = (id: string) =>
-    attempt(async () => {
-      await removePasskey(id)
-      await refresh()
-    })
+  const removal = ref<{
+    kind: 'totp' | 'passkey'
+    id: string
+    label: string
+    last: boolean
+  } | null>(null)
+
+  /** Asks to confirm before a second factor goes; the last one turns two-factor authentication off. */
+  function askRemoval(kind: 'totp' | 'passkey', id: string) {
+    const factors = status.value?.factors ?? []
+    const passkeys = status.value?.passkeys ?? []
+    const label =
+      kind === 'totp'
+        ? factors.find((f) => f.id === id)?.label
+        : passkeys.find((p) => p.id === id)?.name
+    if (label === undefined) return
+    error.value = ''
+    removal.value = {
+      kind,
+      id,
+      label: label || (kind === 'totp' ? 'authenticator app' : 'passkey'),
+      last: factors.length + passkeys.length <= 1,
+    }
+  }
+
+  async function confirmRemoval() {
+    const pending = removal.value
+    if (!pending) return
+    const removed = await attempt(() =>
+      pending.kind === 'totp' ? removeFactor(pending.id) : removePasskey(pending.id),
+    )
+    if (!removed) return
+    removal.value = null
+    await attempt(refresh)
+  }
 
   const dismiss = (id: string) =>
     attempt(async () => {
@@ -129,6 +153,7 @@ export function useSecurity() {
     codes,
     hasPassword,
     askPassword,
+    removal,
     busy,
     error,
     passkeysOffered: () => !!status.value?.passkeys_available && passkeysSupported(),
@@ -136,11 +161,12 @@ export function useSecurity() {
     startTotp,
     confirm,
     cancelTotp,
-    removeTotp,
     regenerate,
     addPasskey,
     rename,
-    removeKey,
+    askRemoval,
+    confirmRemoval,
+    cancelRemoval: () => ((removal.value = null), (error.value = '')),
     dismiss,
     cancelPassword: () => ((askPassword.value = false), (error.value = '')),
     acknowledgeCodes: () => (codes.value = null),

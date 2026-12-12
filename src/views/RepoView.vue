@@ -43,7 +43,7 @@ import { useBranches, useRefName, useViewing } from '../state/branch.state'
 import { compareChanges, useBranchCompare } from '../state/compare.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { useContributorCommits } from '../state/contributors.state'
-import { useOwnerFreeze } from '../state/freeze.state'
+import { mayReadFreeze, useOwnerFreeze } from '../state/freeze.state'
 import { refusedSignedOut } from '../state/public.state'
 import { signInHref } from '../state/sign-in.state'
 import { useRepoStar } from '../state/repo-star.state'
@@ -75,13 +75,24 @@ const section = computed(() => {
 
 const landing = computed(() => route.name === 'files' || route.name === 'tree')
 const signedOut = computed(() => !user.value)
-const { freeze, frozen } = useOwnerFreeze(owner, (o) =>
-  signedOut.value || isActing() ? Promise.reject(new Error('not open')) : getOwnerFreeze(o),
+const org = ref<OrgInfo | null>(null)
+// The owner lookup failed for a reason other than not being an organization, so membership is unknown.
+const orgUnknown = ref(false)
+// The freeze route is for the owner, an organization's members and administrators: others are not asked.
+const canReadFreeze = computed(
+  () =>
+    !isActing() &&
+    mayReadFreeze({
+      owner: owner.value,
+      self: user.value,
+      member: orgUnknown.value || (org.value?.name === owner.value && !!org.value.role),
+      admin: admin.value,
+    }),
 )
+const { freeze, frozen } = useOwnerFreeze(owner, getOwnerFreeze, canReadFreeze)
 const target = computed(() => ({ owner: owner.value, name: name.value }))
 const repo = ref<RepoDetails | null>(null)
 const permissions = ref<string[]>([])
-const org = ref<OrgInfo | null>(null)
 const locks = ref<LockInfo[] | null>(null)
 const lockCount = ref<number | undefined>(undefined)
 const openPulls = ref<number | undefined>(undefined)
@@ -172,11 +183,22 @@ async function load() {
   const t = target.value
   notFound.value = false
   gated.value = false
+  orgUnknown.value = false
   return attempt(async () => {
     try {
       const [info, me, owningOrg] = signedOut.value
         ? [await getRepo(t), { permissions: [] }, null]
-        : await Promise.all([getRepo(t), repoMe(t), getOrg(t.owner).catch(() => null)])
+        : await Promise.all([
+            getRepo(t),
+            repoMe(t),
+            // Account and organization names share one namespace: the viewer's own name is a user.
+            t.owner === user.value
+              ? null
+              : getOrg(t.owner).catch((e) => {
+                  orgUnknown.value = !(e instanceof ApiError && e.code === 'org_not_found')
+                  return null
+                }),
+          ])
       repo.value = info
       star.sync(info)
       watching.sync(info)

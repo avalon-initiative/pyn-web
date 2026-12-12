@@ -16,7 +16,7 @@ import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { ApiError, describeError } from '../src/api/client'
 import { getOwnerFreeze } from '../src/api/orgs'
 import { orgKey, repoKey, sessionKey } from '../src/state/context.state'
-import { canWrite, useOwnerFreeze } from '../src/state/freeze.state'
+import { canWrite, mayReadFreeze, useOwnerFreeze } from '../src/state/freeze.state'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
 import RepoLocksView from '../src/views/RepoLocksView.vue'
@@ -269,5 +269,42 @@ describe('gating', () => {
     expect(show(freeze(true)).text()).toContain('abuse')
     expect(show(freeze(false)).text()).toBe('')
     await nextTick()
+  })
+})
+
+describe('mayReadFreeze', () => {
+  const base = { owner: 'acme', self: 'ada', member: false, admin: false }
+
+  it.each([
+    ['the user themself', { owner: 'ada' }, true],
+    ['an organization member', { member: true }, true],
+    ['an administrator', { admin: true }, true],
+    ['another visitor', {}, false],
+    ['a signed-out visitor', { self: '', admin: true }, false],
+  ])('%s: %s', (_who, change, allowed) => {
+    expect(mayReadFreeze({ ...base, ...change })).toBe(allowed)
+  })
+})
+
+describe('useOwnerFreeze while not allowed', () => {
+  it('does not read until it is allowed, then reads once', async () => {
+    const allowed = ref(false)
+    const read = vi.fn(async (o: string) => freeze(true, o))
+    let state!: ReturnType<typeof useOwnerFreeze>
+    mount(
+      defineComponent({
+        setup() {
+          state = useOwnerFreeze(ref('acme') as never, read, allowed)
+          return () => h('div')
+        },
+      }),
+    )
+    await flushPromises()
+    expect(read).not.toHaveBeenCalled()
+    expect(state.frozen.value).toBe(false)
+    allowed.value = true
+    await flushPromises()
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(state.frozen.value).toBe(true)
   })
 })

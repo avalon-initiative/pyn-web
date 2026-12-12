@@ -1,7 +1,12 @@
 import { computed, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router'
-import type { RegisterForm, SecondFactorForm, SignInForm } from '@avalon-initiative/pyn-common-ui'
+import type {
+  RegisterForm,
+  SecondFactorForm,
+  SecondFactorMethod,
+  SignInForm,
+} from '@avalon-initiative/pyn-common-ui'
 import type { SignInView } from '@avalon-initiative/pyn-common-ui'
 import type * as authApi from '../api/auth'
 import type { RegistrationInfo, Session, SignInOptions } from '../types/auth.types'
@@ -94,6 +99,11 @@ export function useSignInPage(opts: {
   }
 
   const passkeysOffered = computed(() => !!signInOptions.value?.passkeys && passkeysSupported())
+  const challengeMethods = ref<SecondFactorMethod[]>()
+  /** What the account can pass the second step with; undefined when the server did not say. */
+  const secondFactorMethods = computed(() =>
+    challengeMethods.value?.filter((m) => m !== 'passkey' || passkeysSupported()),
+  )
 
   const submitSignIn = (credentials: SignInForm) =>
     attempt(async () => {
@@ -103,6 +113,7 @@ export function useSignInPage(opts: {
         rememberUser(credentials.username, remember.value)
       } catch (e) {
         if (!needsSecondFactor(e)) throw e
+        challengeMethods.value = e.methods
         challenge.value = credentials
       }
     })
@@ -174,6 +185,7 @@ export function useSignInPage(opts: {
     signInMain,
     signUpView,
     passkeysOffered,
+    secondFactorMethods,
     syncView,
     loadOptions,
     submitSignIn,
