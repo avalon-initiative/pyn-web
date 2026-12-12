@@ -196,6 +196,70 @@ describe('renewing on the repository locks page', () => {
   })
 })
 
+describe('renewing across refusals and repositories', () => {
+  async function open(renew: () => Promise<Response>) {
+    const listed: string[] = []
+    const target = ref({ owner: 'acme', name: 'game' })
+    stubFetch((u: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return renew()
+      listed.push(u)
+      return json({ locks: [lock('a.umap', 'alice')], next_after: null })
+    })
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/acme/game/locks')
+    const w = mount(RepoLocksView, {
+      global: {
+        plugins: [router],
+        provide: {
+          [sessionKey as symbol]: { user: ref('alice'), admin: ref(false), expire: vi.fn() },
+          [repoKey as symbol]: {
+            target: computed(() => target.value),
+            repo: ref({ max_locks_per_user: 5 }),
+            permissions: ref(['read', 'lock']),
+            frozen: ref(false),
+            locks: ref(null),
+          },
+        },
+      },
+    })
+    await flushPromises()
+    return { w, target, listed, page: w.findComponent(PynLocksPage) }
+  }
+
+  it('reads the locks again when the renewal is refused and shows why', async () => {
+    const { page, listed } = await open(() => refused('not_lock_holder', 403))
+    const before = listed.length
+    page.vm.$emit('renew', lock('a.umap', 'alice'))
+    await flushPromises()
+    expect(listed.length).toBeGreaterThan(before)
+    expect(page.props('error')).toBeTruthy()
+  })
+
+  it('drops a note that arrives after moving to another repository', async () => {
+    let answer!: (r: Response) => void
+    const { page, target } = await open(() => new Promise<Response>((r) => (answer = r)))
+    page.vm.$emit('renew', lock('a.umap', 'alice'))
+    await flushPromises()
+    target.value = { owner: 'acme', name: 'other' }
+    await flushPromises()
+    answer(
+      new Response(JSON.stringify({ code: 'lease_limit_reached', message: 'x' }), { status: 409 }),
+    )
+    await flushPromises()
+    expect(page.props('locks').map((l: { error?: string }) => l.error)).toEqual([undefined])
+  })
+
+  it('clears the notes of the previous repository', async () => {
+    const { page, target } = await open(() => refused('lease_limit_reached'))
+    page.vm.$emit('renew', lock('a.umap', 'alice'))
+    await flushPromises()
+    expect(page.props('locks')[0].error).toBe(LEASE_LIMIT_NOTE)
+    target.value = { owner: 'acme', name: 'other' }
+    await flushPromises()
+    expect(page.props('locks')[0].error).toBeUndefined()
+  })
+})
+
 describe('personal locks page', () => {
   it('lists the held locks as rows with their repository and releases one', async () => {
     const calls: { url: string; body?: string }[] = []

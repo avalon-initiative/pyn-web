@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { PynLocksPage, repoPath } from '@avalon-initiative/pyn-common-ui'
 import type { LockInfo, LockListItem, LockView } from '@avalon-initiative/pyn-common-ui'
-import { computed, inject, ref } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { forceUnlock, releaseLock, renewLocks } from '../api/repos'
 import { useAction } from '../state/action.state'
@@ -39,13 +39,21 @@ const release = (lock: LockInfo) =>
     await reread()
   })
 
+// The lock may be gone when a renewal is refused, so the list is read again either way.
 const renew = (lock: LockInfo) =>
   attempt(async () => {
-    const note = await renewOne(lock.path, () => renewLocks(target.value, [lock.path]))
-    const others = Object.entries(failures.value).filter(([p]) => p !== lock.path)
-    failures.value = Object.fromEntries(note ? [...others, [lock.path, note]] : others)
-    await reread()
+    const t = target.value
+    try {
+      const note = await renewOne(lock.path, () => renewLocks(t, [lock.path]))
+      if (t !== target.value) return
+      const others = Object.entries(failures.value).filter(([p]) => p !== lock.path)
+      failures.value = Object.fromEntries(note ? [...others, [lock.path, note]] : others)
+    } finally {
+      if (t === target.value) await reread()
+    }
   })
+
+watch(target, () => (failures.value = {}))
 
 const releaseMany = (picked: LockListItem[]) =>
   attempt(async () => {

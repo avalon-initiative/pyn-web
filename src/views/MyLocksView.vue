@@ -37,10 +37,13 @@ const renew = (row: LockListItem) =>
   attempt(async () => {
     const [lock] = held(row)
     if (!lock) return
-    const note = await renewOne(lock.path, () => renewLocks(lock, [lock.path]))
-    const others = failures.value.filter((f) => !same(f.lock, lock))
-    failures.value = note ? [...others, { lock, message: note }] : others
-    await refresh()
+    try {
+      const note = await renewOne(lock.path, () => renewLocks(lock, [lock.path]))
+      const others = failures.value.filter((f) => !same(f.lock, lock))
+      failures.value = note ? [...others, { lock, message: note }] : others
+    } finally {
+      await refresh()
+    }
   })
 
 const releaseMany = (picked: LockListItem[]) =>
