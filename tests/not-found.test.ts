@@ -22,6 +22,13 @@ describe('catch-all route', () => {
     expect(resolve(path).name).toBe('not-found')
   })
 
+  it('sends /signin to the sign-in page, keeping the query', async () => {
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/signin?return_to=%2Fbob')
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(router.currentRoute.value.query).toEqual({ return_to: '/bob' })
+  })
+
   it('treats a single segment as an owner page', () => {
     expect(resolve('/nothing').name).toBe('owner')
   })

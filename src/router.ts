@@ -100,6 +100,7 @@ const SignInPage = { render: () => null }
 export const routes: RouteRecordRaw[] = [
   { path: '/', name: 'dashboard', component: DashboardView },
   { path: '/login', name: 'login', component: SignInPage, beforeEnter: linkCheckGuard },
+  { path: '/signin', redirect: (to) => ({ name: 'login', query: to.query, hash: to.hash }) },
   { path: '/signup', name: 'signup', component: SignInPage },
   { path: '/_/repos', name: 'repos', component: ReposView, meta: { crumb: 'Repositories' } },
   { path: '/_/explore', name: 'explore', component: ExploreView, meta: { public: true } },

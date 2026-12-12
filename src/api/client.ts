@@ -1,3 +1,4 @@
+import type { SecondFactorMethod } from '@avalon-initiative/pyn-common-ui'
 import { formatWait } from '@avalon-initiative/pyn-common-ui'
 import { reservedMessage } from '../types/name.types'
 
@@ -9,6 +10,7 @@ export class ApiError extends Error {
     readonly retryAfter?: number,
     readonly blockers?: { repos: string[]; orgs: string[] },
     readonly pullRequest?: number,
+    readonly methods?: SecondFactorMethod[],
   ) {
     super(message)
   }

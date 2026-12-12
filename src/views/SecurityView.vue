@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   PynAccessSessionHistory,
+  PynConfirmDialog,
   PynNotices,
   PynPasskeys,
   PynPasswordPrompt,
@@ -63,7 +64,7 @@ watch(s.status, (_now, before) => before && web.load())
         :busy="s.busy.value"
         :error="s.error.value"
         @add-totp="s.startTotp"
-        @remove="s.removeTotp"
+        @remove="(id) => s.askRemoval('totp', id)"
         @regenerate-codes="s.regenerate"
       />
       <PynPasskeys
@@ -72,10 +73,26 @@ watch(s.status, (_now, before) => before && web.load())
         :busy="s.busy.value"
         @add="s.addPasskey()"
         @rename="(p) => s.rename(p.id, p.name)"
-        @remove="s.removeKey"
+        @remove="(id) => s.askRemoval('passkey', id)"
       />
     </template>
     <PynViewError v-else-if="s.error.value">{{ s.error.value }}</PynViewError>
+    <PynConfirmDialog
+      :open="!!s.removal.value"
+      :title="`Remove ${s.removal.value?.label ?? ''}?`"
+      confirm-label="Remove"
+      danger
+      :busy="s.busy.value"
+      :error="s.error.value"
+      @confirm="s.confirmRemoval"
+      @close="s.cancelRemoval"
+    >
+      <p v-if="s.removal.value?.last">
+        This is your last second factor. Removing it turns two-factor authentication off and deletes
+        your recovery codes.
+      </p>
+      <p v-else>You will no longer be able to use it to sign in or to confirm sensitive actions.</p>
+    </PynConfirmDialog>
     <PynSessionList
       v-model:ending="web.ending.value"
       v-model:ending-all="web.endingAll.value"

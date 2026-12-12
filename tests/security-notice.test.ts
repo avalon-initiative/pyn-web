@@ -103,7 +103,10 @@ describe('two-factor notice under the top bar', () => {
   })
 
   it('comes back after the last factor is removed', async () => {
-    let status: object = on
+    let status: object = {
+      ...on,
+      factors: [{ id: 'f1', kind: 'totp', label: 'phone', created_at: '2026-11-19T00:00:00Z' }],
+    }
     serve({
       ...base,
       'GET /v1/me/two-factor': () => reply(200, status),
@@ -111,8 +114,11 @@ describe('two-factor notice under the top bar', () => {
     })
     const { w } = await open()
     expect(w.findComponent(PynSecurityNotice).exists()).toBe(false)
+    const security = useSecurity()
+    await security.load()
+    security.askRemoval('totp', 'f1')
     status = off
-    await useSecurity().removeTotp('f1')
+    await security.confirmRemoval()
     await flushPromises()
     expect(w.findComponent(PynSecurityNotice).exists()).toBe(true)
   })
