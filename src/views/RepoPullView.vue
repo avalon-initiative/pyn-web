@@ -35,6 +35,7 @@ import {
 } from '../api/pulls'
 import { forceUnlock, allMembers, listRoles } from '../api/repos'
 import { repoKey, sessionKey } from '../state/context.state'
+import { SECURITY_PATH, twoFactorDue } from '../state/two-factor.state'
 import { useHashScroll } from '../state/hash.state'
 import { commentOrder } from '../state/preferences.state'
 import { usePullPage } from '../state/pull-page.state'
@@ -156,13 +157,15 @@ const pageError = computed(() => page.error.value || undefined)
 // A link to a line comment lands on its thread once both the diff and the threads are drawn.
 useHashScroll(() => tab.value === 'files' && !!diff.value && !!threads.value)
 
-/** Text and line comments live only on this page: the tabs of one pull request keep them, any other address asks. */
+/** Leaving the pull request drops comments that were not sent, so it asks, except where the app itself sends a
+ * signed-out person or one who has to set up two-factor. */
 function mayLeave(to: RouteLocationNormalized, from: RouteLocationNormalized) {
   const same =
     String(to.name) in TABS &&
     (['owner', 'name', 'number'] as const).every((k) => to.params[k] === from.params[k])
+  const sentAway = !me.value || (!!twoFactorDue.value && to.path === SECURITY_PATH)
   const unsent = !!draft.value.trim() || !!lineDraft.value.trim() || pending.value.length > 0
-  return same || !unsent || window.confirm(DISCARD)
+  return same || sentAway || !unsent || window.confirm(DISCARD)
 }
 onBeforeRouteLeave(mayLeave)
 onBeforeRouteUpdate(mayLeave)

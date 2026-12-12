@@ -32,6 +32,7 @@ import {
   withPullStatus,
 } from '../src/state/pull.state'
 import { profileHref } from '../src/state/links.state'
+import { twoFactorDue } from '../src/state/two-factor.state'
 import { withRepoTabs } from '../src/state/repo-tabs.state'
 import type { ServerDiffFile, ServerDiffHunk } from '../src/types/pull.types'
 import { resetPreferences } from '../src/state/preferences.state'
@@ -500,12 +501,13 @@ describe('pull request page', () => {
                     }
                   : pull)
 
-  it('asks before text that was not sent is dropped, and not between its own tabs', async () => {
-    const ask = vi.fn(() => false)
-    vi.stubGlobal('confirm', ask)
+  /** The whole app around one pull request; `extra` answers first. */
+  const appReply = (extra: (path: string, init?: RequestInit) => unknown = () => undefined) => {
     const pullRoutes = routes(detail())
-    stubFetch((url: string, init?: RequestInit) => {
+    return (url: string, init?: RequestInit) => {
       const [path] = url.split('?') as [string]
+      const first = extra(path, init)
+      if (first) return first as Promise<Response>
       if (path === '/v1/session') return jsonLater({ user: 'bob', csrf_token: 't' })
       if (path === '/v1/repos/acme/game') return jsonLater(landingRepo)
       if (path === '/v1/repos/acme/game/me')
@@ -514,7 +516,44 @@ describe('pull request page', () => {
         return jsonLater({ code: 'not_found', message: 'x' }, 404)
       const got = pullRoutes(url, init)
       return got instanceof Response ? Promise.resolve(got) : jsonLater(got)
-    })
+    }
+  }
+
+  it('does not ask when an expired session or the two-factor deadline ends the page', async () => {
+    const ask = vi.fn(() => false)
+    vi.stubGlobal('confirm', ask)
+    const refusals = [
+      [401, 'unauthenticated', '/login'],
+      [403, 'two_factor_enrolment_required', '/_/settings/security'],
+    ] as const
+    for (const [status, code, lands] of refusals) {
+      stubFetch(
+        appReply((path, init) => {
+          if (path === '/v1/setup') return jsonLater({ initialised: true, access_mode: 'private' })
+          if (path === '/v1/me/two-factor')
+            return jsonLater({
+              factors: [],
+              recovery_codes_left: 0,
+              required: { by: 'server', deadline: '2026-12-01T00:00:00Z', enforced: true },
+            })
+          if (init?.method === 'POST') return jsonLater({ code, message: 'x' }, status)
+        }),
+      )
+      const { w, router } = await mountApp('/acme/game/pulls/7', document.body)
+      const form = w.findComponent(PynCommentForm)
+      await form.find('textarea').setValue('Looks good')
+      await form.find('form').trigger('submit')
+      await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(lands))
+      w.unmount()
+    }
+    expect(ask).not.toHaveBeenCalled()
+    twoFactorDue.value = null
+  })
+
+  it('asks before text that was not sent is dropped, and not between its own tabs', async () => {
+    const ask = vi.fn(() => false)
+    vi.stubGlobal('confirm', ask)
+    stubFetch(appReply())
     const { w, router } = await mountApp('/acme/game/pulls/7', document.body)
     const at = () => router.currentRoute.value.path
     await w.findComponent(PynCommentForm).find('textarea').setValue('Looks good, but')
