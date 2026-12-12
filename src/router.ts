@@ -228,7 +228,7 @@ export const routes: RouteRecordRaw[] = [
       { path: 'branches', name: 'branches', component: RepoBranchesView },
       { path: 'tags', name: 'tags', component: RepoTagsView, meta: { public: true } },
       { path: 'pulls', name: 'pulls', component: RepoPullsView, meta: { public: true } },
-      { path: 'pulls/new', name: 'pull-new', component: RepoPullNewView },
+      { path: 'pulls/new', name: 'pull-new', component: RepoPullNewView, meta: { wide: true } },
       { path: 'fork', name: 'fork', component: RepoForkView },
       ...(['', 'commits', 'checks', 'files'] as const).map((tab) => ({
         path: `pulls/:number(\\d+)${tab && `/${tab}`}`,

@@ -21,7 +21,9 @@ same query as the address bar (`is:open` by default), so a filtered list can be 
 **New pull request** (on the list, for people who can check in) opens the form:
 
 1. Pick the base and the head branch. The form shows how many files the head changes and the lines added and
-   removed, or says the branches have no changes between them.
+   removed, or says the branches have no changes between them. Below the form the same file tree and diff as
+   **Files changed** (unified or split) show what you are proposing, with large files folded away; a slow or failed
+   diff never stops you from filling in and creating the pull request.
 2. Give it a title and, optionally, a description (Markdown).
 3. Tick **Create as draft** if it is not ready for review yet.
 

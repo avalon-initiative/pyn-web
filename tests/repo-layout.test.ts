@@ -73,6 +73,7 @@ describe('repository routes', () => {
       '/acme/game/edit/a.txt',
       '/acme/game/commit/abc1234',
       '/acme/game/pulls/3/files',
+      '/acme/game/pulls/new',
     ])
       expect(wide(p), p).toBe(true)
     for (const p of [
@@ -84,7 +85,6 @@ describe('repository routes', () => {
       '/acme/game/branches',
       '/acme/game/tags',
       '/acme/game/pulls',
-      '/acme/game/pulls/new',
       '/acme/game/pulls/3',
       '/acme/game/pulls/3/commits',
       '/acme/game/pulls/3/checks',
