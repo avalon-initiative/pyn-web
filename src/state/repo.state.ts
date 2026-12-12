@@ -7,9 +7,10 @@ export function sortRepos<T extends RepoInfo>(repos: T[]): T[] {
 }
 
 /** List rows with the icon, else the owner's avatar; both given even when null, so initials stand in last. */
-export function repoRows(repos: RepoDetails[]): RepoListItem[] {
+export function repoRows(repos: RepoDetails[], noRole?: string): RepoListItem[] {
   return repos.map((r) => ({
     ...r,
+    role: r.role ?? noRole ?? null,
     icon_url: r.icon_url ?? null,
     owner_avatar_url: r.owner_identity?.avatar_url ?? null,
   }))
