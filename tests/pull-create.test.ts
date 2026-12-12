@@ -408,14 +408,16 @@ describe('new pull request files', () => {
   })
 
   it('keeps what was typed when the diff answers 401', async () => {
+    let answer!: (r: Awaited<ReturnType<typeof json>>) => void
+    const slow = new Promise<Awaited<ReturnType<typeof json>>>((r) => (answer = r))
     const { w } = await openApp('/acme/game/pulls/new?head=feature', (p) =>
-      p === diffUrl ? json({ code: 'unauthenticated', message: 'no' }, 401) : undefined,
+      p === diffUrl ? slow : undefined,
     )
-    expect(w.findComponent(PynPullRequestForm).exists()).toBe(true)
-    await w.find('input[type="text"], input:not([type])').setValue('My title')
+    const title = () => w.findComponent(PynPullRequestForm).find('input[type="text"]')
+    await title().setValue('My title')
+    answer(await json({ code: 'unauthenticated', message: 'no' }, 401))
     await flushPromises()
-    expect(w.findComponent(PynPullRequestForm).exists()).toBe(true)
-    expect((w.find('input:not([type="search"])').element as HTMLInputElement).value).toBeTruthy()
+    expect((title().element as HTMLInputElement).value).toBe('My title')
     expect(w.findComponent(PynDiffView).props('error')).toBeTruthy()
   })
 
