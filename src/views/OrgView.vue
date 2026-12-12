@@ -13,20 +13,30 @@ import { isActing } from '../state/acting.state'
 import { ApiError } from '../api/client'
 import { useAction } from '../state/action.state'
 import { orgKey, sessionKey } from '../state/context.state'
-import { useOwnerFreeze } from '../state/freeze.state'
+import { mayReadFreeze, useOwnerFreeze } from '../state/freeze.state'
 import type { OrgInfo } from '@avalon-initiative/pyn-common-ui'
 import type { Schemas } from '../api/schema'
 
 const route = useRoute()
 const name = computed(() => String(route.params.owner))
-const user = inject(sessionKey)!.user
+const { user, admin } = inject(sessionKey)!
 const section = computed(() => String(route.path.split('/')[3] ?? ''))
 const org = ref<OrgInfo | null>(null)
-const { freeze, frozen } = useOwnerFreeze(name, (o) =>
-  user.value && !isActing() ? getOwnerFreeze(o) : Promise.reject(new Error('not open')),
-)
-const profile = ref<Schemas['OrgProfile'] | null>(null)
 const loaded = ref(false)
+// The freeze route is for the owner, an organization's members and administrators: others are not asked.
+const canReadFreeze = computed(
+  () =>
+    loaded.value &&
+    !isActing() &&
+    mayReadFreeze({
+      owner: name.value,
+      self: user.value,
+      member: !!org.value?.role,
+      admin: admin.value,
+    }),
+)
+const { freeze, frozen } = useOwnerFreeze(name, getOwnerFreeze, canReadFreeze)
+const profile = ref<Schemas['OrgProfile'] | null>(null)
 const userPage = computed(() =>
   ['owner', 'owner-repositories', 'owner-stars', 'owner-usage'].includes(String(route.name)),
 )
@@ -36,12 +46,19 @@ const { error, attempt } = useAction()
 async function load() {
   // Organization lookups need an account: signed out, every name is shown as a user's page.
   if (!user.value) return
+  // Account names and organization names share one namespace: the viewer's own name is a user.
+  if (name.value === user.value) return
+  const asked = name.value
   return attempt(async () => {
     try {
-      org.value = await getOrg(name.value)
+      const found = await getOrg(asked)
       // The profile only decorates the header: without it the name stands alone.
-      profile.value = await getOrgProfile(name.value).catch(() => null)
+      const decor = await getOrgProfile(asked).catch(() => null)
+      if (asked !== name.value) return
+      org.value = found
+      profile.value = decor
     } catch (e) {
+      if (asked !== name.value) return
       if (!(e instanceof ApiError && e.code === 'org_not_found')) throw e
       org.value = null
     }
@@ -53,9 +70,11 @@ watch(
   async () => {
     org.value = null
     profile.value = null
+    error.value = ''
     loaded.value = false
+    const asked = name.value
     await load()
-    loaded.value = true
+    if (asked === name.value) loaded.value = true
   },
   { immediate: true },
 )
