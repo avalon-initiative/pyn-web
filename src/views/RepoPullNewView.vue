@@ -1,21 +1,23 @@
 <script setup lang="ts">
 import {
   PynDiffStat,
+  PynDiffView,
   PynLoading,
   PynPullRequestForm,
   PynViewAction,
+  PynViewError,
   PynViewNotice,
   PynViewSummary,
   repoPath,
 } from '@avalon-initiative/pyn-common-ui'
 import type { NewPullRequest } from '@avalon-initiative/pyn-common-ui'
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiError, describeError } from '../api/client'
-import { compareDiff, createPull } from '../api/pulls'
+import { ApiError } from '../api/client'
+import { compareDiff, createPull, fileLines } from '../api/pulls'
 import { useAction } from '../state/action.state'
 import { repoKey } from '../state/context.state'
-import { diffCounts } from '../state/pull.state'
+import { useCompareDiff } from '../state/compare-diff.state'
 
 const { target, branches, branchesLoading, branchesError, reloadPulls } = inject(repoKey)!
 const route = useRoute()
@@ -30,34 +32,14 @@ const defaultBranch = computed(() => branches.value.find((b) => b.isDefault)?.na
 const baseName = computed(() => base.value || defaultBranch.value)
 const pullsHref = computed(() => repoPath(target.value, 'pulls'))
 
-const counts = ref<ReturnType<typeof diffCounts> | null>(null)
-const compareError = ref('')
-let seq = 0
-
-// Counts only: the files are shown once the pull request exists.
-watch(
-  [target, base, head],
-  async () => {
-    const mine = ++seq
-    counts.value = null
-    compareError.value = ''
-    if (!head.value || head.value === baseName.value) return
-    try {
-      const d = await compareDiff(target.value, {
-        base: base.value || undefined,
-        head: head.value,
-        merge_base: true,
-      })
-      if (mine === seq) counts.value = diffCounts(d)
-    } catch (e) {
-      if (mine === seq) compareError.value = describeError(e)
-    }
-  },
-  { immediate: true },
-)
-const comparing = computed(
-  () => !!head.value && head.value !== baseName.value && !counts.value && !compareError.value,
-)
+const { diff, files, counts, comparing, layout, filter, load, expand, onExpand } = useCompareDiff({
+  api: { compareDiff, fileLines },
+  target,
+  base,
+  head,
+  baseName,
+  ready: computed(() => !branchesLoading?.value),
+})
 
 async function submit(p: NewPullRequest) {
   exists.value = false
@@ -108,7 +90,6 @@ async function submit(p: NewPullRequest) {
   >
     <template #compare>
       <PynLoading v-if="comparing" variant="inline" label="Comparing branches" />
-      <PynViewSummary v-else-if="compareError">{{ compareError }}</PynViewSummary>
       <PynViewSummary v-else-if="counts">
         <template v-if="counts.files">
           {{ counts.files }} {{ counts.files === 1 ? 'file' : 'files' }} changed{{
@@ -120,4 +101,18 @@ async function submit(p: NewPullRequest) {
       </PynViewSummary>
     </template>
   </PynPullRequestForm>
+  <template v-if="head && head !== baseName">
+    <PynViewError v-if="expand.error.value">{{ expand.error.value }}</PynViewError>
+    <PynViewNotice v-if="diff?.truncated" tone="warning">
+      More files changed than this page lists.
+    </PynViewNotice>
+    <PynDiffView
+      v-model:layout="layout"
+      v-model:filter="filter"
+      :files="files ?? []"
+      :loading="comparing"
+      :error="load.error.value || undefined"
+      @expand="onExpand"
+    />
+  </template>
 </template>
