@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { PynEmptyState, PynLocksPage, lockRowFromMine } from '@avalon-initiative/pyn-common-ui'
+import {
+  PynEmptyState,
+  PynLocksPage,
+  PynViewNotice,
+  lockRowFromMine,
+} from '@avalon-initiative/pyn-common-ui'
 import type { LockListItem, MyLock } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted, ref } from 'vue'
 import { releaseLock, renewLocks } from '../api/repos'
@@ -7,18 +12,20 @@ import { useAction } from '../state/action.state'
 import { sessionKey } from '../state/context.state'
 import { LOCKS_HINT } from '../state/empty.state'
 import { useMyLocks } from '../state/lock-list.state'
-import { releaseEach, renewOne } from '../state/my-locks.state'
-import { refreshTopBar } from '../state/top-bar.state'
+import { releaseEach, sameLock, tryRenew } from '../state/my-locks.state'
+import { refreshLockCount, refreshTopBar } from '../state/top-bar.state'
 import type { ReleaseFailure } from '@avalon-initiative/pyn-common-ui'
 
 const me = inject(sessionKey)!.user
 const list = useMyLocks()
 const locks = list.items
 const failures = ref<ReleaseFailure[]>([])
+const notice = ref('')
+let noticeId = 0
 const query = ref('')
 const { busy, error, attempt } = useAction()
 
-const same = (a: MyLock, b: MyLock) => a.owner === b.owner && a.name === b.name && a.path === b.path
+const same = (a: MyLock, b: MyLock) => a.owner === b.owner && a.name === b.name && sameLock(a, b)
 
 const rows = computed<LockListItem[]>(() =>
   locks.value.map((l) => {
@@ -33,14 +40,21 @@ const refresh = () => list.refresh()
 const held = (row: LockListItem) =>
   locks.value.filter((l) => `${l.owner}/${l.name}` === row.repo && l.path === row.path)
 
+// A refused renewal shows on the lock's row, or above the list when the lock is gone.
 const renew = (row: LockListItem) =>
   attempt(async () => {
     const [lock] = held(row)
     if (!lock) return
-    const note = await renewOne(lock.path, () => renewLocks(lock, [lock.path]))
-    const others = failures.value.filter((f) => !same(f.lock, lock))
-    failures.value = note ? [...others, { lock, message: note }] : others
-    await refresh()
+    failures.value = failures.value.filter((f) => !same(f.lock, lock))
+    notice.value = ''
+    const message = await tryRenew(lock.path, () => renewLocks(lock, [lock.path]))
+    await Promise.all([refresh(), refreshLockCount()])
+    if (!message) return
+    if (locks.value.some((l) => same(l, lock))) failures.value.push({ lock, message })
+    else {
+      notice.value = message
+      noticeId++
+    }
   })
 
 const releaseMany = (picked: LockListItem[]) =>
@@ -56,6 +70,16 @@ onMounted(list.load)
 </script>
 
 <template>
+  <PynViewNotice
+    v-if="notice"
+    :key="noticeId"
+    tone="warning"
+    dismissible
+    persistent
+    @dismiss="notice = ''"
+  >
+    {{ notice }}
+  </PynViewNotice>
   <PynEmptyState
     v-if="loaded && !locks.length && !error && !list.error.value"
     title="You hold no locks"

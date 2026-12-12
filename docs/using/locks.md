@@ -46,7 +46,9 @@ people's locks; it asks for a reason, which goes into the audit log.
 
 **Renew** on your own rows starts a fresh lease. Where the policy caps the total lease (`max_lease_hours`), a lock that
 already ends at the cap is not renewed and its row reads "Held as long as the policy allows; commit or unlock." The
-page shows how many locks you hold against the repository's per-person limit.
+page shows how many locks you hold against the repository's per-person limit. When the server refuses a renewal (a lock
+that is no longer yours, for instance), the reason shows on that lock's row, or in a notice above the list that you can
+close when the lock is no longer listed. The list is read again either way.
 
 ## Taking and releasing a lock
 
