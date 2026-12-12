@@ -1,4 +1,4 @@
-import { PynLocksPage } from '@avalon-initiative/pyn-common-ui'
+import { PynLocksPage, PynViewNotice } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
@@ -196,24 +196,31 @@ describe('renewing on the repository locks page', () => {
   })
 })
 
-describe('renewing across refusals and repositories', () => {
-  async function open(renew: () => Promise<Response>) {
-    const listed: string[] = []
-    const target = ref({ owner: 'acme', name: 'game' })
+describe('a renewal the server refuses', () => {
+  const T2 = '2026-10-09T10:00:00Z'
+  let rows: unknown[]
+  let reply: () => Promise<Response>
+  const expire = vi.fn()
+  const urls: string[] = []
+
+  async function open(mine = false) {
+    urls.length = 0
+    expire.mockClear()
     stubFetch((u: string, init?: RequestInit) => {
-      if (init?.method === 'POST') return renew()
-      listed.push(u)
-      return json({ locks: [lock('a.umap', 'alice')], next_after: null })
+      urls.push(u)
+      if (init?.method === 'POST') return reply()
+      if (u.includes('/summary')) return json({ held: 1, expiring_within_hour: 0 })
+      return json({ locks: rows, next_after: null })
     })
     const router = makeRouter(createMemoryHistory())
-    await router.push('/acme/game/locks')
-    const w = mount(RepoLocksView, {
+    await router.push(mine ? '/_/locks' : '/acme/game/locks')
+    const w = mount(mine ? MyLocksView : RepoLocksView, {
       global: {
         plugins: [router],
         provide: {
-          [sessionKey as symbol]: { user: ref('alice'), admin: ref(false), expire: vi.fn() },
+          [sessionKey as symbol]: { user: ref('alice'), admin: ref(false), expire },
           [repoKey as symbol]: {
-            target: computed(() => target.value),
+            target: computed(() => ({ owner: 'acme', name: 'game' })),
             repo: ref({ max_locks_per_user: 5 }),
             permissions: ref(['read', 'lock']),
             frozen: ref(false),
@@ -223,41 +230,96 @@ describe('renewing across refusals and repositories', () => {
       },
     })
     await flushPromises()
-    return { w, target, listed, page: w.findComponent(PynLocksPage) }
+    return w
   }
+  const renewButton = (w: Awaited<ReturnType<typeof open>>, path: string) =>
+    w.find(`button[aria-label="Renew ${path}"]`)
+  const named = (path: string, owner = 'acme') => ({ ...lock(path, owner), name: 'game' })
 
-  it('reads the locks again when the renewal is refused and shows why', async () => {
-    const { page, listed } = await open(() => refused('not_lock_holder', 403))
-    const before = listed.length
-    page.vm.$emit('renew', lock('a.umap', 'alice'))
-    await flushPromises()
-    expect(listed.length).toBeGreaterThan(before)
-    expect(page.props('error')).toBeTruthy()
-  })
+  for (const mine of [false, true]) {
+    const where = mine ? 'personal page' : 'repository page'
+    const make = (path: string, owner: string) => (mine ? named(path) : lock(path, owner))
 
-  it('drops a note that arrives after moving to another repository', async () => {
-    let answer!: (r: Response) => void
-    const { page, target } = await open(() => new Promise<Response>((r) => (answer = r)))
-    page.vm.$emit('renew', lock('a.umap', 'alice'))
-    await flushPromises()
-    target.value = { owner: 'acme', name: 'other' }
-    await flushPromises()
-    answer(
-      new Response(JSON.stringify({ code: 'lease_limit_reached', message: 'x' }), { status: 409 }),
-    )
-    await flushPromises()
-    expect(page.props('locks').map((l: { error?: string }) => l.error)).toEqual([undefined])
-  })
+    it(`shows the reason on the lock's row and keeps the rows (${where})`, async () => {
+      rows = [make('a.umap', 'alice'), make('b.umap', 'alice')]
+      reply = () => refused('not_lock_holder', 403)
+      const w = await open(mine)
+      await renewButton(w, 'a.umap').trigger('click')
+      await flushPromises()
+      expect(w.text()).toContain('a.umap')
+      expect(w.text()).toContain('b.umap')
+      const alerts = w.findAll('[role="alert"]')
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0]!.element.closest('tr')?.textContent).toContain('a.umap')
+    })
 
-  it('clears the notes of the previous repository', async () => {
-    const { page, target } = await open(() => refused('lease_limit_reached'))
-    page.vm.$emit('renew', lock('a.umap', 'alice'))
-    await flushPromises()
-    expect(page.props('locks')[0].error).toBe(LEASE_LIMIT_NOTE)
-    target.value = { owner: 'acme', name: 'other' }
-    await flushPromises()
-    expect(page.props('locks')[0].error).toBeUndefined()
-  })
+    it(`shows a dismissible notice above the list when the lock is gone (${where})`, async () => {
+      rows = [make('a.umap', 'alice'), make('b.umap', 'alice')]
+      reply = () => {
+        rows = [make('b.umap', 'alice')]
+        return refused('not_lock_holder', 403)
+      }
+      const w = await open(mine)
+      await renewButton(w, 'a.umap').trigger('click')
+      await flushPromises()
+      const notice = w.findComponent(PynViewNotice)
+      expect(notice.exists()).toBe(true)
+      expect(notice.text()).not.toBe('')
+      expect(w.text()).toContain('b.umap')
+      expect(w.text()).not.toContain('a.umap')
+      expect(w.find('[role="alert"]').exists()).toBe(false)
+      await notice.find('button').trigger('click')
+      await flushPromises()
+      expect(w.findComponent(PynViewNotice).exists()).toBe(false)
+    })
+
+    it(`never puts a note on a lock someone else took after (${where})`, async () => {
+      rows = [make('a.umap', 'alice')]
+      reply = () => {
+        rows = [{ ...make('a.umap', 'bob'), acquired_at: T2 }]
+        return refused('lease_limit_reached')
+      }
+      const w = await open(mine)
+      await renewButton(w, 'a.umap').trigger('click')
+      await flushPromises()
+      expect(w.text()).toContain('a.umap')
+      expect(w.find('[role="alert"]').exists()).toBe(false)
+    })
+
+    it(`clears the old note before renewing again (${where})`, async () => {
+      rows = [make('a.umap', 'alice')]
+      reply = () => refused('lease_limit_reached')
+      const w = await open(mine)
+      await renewButton(w, 'a.umap').trigger('click')
+      await flushPromises()
+      expect(w.findAll('[role="alert"]')).toHaveLength(1)
+      reply = () => json({ renewed: [make('a.umap', 'alice')], at_limit: [] })
+      await renewButton(w, 'a.umap').trigger('click')
+      await flushPromises()
+      expect(w.find('[role="alert"]').exists()).toBe(false)
+    })
+
+    it(`skips the re-reads on a 401 (${where})`, async () => {
+      rows = [make('a.umap', 'alice')]
+      reply = () => refused('unauthenticated', 401)
+      const w = await open(mine)
+      const before = urls.length
+      await renewButton(w, 'a.umap').trigger('click')
+      await flushPromises()
+      expect(urls.slice(before).filter((u) => !u.includes('/renew'))).toEqual([])
+      expect(expire).toHaveBeenCalled()
+    })
+
+    it(`refreshes the lock count after a renewal (${where})`, async () => {
+      rows = [make('a.umap', 'alice')]
+      reply = () => json({ renewed: [make('a.umap', 'alice')], at_limit: [] })
+      const w = await open(mine)
+      const before = urls.length
+      await renewButton(w, 'a.umap').trigger('click')
+      await flushPromises()
+      expect(urls.slice(before).some((u) => u.includes('/locks/summary'))).toBe(true)
+    })
+  }
 })
 
 describe('personal locks page', () => {

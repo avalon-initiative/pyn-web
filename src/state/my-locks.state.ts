@@ -43,6 +43,25 @@ export async function renewOne(
   }
 }
 
+/** The result of renewing one lock: text to show for it, from a policy limit or a refusal; a 401 throws. */
+export async function tryRenew(
+  path: string,
+  renew: () => Promise<{ at_limit: { path: string }[] }>,
+): Promise<string | null> {
+  try {
+    return await renewOne(path, renew)
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) throw e
+    return describeError(e)
+  }
+}
+
+/** True when both name the same lock: the same path, holder and start. */
+export const sameLock = (
+  a: { path: string; owner?: string | null; acquired_at?: string | null },
+  b: { path: string; owner?: string | null; acquired_at?: string | null },
+) => a.path === b.path && a.owner === b.owner && a.acquired_at === b.acquired_at
+
 /** The viewer's live locks in one repository against its limit; undefined until both are known. */
 export function lockUsage(
   limit: number | undefined,

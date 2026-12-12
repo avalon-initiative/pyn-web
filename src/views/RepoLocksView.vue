@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { PynLocksPage, repoPath } from '@avalon-initiative/pyn-common-ui'
+import { PynLocksPage, PynViewNotice, repoPath } from '@avalon-initiative/pyn-common-ui'
 import type { LockInfo, LockListItem, LockView } from '@avalon-initiative/pyn-common-ui'
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { forceUnlock, releaseLock, renewLocks } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
 import { useRepoLocks } from '../state/lock-list.state'
-import { releaseEach, renewOne } from '../state/my-locks.state'
+import { releaseEach, sameLock, tryRenew } from '../state/my-locks.state'
 import { refreshLockCount } from '../state/top-bar.state'
 
 const VIEWS: LockView[] = ['all', 'mine', 'expiring', 'stale']
@@ -17,7 +17,9 @@ const { target, repo, permissions, frozen, reloadLocks } = inject(repoKey)!
 const me = inject(sessionKey)!.user
 const route = useRoute()
 const query = ref('')
-const failures = ref<Record<string, string>>({})
+const failures = ref<{ lock: LockInfo; message: string }[]>([])
+const notice = ref('')
+let noticeId = 0
 const { busy, error, attempt } = useAction()
 const canForce = computed(() => canWrite(permissions.value.includes('force_unlock'), frozen.value))
 const canRenew = computed(() => canWrite(permissions.value.includes('lock'), frozen.value))
@@ -34,36 +36,39 @@ const reread = () => Promise.all([list.refresh(), reloadLocks?.(), refreshLockCo
 
 const release = (lock: LockInfo) =>
   attempt(async () => {
-    failures.value = {}
+    failures.value = []
+    notice.value = ''
     await releaseLock(target.value, lock.path)
     await reread()
   })
 
-// The lock may be gone when a renewal is refused, so the list is read again either way.
+// A refused renewal shows on the lock's row, or above the list when the lock is gone.
 const renew = (lock: LockInfo) =>
   attempt(async () => {
-    const t = target.value
-    try {
-      const note = await renewOne(lock.path, () => renewLocks(t, [lock.path]))
-      if (t !== target.value) return
-      const others = Object.entries(failures.value).filter(([p]) => p !== lock.path)
-      failures.value = Object.fromEntries(note ? [...others, [lock.path, note]] : others)
-    } finally {
-      if (t === target.value) await reread()
+    failures.value = failures.value.filter((f) => f.lock.path !== lock.path)
+    notice.value = ''
+    const message = await tryRenew(lock.path, () => renewLocks(target.value, [lock.path]))
+    await reread()
+    if (!message) return
+    if (locks.value.some((l) => sameLock(l, lock))) failures.value.push({ lock, message })
+    else {
+      notice.value = message
+      noticeId++
     }
   })
 
-watch(target, () => (failures.value = {}))
-
 const releaseMany = (picked: LockListItem[]) =>
   attempt(async () => {
-    const failed = await releaseEach(picked, (l) => releaseLock(target.value, l.path))
-    failures.value = Object.fromEntries(failed.map((f) => [f.lock.path, f.message]))
+    notice.value = ''
+    failures.value = await releaseEach(picked, (l) => releaseLock(target.value, l.path))
     await reread()
   })
 
 const rows = computed<LockListItem[]>(() =>
-  locks.value.map((l) => (failures.value[l.path] ? { ...l, error: failures.value[l.path] } : l)),
+  locks.value.map((l) => {
+    const failed = failures.value.find((f) => sameLock(f.lock, l))
+    return failed ? { ...l, error: failed.message } : l
+  }),
 )
 
 const forceRelease = (f: { lock: LockInfo; reason: string }) =>
@@ -81,6 +86,16 @@ const heldCount = computed(() =>
 </script>
 
 <template>
+  <PynViewNotice
+    v-if="notice"
+    :key="noticeId"
+    tone="warning"
+    dismissible
+    persistent
+    @dismiss="notice = ''"
+  >
+    {{ notice }}
+  </PynViewNotice>
   <PynLocksPage
     v-model:query="query"
     :locks="rows"
