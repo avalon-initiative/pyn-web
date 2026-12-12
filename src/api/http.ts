@@ -24,6 +24,7 @@ export async function failure(res: Response): Promise<ApiError> {
     Number.isNaN(wait) ? undefined : wait,
     blockers,
     err.pull_request ?? undefined,
+    err.methods ?? undefined,
   )
 }
 
