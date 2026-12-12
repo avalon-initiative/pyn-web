@@ -43,7 +43,7 @@
     "api:check": "node scripts/gen-api.mjs --check"
   },
   "peerDependencies": {
-    "@avalon-initiative/pyn-common-ui": "^0.3.1",
+    "@avalon-initiative/pyn-common-ui": "^0.3.2",
     "vue": "^3.5.0",
     "vue-router": "^5.0.0"
   },
@@ -51,7 +51,7 @@
     "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
-    "@avalon-initiative/pyn-common-ui": "^0.3.1",
+    "@avalon-initiative/pyn-common-ui": "^0.3.2",
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^6.0.11",

@@ -1,8 +1,10 @@
 import {
   PynCommentForm,
+  PynPullCommits,
   PynPullRequestList,
   PynPullRequestPage,
   PynReviewRuleSettings,
+  personHrefKey,
 } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -29,6 +31,7 @@ import {
   toPullSummary,
   withPullStatus,
 } from '../src/state/pull.state'
+import { profileHref } from '../src/state/links.state'
 import { withRepoTabs } from '../src/state/repo-tabs.state'
 import type { ServerDiffFile, ServerDiffHunk } from '../src/types/pull.types'
 import { resetPreferences } from '../src/state/preferences.state'
@@ -350,6 +353,7 @@ async function mountAt(
           admin: ref(false),
           expire: vi.fn(),
         },
+        [personHrefKey as symbol]: profileHref,
         [repoKey as symbol]: {
           target: computed(() => ({ owner: 'acme', name: name.value })),
           permissions: ref(opts.permissions ?? ['read', 'checkin']),
@@ -1095,6 +1099,13 @@ describe('pull request page', () => {
     expect(page.props('tab')).toBe('commits')
     expect(page.props('commits')).toHaveLength(1)
     expect(page.props('commits')![0]!.href).toBe(`/acme/game/commit/${'c'.repeat(40)}`)
+  })
+
+  it('keeps the name written on a commit plain, as nothing checked it', async () => {
+    const { w } = await mountAt('/acme/game/pulls/7/commits', RepoPullView, routes(detail()))
+    const commits = w.findComponent(PynPullCommits)
+    expect(commits.text()).toContain('bob')
+    expect(commits.find('a[href="/bob"]').exists()).toBe(false)
   })
 
   it('shows the checks tab without a request of its own', async () => {
