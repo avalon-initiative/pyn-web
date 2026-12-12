@@ -14,12 +14,14 @@ export function useCompareDiff(opts: {
   base: Ref<string>
   head: Ref<string>
   baseName: Ref<string>
+  /** False while the branch list is still loading, so the default base is not yet known. */
+  ready: Ref<boolean>
 }) {
-  const { api, target, base, head, baseName } = opts
+  const { api, target, base, head, baseName, ready } = opts
   const diff = ref<ServerRepoDiff | null>(null)
   const layout = ref<DiffLayout>(readLayout())
   const filter = ref('')
-  const load = useAction()
+  const load = useAction(false)
   const expand = useAction()
   const files = computed(() => diff.value?.files.map(toDiffFile))
   const counts = computed(() => (diff.value ? diffCounts(diff.value) : null))
@@ -27,20 +29,35 @@ export function useCompareDiff(opts: {
     () => !!head.value && head.value !== baseName.value && !diff.value && !load.error.value,
   )
   let seq = 0
-  let loaded: RepoRef = target.value
+  let lastKey: string | null = null
 
   watch(layout, writeLayout)
 
+  function clear() {
+    ++seq
+    lastKey = null
+    diff.value = null
+    filter.value = ''
+    load.error.value = ''
+    expand.error.value = ''
+  }
+
+  // A branch list read again keeps the diff of the same pair; one pair is one request.
   watch(
-    [target, base, head],
+    [target, baseName, head, ready],
     async () => {
-      const mine = ++seq
       const t = target.value
-      diff.value = null
-      filter.value = ''
-      load.error.value = ''
-      expand.error.value = ''
+      const repoKey = `${t.owner}/${t.name}|`
+      if (!ready.value) {
+        if (!lastKey?.startsWith(repoKey)) clear()
+        return
+      }
+      const key = `${repoKey}${baseName.value}|${head.value}`
+      if (key === lastKey) return
+      clear()
       if (!head.value || head.value === baseName.value) return
+      lastKey = key
+      const mine = seq
       await load.attempt(async () => {
         try {
           const d = await api.compareDiff(t, {
@@ -48,9 +65,7 @@ export function useCompareDiff(opts: {
             head: head.value,
             merge_base: true,
           })
-          if (mine !== seq) return
-          loaded = t
-          diff.value = d
+          if (mine === seq) diff.value = d
         } catch (e) {
           if (mine === seq) throw e
         }
@@ -61,7 +76,7 @@ export function useCompareDiff(opts: {
 
   const onExpand = diffExpander(
     diff,
-    (d, path, start, end) => api.fileLines(loaded, path, d.head_commit, start, end),
+    (d, path, start, end) => api.fileLines(target.value, path, d.head_commit, start, end),
     expand.attempt,
   )
 

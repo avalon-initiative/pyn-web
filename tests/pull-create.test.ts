@@ -1,5 +1,6 @@
 import {
   PynDiffView,
+  PynViewError,
   PynPullRequestForm,
   PynPullRequestList,
   PynRepoShell,
@@ -229,6 +230,7 @@ describe('new pull request files', () => {
     const promise = new Promise<Response>((r) => (done = r))
     return {
       promise,
+      reject: () => done(new Response('{"code":"internal","message":"late"}', { status: 500 })),
       resolve: (body: unknown) =>
         done(
           new Response(JSON.stringify(body), {
@@ -386,5 +388,65 @@ describe('new pull request files', () => {
     const call = calls.find((c) => c.url.startsWith('/v1/repos/acme/game/lines'))!
     expect(call.url).toContain(`rev=${'h'.repeat(40)}`)
     expect(w.findComponent(PynDiffView).props('files')[0]!.hunks[0]!.lines).toHaveLength(3)
+  })
+
+  it('sends one comparison when the page opens with a branch', async () => {
+    const { calls } = await openApp('/acme/game/pulls/new?head=feature')
+    expect(calls.filter((c) => c.url.startsWith(diffUrl))).toHaveLength(1)
+  })
+
+  it('waits for the branch list before comparing', async () => {
+    const slow = deferred()
+    const { w, calls } = await openApp('/acme/game/pulls/new?head=feature', (p) =>
+      p === '/v1/repos/acme/game/branches' ? slow.promise : undefined,
+    )
+    expect(calls.filter((c) => c.url.startsWith(diffUrl))).toHaveLength(0)
+    slow.resolve({ branches: [branch('main', true), branch('feature')], next_after: null })
+    await flushPromises()
+    expect(calls.filter((c) => c.url.startsWith(diffUrl))).toHaveLength(1)
+    expect(w.findComponent(PynDiffView).props('files')).toHaveLength(2)
+  })
+
+  it('keeps what was typed when the diff answers 401', async () => {
+    const { w } = await openApp('/acme/game/pulls/new?head=feature', (p) =>
+      p === diffUrl ? json({ code: 'unauthenticated', message: 'no' }, 401) : undefined,
+    )
+    expect(w.findComponent(PynPullRequestForm).exists()).toBe(true)
+    await w.find('input[type="text"], input:not([type])').setValue('My title')
+    await flushPromises()
+    expect(w.findComponent(PynPullRequestForm).exists()).toBe(true)
+    expect((w.find('input:not([type="search"])').element as HTMLInputElement).value).toBeTruthy()
+    expect(w.findComponent(PynDiffView).props('error')).toBeTruthy()
+  })
+
+  it('ignores an expand failure that arrives for other branches', async () => {
+    const lines = deferred()
+    const { w } = await openApp('/acme/game/pulls/new?head=feature', (p) =>
+      p === diffUrl
+        ? json({
+            ...diff,
+            files: [
+              {
+                ...withHunk('a.txt'),
+                hunks: [{ ...withHunk('a.txt').hunks[0]!, hidden_after: 5 }],
+              },
+            ],
+          })
+        : p === '/v1/repos/acme/game/lines'
+          ? lines.promise
+          : undefined,
+    )
+    w.findComponent(PynDiffView).vm.$emit('expand', {
+      path: 'a.txt',
+      hunk: 0,
+      position: 'after',
+      direction: 'down',
+    })
+    await flushPromises()
+    w.findComponent(PynPullRequestForm).vm.$emit('update:head', 'other')
+    await flushPromises()
+    lines.reject()
+    await flushPromises()
+    expect(w.findComponent(PynViewError).exists()).toBe(false)
   })
 })

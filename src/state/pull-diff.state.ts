@@ -134,7 +134,13 @@ export function diffExpander<D extends { files: ServerDiffFile[] }>(
     const range = file && expandRange(file, e)
     if (!d || !file || !range) return
     await run(async () => {
-      const got = await read(d, file.path, range.start, range.end)
+      let got: FileLines
+      try {
+        got = await read(d, file.path, range.start, range.end)
+      } catch (err) {
+        if (diff.value === d) throw err
+        return
+      }
       if (diff.value !== d) return
       const next = applyExpand(file, e, got.start, got.lines)
       diff.value = { ...d, files: d.files.map((f) => (f === file ? next : f)) }

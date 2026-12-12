@@ -38,6 +38,7 @@ const { diff, files, counts, comparing, layout, filter, load, expand, onExpand }
   base,
   head,
   baseName,
+  ready: computed(() => !branchesLoading?.value),
 })
 
 async function submit(p: NewPullRequest) {
