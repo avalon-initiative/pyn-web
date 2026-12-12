@@ -50,11 +50,19 @@ const entries: TreeEntry[] = [
   file('Notes.md', 'shared', { last_change: changed('Maps/Notes.md', 26) }),
 ]
 
-async function open() {
-  vi.mocked(reposApi.fetchTree).mockResolvedValue({ path: 'Maps', entries, ref: onMain })
+async function open({
+  location = '/acme/castle-quest/tree/Maps',
+  path = 'Maps',
+  listedEntries = entries,
+}: {
+  location?: string
+  path?: string
+  listedEntries?: TreeEntry[]
+} = {}) {
+  vi.mocked(reposApi.fetchTree).mockResolvedValue({ path, entries: listedEntries, ref: onMain })
   vi.mocked(reposApi.fetchSummary).mockResolvedValue(summary)
   const router = makeRouter(createMemoryHistory())
-  await router.push('/acme/castle-quest/tree/Maps')
+  await router.push(location)
   const w = mount(RepoFilesView, {
     global: {
       plugins: [router],
@@ -73,11 +81,11 @@ async function open() {
     },
   })
   await flushPromises()
-  return w
+  return { w, router }
 }
 
 const row = (w: Awaited<ReturnType<typeof open>>, name: string) =>
-  w.findAll('tbody tr').find((tr) => tr.find('a').text() === name)!
+  w.w.findAll('tbody tr').find((tr) => tr.find('a').text() === name)!
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -88,10 +96,51 @@ afterEach(() => vi.useRealTimers())
 
 describe('repository file table', () => {
   it('passes every tree entry and the signed-in user to the table', async () => {
-    const tree = (await open()).findComponent(PynTree)
+    const tree = (await open()).w.findComponent(PynTree)
     expect(tree.props('entries')).toEqual(entries)
     expect(tree.props('me')).toBe('jamie')
     expect(tree.props('now')).toEqual(now)
+  })
+
+  it('renders encoded breadcrumbs from a direct nested-folder route', async () => {
+    const path = 'Space Folder/Ünicode/Mixed+Case/Leaf'
+    const branch = 'Feature/ABC'
+    const location =
+      '/acme/castle-quest/tree/Space%20Folder/%C3%9Cnicode/Mixed%2BCase/Leaf?branch=Feature%2FABC'
+    const { w, router } = await open({ location, path, listedEntries: [] })
+    const breadcrumb = w.get('nav[aria-label="Path"]')
+    const hrefs = [
+      '/acme/castle-quest?branch=Feature%2FABC',
+      '/acme/castle-quest/tree/Space%20Folder?branch=Feature%2FABC',
+      '/acme/castle-quest/tree/Space%20Folder/%C3%9Cnicode?branch=Feature%2FABC',
+      '/acme/castle-quest/tree/Space%20Folder/%C3%9Cnicode/Mixed%2BCase?branch=Feature%2FABC',
+    ]
+
+    expect(router.currentRoute.value.name).toBe('tree')
+    expect(router.currentRoute.value.params.path).toBe(path)
+    expect(router.currentRoute.value.query.branch).toBe(branch)
+    expect(reposApi.fetchTree).toHaveBeenCalledWith(
+      { owner: 'acme', name: 'castle-quest' },
+      path,
+      branch,
+    )
+    expect(breadcrumb.findAll('li').map((item) => item.text())).toEqual([
+      repo.name,
+      'Space Folder',
+      'Ünicode',
+      'Mixed+Case',
+      'Leaf',
+    ])
+    expect(breadcrumb.findAll('a').map((link) => link.attributes('href'))).toEqual(hrefs)
+    expect(hrefs.map((href) => router.resolve(href).name)).toEqual([
+      'files',
+      'tree',
+      'tree',
+      'tree',
+    ])
+    expect(hrefs.every((href) => router.resolve(href).query.branch === branch)).toBe(true)
+    expect(breadcrumb.get('[aria-current=page]').text()).toBe('Leaf')
+    expect(breadcrumb.get('[aria-current=page]').element.tagName).toBe('SPAN')
   })
 
   it('shows "you" and the lease end on a file locked by the signed-in user', async () => {
