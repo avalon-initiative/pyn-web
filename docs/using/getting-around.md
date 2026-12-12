@@ -34,6 +34,9 @@ From left to right:
   administrators also see [Server administration](server-administration.md). Signing out takes you, and every other
   open tab that was signed in, to the sign-in page.
 
+Names of people across the app open their profile. The name written on a commit stays plain text when the server has
+not matched it to an account.
+
 ## The dashboard
 
 Pending organization invitations are listed at the top, each with **Accept** and **Decline**.

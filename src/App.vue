@@ -78,7 +78,9 @@ import {
   PynViewError,
   PynViewNotice,
   PynSetup,
+  personHrefKey,
 } from '@avalon-initiative/pyn-common-ui'
+import { profileHref } from './state/links.state'
 import type { NavItem, SiteFooterLink } from '@avalon-initiative/pyn-common-ui'
 
 const props = withDefaults(
@@ -233,6 +235,7 @@ const { freshMethods, freshPasskeys, submitFresh, freshWithPasskey, cancelFresh 
     form,
   })
 
+provide(personHrefKey, profileHref)
 provide(paletteKey, { show: palette.show, showFiles: palette.showFiles })
 provide(sessionKey, {
   requestSignIn: () => router.push(signInHref(route.fullPath)),

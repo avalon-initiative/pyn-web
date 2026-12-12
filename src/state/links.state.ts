@@ -1,4 +1,5 @@
 import type { Router } from 'vue-router'
+import { RESERVED_NAMES } from './extension.state'
 
 /** A plain left click that the app may handle in place of the browser. */
 export const plainClick = (e: MouseEvent) =>
@@ -21,3 +22,7 @@ export function followClick(router: Router, e: MouseEvent, path: string) {
   e.preventDefault()
   void router.push(path)
 }
+
+/** The profile page of an account; none for a name whose address the app uses itself. */
+export const profileHref = (user: string): string | undefined =>
+  RESERVED_NAMES.includes(user) ? undefined : `/${encodeURIComponent(user)}`
