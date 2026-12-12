@@ -265,12 +265,12 @@ describe('PynKeys', () => {
     },
   ]
 
-  it('lists keys with their fingerprint and whether they were used', () => {
+  it('lists keys with their fingerprint, and no usage for a key never used', () => {
     const w = mount(PynKeys, { props: { keys } })
     expect(w.text()).toContain('work laptop')
     expect(w.text()).toContain('SHA256:abc')
     expect(w.text()).toContain('Added Oct 08 2026')
-    expect(w.text()).toContain('never used')
+    expect(w.text()).not.toContain('used')
   })
 
   it('says so when there are no keys', () => {

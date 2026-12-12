@@ -477,6 +477,7 @@ watch(
         <!-- Over the page, which stays mounted: the repeated action writes its result there. -->
         <PynDialog :open="!!freshPrompt" title="Confirm it is you" @close="cancelFresh">
           <PynSecondFactor
+            compact
             :recovery-hint="recoveryHint"
             :help-hint="helpHint"
             :methods="freshMethods"
