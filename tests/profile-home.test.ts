@@ -201,3 +201,41 @@ describe('organization home', () => {
     expect(peopleOf([{ user: 'bob', role: 'member' }])).toEqual([{ identity: { user: 'bob' } }])
   })
 })
+
+describe('organization repositories without a role', () => {
+  const studio = { id: 'o1', name: 'studio', created_at: '2026-01-01T00:00:00Z', role: null }
+  const open = { ...repo('studio', 'open'), role: null }
+  const mine = { ...repo('studio', 'mine'), role: 'write' }
+
+  it('asks for the public ones and labels those without a role', async () => {
+    stub({ '/v1/repos': { repos: [open, mine], next_after: null } })
+    const w = view('cy', 'owner-repositories', studio, 'studio')
+    await flushPromises()
+    const calls = vi.mocked(fetch).mock.calls.map((c) => String(c[0]))
+    expect(calls.some((u) => u.startsWith('/v1/repos?') && u.includes('include=public'))).toBe(true)
+    const rows = w.findComponent(PynRepoList).props('repos')
+    expect(rows.map((r) => [r.name, r.role])).toEqual([
+      ['open', 'Read (public)'],
+      ['mine', 'write'],
+    ])
+  })
+
+  it('labels nothing for a signed-out visitor', async () => {
+    stub({ '/v1/repos': { repos: [open], next_after: null } })
+    const w = view('', 'owner-repositories', studio, 'studio')
+    await flushPromises()
+    expect(w.findComponent(PynRepoList).props('repos')[0].role).toBeNull()
+  })
+
+  it('works against a server that ignores the parameter', async () => {
+    stub({ '/v1/repos': { repos: [mine], next_after: null } })
+    const w = view('cy', 'owner-repositories', studio, 'studio')
+    await flushPromises()
+    expect(
+      w
+        .findComponent(PynRepoList)
+        .props('repos')
+        .map((r) => r.role),
+    ).toEqual(['write'])
+  })
+})
