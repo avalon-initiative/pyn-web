@@ -51,7 +51,10 @@ export async function finishPasskeySignIn(
 /** The session the browser's cookie already holds, or null when signed out. */
 export async function restoreSession(): Promise<Session | null> {
   try {
-    const session = await call<Session>(api.GET('/v1/session'))
+    const session = await call<Session | null>(
+      api.GET('/v1/session', { params: { query: { optional: true } } }),
+    )
+    if (!session) return null
     setCsrfToken(session.csrf_token)
     return session
   } catch (e) {

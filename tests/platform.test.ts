@@ -16,7 +16,7 @@ const privateSignedOut = (url: string): Response => {
 }
 
 const signedIn = (url: string): Response => {
-  if (url === '/v1/session') return reply(200, { user: 'alice', csrf_token: 'c' })
+  if (url.split('?')[0] === '/v1/session') return reply(200, { user: 'alice', csrf_token: 'c' })
   if (url === '/v1/me') return reply(200, { user: 'alice', admin: false })
   if (url === '/v1/setup') return reply(200, { initialised: true })
   if (url === '/v1/repos' || url === '/v1/orgs') return reply(200, [])

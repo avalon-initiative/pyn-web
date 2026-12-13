@@ -17,6 +17,7 @@ import type {
   TwoFactorSetting,
 } from '@avalon-initiative/pyn-common-ui'
 import type { Schemas } from './schema'
+import { ApiError } from './client'
 import { api, call } from './http'
 import { everyPage } from './paging'
 
@@ -28,6 +29,26 @@ export const listMyOrgs = () => call<OrgInfo[]>(api.GET('/v1/me/orgs'))
 export const createOrg = (name: string) => call<OrgInfo>(api.POST('/v1/orgs', { body: { name } }))
 
 export const getOrg = (org: string) => call<OrgInfo>(api.GET('/v1/orgs/{org}', org_(org)))
+
+/** The organization with this name, or null for a user or an unknown name. An older server lacks the owner lookup. */
+export async function findOrg(name: string): Promise<OrgInfo | null> {
+  try {
+    const owner = await call<Schemas['PublicOwner']>(
+      api.GET('/v1/owners/{owner}', { params: { path: { owner: name } } }),
+    )
+    return owner.kind === 'org' ? await getOrg(owner.name) : null
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e
+    if (e.code === 'owner_not_found' || e.code === 'org_not_found') return null
+    if (e.status !== 404 && e.status !== 401) throw e
+  }
+  try {
+    return await getOrg(name)
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'org_not_found') return null
+    throw e
+  }
+}
 
 export const getOrgProfile = (org: string) =>
   call<Schemas['OrgProfile']>(api.GET('/v1/orgs/{org}/profile', org_(org)))

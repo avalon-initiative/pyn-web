@@ -2161,6 +2161,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/owners/{owner}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Look up whether a name is a user or an organization */
+    get: operations['get_owner']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/owners/{owner}/force-unlock': {
     parameters: {
       query?: never
@@ -6579,6 +6596,12 @@ export interface components {
       display_name?: string | null
       user: string
     }
+    /** @description A user or an organization, by name. */
+    PublicOwner: {
+      kind: components['schemas']['OwnerKind']
+      /** @description The canonical name. */
+      name: string
+    }
     /**
      * @description An account's public profile as the caller may see it: no email address, and only the repositories and
      *     organizations the caller may know about.
@@ -6623,6 +6646,7 @@ export interface components {
     /** @description A path whose merge would conflict. */
     PullConflict: {
       kind: components['schemas']['MergeConflictKind']
+      mode?: components['schemas']['Mode'] | null
       path: string
     }
     PullEvent: {
@@ -15930,6 +15954,47 @@ export interface operations {
       }
     }
   }
+  get_owner: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description a user's or an organization's name */
+        owner: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description readable signed out on a public server; the canonical name and what it belongs to */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PublicOwner']
+        }
+      }
+      /** @description credentials were sent but are not valid, or signed out on a private server */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description owner_not_found: no such name, or an account that is disabled or not yet approved, with the same answer for each */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   owner_force_unlock: {
     parameters: {
       query?: never
@@ -18617,7 +18682,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description last_admin: the owner of a personal repository always holds admin and cannot be given a lesser role; user_not_org_member; role_changed: the person's role changed while this was checked */
+      /** @description last_admin: the owner of a personal repository always holds admin and cannot be given a lesser role; user_not_org_member, also when they leave the organization while this is checked; role_changed: the person was given another role while this was checked (asking for the role they now have is a 204) */
       409: {
         headers: {
           [name: string]: unknown
@@ -22523,23 +22588,26 @@ export interface operations {
   }
   current: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description `true` answers `200` with `null`, not `401`, when there is no live session */
+        optional?: boolean
+      }
       header?: never
       path?: never
       cookie?: never
     }
     requestBody?: never
     responses: {
-      /** @description also answers while the account is scheduled for deletion, so it can be restored */
+      /** @description also answers while the account is scheduled for deletion, so it can be restored; `null` only with `optional=true` and no live session */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['SessionInfo']
+          'application/json': components['schemas']['SessionInfo'] | null
         }
       }
-      /** @description not signed in */
+      /** @description not signed in, without `optional=true` */
       401: {
         headers: {
           [name: string]: unknown

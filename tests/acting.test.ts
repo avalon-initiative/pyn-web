@@ -327,7 +327,7 @@ describe('several tabs', () => {
     const fetch = vi.mocked(globalThis.fetch)
     const base = fetch.getMockImplementation()!
     fetch.mockImplementation((url, init) => {
-      if (String(url) !== '/v1/session') return base(url, init)
+      if (String(url).split('?')[0] !== '/v1/session') return base(url, init)
       return Promise.resolve(
         init?.method === 'POST'
           ? json({ user: 'root', csrf_token: 'web' })

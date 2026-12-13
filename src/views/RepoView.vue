@@ -21,7 +21,7 @@ import { computed, inject, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
 import { everyPage } from '../api/paging'
-import { getOrg, getOwnerFreeze } from '../api/orgs'
+import { findOrg, getOwnerFreeze } from '../api/orgs'
 import {
   compareBranch,
   deleteStar,
@@ -194,8 +194,8 @@ async function load() {
             // Account and organization names share one namespace: the viewer's own name is a user.
             t.owner === user.value
               ? null
-              : getOrg(t.owner).catch((e) => {
-                  orgUnknown.value = !(e instanceof ApiError && e.code === 'org_not_found')
+              : findOrg(t.owner).catch(() => {
+                  orgUnknown.value = true
                   return null
                 }),
           ])

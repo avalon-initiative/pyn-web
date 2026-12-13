@@ -18,9 +18,19 @@ export const reply = (status: number, body: unknown = null, headers: Record<stri
 export const refuse = (status: number, code: string, message = 'x') =>
   json({ code, message }, status)
 
-/** Replaces `fetch` until `vi.unstubAllGlobals`. */
-export function stubFetch<A extends unknown[], R>(handler: (...args: A) => R) {
-  const mock = vi.fn(handler)
+/**
+ * Replaces `fetch` until `vi.unstubAllGlobals`. By default the server is one without the owner lookup
+ * (`legacy`) and the optional session query is dropped, so a handler need not know either.
+ */
+export function stubFetch<A extends unknown[], R>(handler: (...args: A) => R, legacy = true) {
+  const mock = vi.fn((...args: A) => {
+    const url = args[0]
+    if (legacy && typeof url === 'string') {
+      if (/^\/v1\/owners\/[^/?]+$/.test(url)) return json({ code: 'not_found', message: 'x' }, 404)
+      if (url === '/v1/session?optional=true') args = [url.split('?')[0], ...args.slice(1)] as A
+    }
+    return handler(...args)
+  })
   vi.stubGlobal('fetch', mock)
   return mock
 }

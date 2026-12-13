@@ -8,9 +8,8 @@ import {
 import NotFoundView from './NotFoundView.vue'
 import { computed, inject, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { getOrg, getOrgProfile, getOwnerFreeze } from '../api/orgs'
+import { findOrg, getOrgProfile, getOwnerFreeze } from '../api/orgs'
 import { isActing } from '../state/acting.state'
-import { ApiError } from '../api/client'
 import { useAction } from '../state/action.state'
 import { orgKey, sessionKey } from '../state/context.state'
 import { mayReadFreeze, useOwnerFreeze } from '../state/freeze.state'
@@ -51,16 +50,14 @@ async function load() {
   const asked = name.value
   return attempt(async () => {
     try {
-      const found = await getOrg(asked)
+      const found = await findOrg(asked)
       // The profile only decorates the header: without it the name stands alone.
-      const decor = await getOrgProfile(asked).catch(() => null)
+      const decor = found ? await getOrgProfile(asked).catch(() => null) : null
       if (asked !== name.value) return
       org.value = found
       profile.value = decor
     } catch (e) {
-      if (asked !== name.value) return
-      if (!(e instanceof ApiError && e.code === 'org_not_found')) throw e
-      org.value = null
+      if (asked === name.value) throw e
     }
   })
 }
