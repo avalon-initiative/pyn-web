@@ -37,7 +37,7 @@ import {
 
 const context = inject(repoKey)!
 const { target, permissions, frozen, branches, selectBranch, viewing, locks } = context
-const me = inject(sessionKey)!.user
+const session = inject(sessionKey, undefined)
 const picker = useRefPicker(context)
 const route = useRoute()
 const router = useRouter()
@@ -195,7 +195,7 @@ onMounted(() => {
     @select-range="apply('', filter, author, $event)"
     :restorable="restorable"
     :restore-lock="restoreLock"
-    :me="me"
+    :me="session?.user.value"
     :restoring="restoring.busy.value"
     :restore-error="restoring.error.value || undefined"
     :restore-error-for="restoring.failedFor.value"
