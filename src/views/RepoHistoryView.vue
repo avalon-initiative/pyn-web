@@ -4,12 +4,13 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   checkout,
   fetchHistory,
+  fetchPolicy,
   historyAuthors,
   lockOn,
   releaseLock,
   restoreRevision,
 } from '../api/repos'
-import { useRestore } from '../state/restore.state'
+import { useRestore, withFrom } from '../state/restore.state'
 import { useAction } from '../state/action.state'
 import { useRefName } from '../state/branch.state'
 import { useRefPicker } from '../state/ref-picker.state'
@@ -28,7 +29,9 @@ import type { Revision } from '@avalon-initiative/pyn-common-ui'
 import type { HistoryPage } from '../types/repo.types'
 import {
   PynBranchDialog,
+  PynButton,
   PynHistory,
+  PynViewNotice,
   blobPath,
   historyQuery,
   parentOf,
@@ -49,26 +52,65 @@ const creatable = computed(
 )
 const restoring = useRestore(
   {
-    head: async (p) =>
-      (await fetchHistory(target.value, { path: p, ref: branch.value, limit: 1 })).revisions[0],
-    restore: (p, revision, head) =>
-      restoreRevision(target.value, { path: p, revision, head, branch: branch.value }),
+    restore: (r) =>
+      restoreRevision(target.value, {
+        path: r.path,
+        revision: r.revision,
+        head: r.head.id,
+        branch: r.branch,
+      }),
     lockOn: (p) => lockOn(target.value, p),
-    checkout: (p, base) => checkout(target.value, p, base, branch.value),
+    checkout: (r) => checkout(target.value, r.path, r.head.commit, r.branch),
     release: (p) => releaseLock(target.value, p),
   },
-  () => load(),
+  async () => {
+    await load()
+    await context.reloadLocks?.()
+  },
 )
-// A path's newest listed row is its current version, unless a filter hides newer ones.
-const restorable = (rev: Revision) =>
-  (viewing?.onBranch.value ?? true) &&
-  canWrite(permissions.value.includes('restore'), frozen.value) &&
-  !revisions.value.find((r) => r.id === rev.id && r.path === rev.path)?.deleted &&
-  (!!filter.value ||
-    !!author.value ||
-    range.value !== 'all' ||
-    revisions.value.find((r) => r.path === rev.path)?.id !== rev.id)
+// Only an exclusive path can be restored; its current version is the newest row, known while nothing filters rows out.
+const modes = ref<Record<string, string>>({})
+const unfiltered = computed(() => !filter.value && !author.value && range.value === 'all')
+const headOf = (p: string) => revisions.value.find((r) => r.path === p)
+const restorable = (rev: Revision) => {
+  const head = headOf(rev.path)
+  return (
+    (viewing?.onBranch.value ?? true) &&
+    canWrite(permissions.value.includes('restore'), frozen.value) &&
+    unfiltered.value &&
+    modes.value[rev.path] === 'exclusive' &&
+    !!head &&
+    !head.deleted &&
+    head.id !== rev.id &&
+    !revisions.value.find((r) => r.id === rev.id && r.path === rev.path)?.deleted
+  )
+}
 const restoreLock = (rev: Revision) => locks.value?.find((l) => l.path === rev.path) ?? null
+const restore = (rev: Revision) => {
+  const head = headOf(rev.path)
+  if (head)
+    void restoring.restore({
+      path: rev.path,
+      branch: branch.value,
+      revision: rev.id,
+      head: { id: head.id, commit: head.commit },
+    })
+}
+
+async function loadModes(rows: HistoryPage['revisions']) {
+  if (!permissions.value.includes('restore')) return
+  const known = modes.value
+  const paths = [...new Set(rows.map((r) => r.path))].filter((p) => !(p in known))
+  for (let at = 0; at < paths.length; at += 20) {
+    const chunk = paths.slice(at, at + 20)
+    try {
+      const policy = await fetchPolicy(target.value, chunk)
+      for (const p of policy.paths ?? []) modes.value = { ...modes.value, [p.path]: p.mode }
+    } catch {
+      return
+    }
+  }
+}
 const dialog = useBranchDialog({
   create: (name, from) => createAndSelect(context, name, from),
 })
@@ -103,6 +145,7 @@ async function load(more = false) {
     viewing?.see(page.ref)
     revisions.value = more ? [...revisions.value, ...page.revisions] : page.revisions
     cursor.value = page.next_cursor
+    void loadModes(page.revisions)
   })
   if (mine !== seq) return
   if (!ok && !more) {
@@ -113,6 +156,11 @@ async function load(more = false) {
 }
 
 // The author list is a convenience: without it the user filter is hidden.
+const reloadHistory = async () => {
+  restoring.clear()
+  await load()
+}
+
 async function loadAuthors() {
   const on = branch.value
   try {
@@ -144,13 +192,19 @@ async function apply(
   await load()
 }
 
+const viewedBranch = computed(() =>
+  viewing?.onBranch.value === false
+    ? undefined
+    : (branch.value ?? branches?.value.find((b) => b.isDefault)?.name),
+)
+
 // A commit id never moves, unlike the branch or tag in view.
 function browseHref(row: Revision) {
   const rev = revisions.value.find((r) => r.id === row.id && r.path === row.path)
   if (!rev) return ''
   if (!path.value) return treePath(target.value, '', rev.commit)
   if (rev.deleted) return treePath(target.value, parentOf(path.value), rev.commit)
-  return blobPath(target.value, path.value, rev.commit)
+  return withFrom(blobPath(target.value, path.value, rev.commit), viewedBranch.value)
 }
 
 const commitHref = (commit: string) => commitPath(target.value, commit)
@@ -159,6 +213,7 @@ const users = computed(() =>
   path.value || !authors.value ? undefined : authorOptions(authors.value, author.value),
 )
 
+watch(path, restoring.clear)
 watch(branch, () => {
   loading.value = true
   load()
@@ -172,6 +227,10 @@ onMounted(() => {
 </script>
 
 <template>
+  <PynViewNotice v-if="restoring.stale.value" tone="warning" persistent>
+    This file changed after this page loaded, so nothing was restored.
+    <PynButton label="Reload" variant="secondary" @click="reloadHistory" />
+  </PynViewNotice>
   <PynHistory
     title="History"
     :revisions="revisions"
@@ -199,7 +258,7 @@ onMounted(() => {
     :restoring="restoring.busy.value"
     :restore-error="restoring.error.value || undefined"
     :restore-error-for="restoring.failedFor.value"
-    @restore="restoring.restore($event.path, $event.id)"
+    @restore="restore"
     @more="load(true)"
     @select-branch="(name, kind) => selectBranch?.(name, kind)"
     @new-branch="dialog.openCreate(branch)"

@@ -34,6 +34,7 @@ import type { UnmergedChange } from '../types/lock.types'
 import { SYMLINK_MODE } from '../state/file-edit.state'
 import {
   PynBranchDialog,
+  PynButton,
   PynFileView,
   PynViewAction,
   PynViewNotice,
@@ -75,6 +76,7 @@ const fileMode = ref<string | undefined>()
 const body = ref<FileBody | null>(null)
 const missing = ref(false)
 const rule = ref('')
+const pathMode = ref('')
 const policyWarning = ref('')
 const lines = computed(() => parseLineHash(route.hash))
 const now = ref(new Date())
@@ -147,9 +149,13 @@ async function loadRule(p: string) {
     const { paths, warning } = await fetchPolicy(target.value, [p])
     if (p !== path.value) return
     rule.value = ruleLine(paths?.[0])
+    pathMode.value = paths?.[0]?.mode ?? ''
     policyWarning.value = (p === POLICY_PATH && warning) || ''
   } catch {
-    if (p === path.value) rule.value = ''
+    if (p === path.value) {
+      rule.value = ''
+      pathMode.value = ''
+    }
   }
 }
 
@@ -223,6 +229,7 @@ watch([path, branch], () => {
   body.value = null
   missing.value = false
   rule.value = ''
+  pathMode.value = ''
   policyWarning.value = ''
   unmerged.value = []
   rulePath = null
@@ -283,31 +290,73 @@ const renew = async () => {
   error.value = message ?? ''
 }
 
-// A commit's version replaces the current one on the default branch.
+// A commit's version replaces the current one on the branch the person came from.
+const from = computed(() => {
+  const q = route.query.from
+  return (Array.isArray(q) ? q[0] : q) || undefined
+})
+const head = ref<{ id: number; commit?: string | null; deleted?: boolean } | null>(null)
+async function loadHead() {
+  const p = path.value
+  const b = from.value
+  head.value = null
+  if (!b || viewing?.kind.value !== 'commit') return
+  try {
+    const row = (await fetchHistory(target.value, { path: p, ref: b, limit: 1 })).revisions[0]
+    if (p === path.value && b === from.value) head.value = row ?? null
+  } catch {
+    // Without the current version, restore is not offered.
+  }
+}
+watch([path, from, () => viewing?.kind.value], loadHead, { immediate: true })
+
 const restoring = useRestore(
   {
-    head: async (p) => (await fetchHistory(target.value, { path: p, limit: 1 })).revisions[0],
-    restore: (p, revision, head) => restoreRevision(target.value, { path: p, revision, head }),
+    restore: (r) =>
+      restoreRevision(target.value, {
+        path: r.path,
+        revision: r.revision,
+        head: r.head.id,
+        branch: r.branch,
+      }),
     lockOn: (p) => lockOn(target.value, p),
-    checkout: (p, base) => checkout(target.value, p, base),
+    checkout: (r) => checkout(target.value, r.path, r.head.commit, r.branch),
     release: (p) => releaseLock(target.value, p),
   },
-  async () => {
-    await router.push(blobPath(target.value, path.value))
-    await poll.run()
-    await syncLock(path.value)
+  async (r) => {
     void refreshLockCount()
+    await context.reloadLocks?.()
+    if (path.value !== r.path || from.value !== r.branch) return
+    await router.push(blobPath(target.value, r.path, r.branch))
+    await poll.run()
+    await syncLock(r.path)
   },
 )
+watch(path, restoring.clear)
 const restorable = computed(
   () =>
     viewing?.kind.value === 'commit' &&
+    !!from.value &&
     canWrite(permissions.value.includes('restore'), frozen.value) &&
-    !!entry.value?.last_change,
+    pathMode.value === 'exclusive' &&
+    !!entry.value?.last_change &&
+    !!head.value &&
+    !head.value.deleted &&
+    head.value.id !== entry.value.last_change.id,
 )
 const restore = () => {
   const id = entry.value?.last_change?.id
-  if (id !== undefined) void restoring.restore(path.value, id)
+  if (id === undefined || !head.value || !from.value) return
+  void restoring.restore({
+    path: path.value,
+    branch: from.value,
+    revision: id,
+    head: { id: head.value.id, commit: head.value.commit },
+  })
+}
+const reloadRestore = async () => {
+  restoring.clear()
+  await loadHead()
 }
 
 const toggleFolder = (folder: string) =>
@@ -355,6 +404,10 @@ onMounted(() => void poll.run())
     <div v-for="c in unmerged" :key="c.branch">{{ unmergedText(c, now) }}</div>
     <div>You hold the lock; this is a warning only.</div>
   </PynViewNotice>
+  <PynViewNotice v-if="restoring.stale.value" tone="warning" persistent>
+    This file changed after this page loaded, so nothing was restored.
+    <PynButton label="Reload" variant="secondary" @click="reloadRestore" />
+  </PynViewNotice>
   <PynFileView
     :owner="target.owner"
     :name="target.name"
@@ -385,7 +438,7 @@ onMounted(() => void poll.run())
     @select-lines="selectLines"
     @lock="lock"
     :restorable="restorable"
-    :version="restorable ? branch?.slice(0, 7) : undefined"
+    :version="restorable ? `${branch?.slice(0, 7)} onto ${from}` : undefined"
     :restoring="restoring.busy.value"
     :restore-error="restoring.error.value || undefined"
     @restore="restore"
