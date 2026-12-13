@@ -253,12 +253,13 @@ export const repoLockSummary = (r: RepoRef) =>
 export const lockOn = async (r: RepoRef, path: string) =>
   (await listLocks(r, { path, limit: 1 })).locks[0] ?? null
 
-/** Locks `path` on `branch` (the default when omitted) for a copy based on `baseCommit`, if any. */
+/** Locks `path` on `branch` (the default when omitted) for a copy based on `baseCommit`, if any; `takeOver` also takes it from the caller's own agent. */
 export const checkout = async (
   r: RepoRef,
   path: string,
   baseCommit?: string | null,
   branch?: string,
+  takeOver = false,
 ) =>
   agentNames(
     await call<Schemas['Lock']>(
@@ -268,10 +269,14 @@ export const checkout = async (
           path,
           ...(baseCommit ? { base_commit: baseCommit } : {}),
           ...(branch ? { branch } : {}),
+          ...(takeOver ? { take_over: true } : {}),
         },
       }),
     ),
   )
+
+/** Takes `path` from one of the caller's own agents that holds it. */
+export const takeOver = (r: RepoRef, path: string) => checkout(r, path, null, undefined, true)
 
 export const releaseLock = (r: RepoRef, path: string) =>
   call<void>(api.POST('/v1/repos/{owner}/{name}/release', { ...at(r), body: { path } }))

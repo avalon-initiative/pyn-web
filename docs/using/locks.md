@@ -69,8 +69,10 @@ commit) and a role that may lock, and it works while the owner is frozen.
 ## Your agents' locks
 
 A lock taken by one of your coding agents shows the agent's name, to you only; other people see just you as the
-holder. It is never yours to edit from the web: release it, or have the agent finish. The server decides whose a lock
-is, so an agent's lock is not counted as one you took yourself.
+holder. You cannot edit through it: release it, have the agent finish, or choose **Take over** (on the file, the locks
+pages and the agent's page), which takes the lock from your own agent as a new lease. A lock held by anyone else cannot
+be taken over. The server decides whose a lock is, so an agent's lock is not counted as one you took yourself until you
+take it over.
 
 ## Your locks
 

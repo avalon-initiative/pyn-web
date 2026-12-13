@@ -64,11 +64,7 @@ const announcements = useCard<Announcement[]>(
 )
 const activity = usePagedCard<RecentActivity>(async (before) => {
   const page = await listMyActivity(ACTIVITY_PAGE, before)
-  // The library has no row for pull request entries yet.
-  const items = page.entries.filter(
-    (e): e is typeof e & { kind: RecentActivity['kind'] } => e.kind !== 'pull',
-  )
-  return { items, next: page.next_before }
+  return { items: page.entries, next: page.next_before }
 }, expired)
 /** What the new account was given: its organizations, or else the repositories shared with it. */
 const joined = computed(() => {

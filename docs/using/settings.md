@@ -27,7 +27,7 @@ side:
 - **Agents**: one coding agent each, with a token and locks of its own, so agents never overwrite one another's
   locks. Choose any repository you can use, read only, read and write, custom permissions or full access, and an
   expiry; an agent never has more than you have. The secret is shown once, with the commands that set the agent up.
-  You can revoke an agent and release its locks. Agents are not listed under Access tokens. The section appears only
+  You can revoke an agent, release its locks or take them over. The page and Access tokens link to each other. Agents are not listed under Access tokens. The section appears only
   when the server supports agent tokens.
 - **Linked sign-in**: the outside accounts you sign in with. Shown only when the server offers one. If linking
   fails, you come back to this page with the reason.

@@ -58,6 +58,7 @@ function serve(opts: { agentTokens?: boolean; create?: () => Promise<Response> }
     if (url.startsWith('/v1/me/locks')) return json({ locks: [held], next_after: null })
     if (url === '/v1/repos' || url.startsWith('/v1/repos?'))
       return json({ repos: [{ owner: 'acme', name: 'game', role: 'writer' }], next_after: null })
+    if (url.endsWith('/checkout')) return json({ path: 'a.umap', owner: 'ann' })
     if (url.endsWith('/release')) return Promise.resolve(new Response(null, { status: 204 }))
     if (method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }))
     return json({ code: 'x', message: 'x' }, 404)
@@ -177,6 +178,28 @@ describe('Agents settings', () => {
     await flushPromises()
     const release = calls.find((c) => c.url === '/v1/repos/acme/game/release')!
     expect(release.body).toEqual({ path: 'a.umap' })
+  })
+
+  it('takes a lock over from the agent with a checkout that says so', async () => {
+    const calls = serve()
+    const w = await open()
+    const page = w.getComponent(PynAgents)
+    expect(page.props('takeable')).toBe(true)
+    page.vm.$emit('takeOver', 'ag1', { owner: 'acme', name: 'game', path: 'a.umap' })
+    await flushPromises()
+    const taken = calls.find((c) => c.url === '/v1/repos/acme/game/checkout')!
+    expect(taken.body).toEqual({ path: 'a.umap', take_over: true })
+  })
+
+  it('links the tokens and agents pages to each other', async () => {
+    serve()
+    const agents = await open()
+    expect(agents.getComponent(PynAgents).props('tokensHref')).toBe('/_/settings/tokens')
+    const tokens = mount(TokensView, { global: { provide: session } })
+    await flushPromises()
+    expect(tokens.getComponent({ name: 'PynTokens' }).props('agentsHref')).toBe(
+      '/_/settings/agents',
+    )
   })
 
   it('keeps agents out of the ordinary token list', async () => {

@@ -6,6 +6,7 @@ import { listRepos } from '../api/repos'
 import { everyPage } from '../api/paging'
 import { createToken, listTokens, revokeToken } from '../api/tokens'
 import { useAction } from '../state/action.state'
+import { useAgentTokens } from '../state/capabilities.state'
 import { sessionKey } from '../state/context.state'
 import type { OrgInfo, TokenForm, TokenInfo } from '@avalon-initiative/pyn-common-ui'
 
@@ -15,6 +16,7 @@ const orgs = ref<OrgInfo[]>([])
 const repos = ref<string[]>([])
 const secret = ref('')
 const { busy, error, attempt } = useAction()
+const { supported } = useAgentTokens()
 
 const owners = computed(() =>
   ownerChoices(user.value, orgs.value).map((name) => ({
@@ -65,6 +67,7 @@ onMounted(async () => {
     :repos="repos"
     :secret="secret"
     :busy="busy"
+    :agents-href="supported ? '/_/settings/agents' : undefined"
     :error="error"
     @create="create"
     @revoke="revoke"

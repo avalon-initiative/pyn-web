@@ -263,11 +263,11 @@ const changeLock = (change: () => Promise<unknown>) =>
     }
   })
 
-const lock = () =>
+const lock = (takeOver = false) =>
   changeLock(async () => {
     const p = path.value
     const b = branch.value
-    const taken = await checkout(target.value, p, baseCommit.value, b)
+    const taken = await checkout(target.value, p, baseCommit.value, b, takeOver)
     if (p === path.value && b === branch.value) unmerged.value = taken.unmerged_changes ?? []
   })
 
@@ -436,7 +436,9 @@ onMounted(() => void poll.run())
     :creatable="creatable"
     :new-branch-button="creatable"
     @select-lines="selectLines"
-    @lock="lock"
+    :takeable="lockable"
+    @lock="lock()"
+    @take-over="lock(true)"
     :restorable="restorable"
     :version="restorable ? `${branch?.slice(0, 7)} onto ${from}` : undefined"
     :restoring="restoring.busy.value"

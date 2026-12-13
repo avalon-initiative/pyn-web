@@ -7,7 +7,7 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import type { LockListItem, MyLock } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted, ref } from 'vue'
-import { releaseLock, renewLocks } from '../api/repos'
+import { releaseLock, renewLocks, takeOver } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { sessionKey } from '../state/context.state'
 import { LOCKS_HINT } from '../state/empty.state'
@@ -57,6 +57,15 @@ const renew = (row: LockListItem) =>
     }
   })
 
+const take = (row: LockListItem) =>
+  attempt(async () => {
+    const [lock] = held(row)
+    if (!lock) return
+    await takeOver(lock, lock.path)
+    await refresh()
+    void refreshTopBar()
+  })
+
 const releaseMany = (picked: LockListItem[]) =>
   attempt(async () => {
     const chosen = picked.flatMap(held)
@@ -95,6 +104,7 @@ onMounted(list.load)
     :me="me"
     bulk
     renewable
+    takeable
     :loading="!loaded && !list.error.value"
     :error="error || list.error.value || undefined"
     :has-more="!!list.next.value"
@@ -103,5 +113,6 @@ onMounted(list.load)
     @release="releaseMany([$event])"
     @release-many="releaseMany"
     @renew="renew"
+    @take-over="take"
   />
 </template>

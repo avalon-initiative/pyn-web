@@ -178,6 +178,13 @@ describe('dashboard panels', () => {
     expect(w.findComponent(PynDashboardActivity).props('entries')).toEqual([nameless])
   })
 
+  it('keeps pull request entries in the activity feed', async () => {
+    const pull = { ...act(9), kind: 'pull', action: 'opened' }
+    stub({ 'GET /v1/me/activity?limit=10': () => json({ entries: [pull], next_before: null }) })
+    const w = await mountDashboard()
+    expect(w.findComponent(PynDashboardActivity).props('entries')).toEqual([pull])
+  })
+
   it('fills the activity panel and pages older entries onto it', async () => {
     stub({
       'GET /v1/me/activity?limit=10': () => json({ entries: [act(9), act(8)], next_before: 8 }),

@@ -103,6 +103,16 @@ describe('file view locking', () => {
     expect(JSON.parse(post!.body!)).toEqual({ path: 'a.bin', base_commit: 'a'.repeat(40) })
   })
 
+  it('takes a lock over from the own agent in one checkout', async () => {
+    const { w, calls } = await open(['read', 'lock'])
+    const view = w.findComponent(PynFileView)
+    expect(view.props('takeable')).toBe(true)
+    view.vm.$emit('takeOver')
+    await flushPromises()
+    const post = calls.find((c) => c.url.endsWith('/checkout'))
+    expect(JSON.parse(post!.body!)).toMatchObject({ path: 'a.bin', take_over: true })
+  })
+
   it('locks on the viewed branch', async () => {
     const { w, calls } = await open(['read', 'lock'], false, '/acme/game/blob/a.bin?branch=dev')
     w.findComponent(PynFileView).vm.$emit('lock')

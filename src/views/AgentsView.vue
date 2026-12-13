@@ -10,7 +10,7 @@ import type {
 } from '@avalon-initiative/pyn-common-ui'
 import { onMounted, ref } from 'vue'
 import { agentLocks, createAgent, listAgents } from '../api/agents'
-import { allRepos, releaseLock } from '../api/repos'
+import { allRepos, releaseLock, takeOver } from '../api/repos'
 import { revokeToken } from '../api/tokens'
 import { useAction } from '../state/action.state'
 import { agentInfo, agentProblem, agentRepos, agentRequest } from '../state/agents.state'
@@ -73,6 +73,12 @@ const release = (locks: MyLock[]) =>
       throw new Error(`Could not release ${failed.map((f) => f.lock.path).join(', ')}.`)
   })
 
+const take = (_id: string, lock: MyLock) =>
+  attempt(async () => {
+    await takeOver(lock, lock.path)
+    await reload()
+  })
+
 const releaseAll = (id: string) => release(agents.value.find((a) => a.id === id)?.locks ?? [])
 const releaseOne = (_id: string, lock: MyLock) => release([lock])
 
@@ -87,12 +93,15 @@ onMounted(load)
     :repos="repos"
     :created="created"
     :busy="busy"
+    takeable
+    tokens-href="/_/settings/tokens"
     :errors="errors"
     :error="error"
     @create="create"
     @revoke="revoke"
     @release-all="releaseAll"
     @release-lock="releaseOne"
+    @take-over="take"
     @dismiss="created = undefined"
   />
 </template>
