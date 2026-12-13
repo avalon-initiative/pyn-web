@@ -136,6 +136,13 @@ image carries the plain `:v<X.Y.Z>` (never the title), and the moving `:latest` 
 Because the image tag would be overwritten, `make release` refuses a version for which any `v<X.Y.Z>` or `v<X.Y.Z>-*` tag
 exists, locally or on origin.
 
+## Announcement
+
+Once the GitHub Release is out, the last job posts it to the Discord releases channel: the product and version, a short
+summary and the link. The summary is the text that opens the `## TLDR`, so start it with one or two sentences for people who
+use PYN and put the list below them. A TLDR that starts with the list is announced by its first three points. A post that
+fails is a warning and never fails the release.
+
 ## What the workflow does
 
 1. Checks the tagged commit is on `main` and the tag matches `package.json`.

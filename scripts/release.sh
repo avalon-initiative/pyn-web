@@ -116,7 +116,7 @@ The tag is created on the merged commit after this PR is squash-merged, with \`m
   if confirm "Push the branch and open the pull request? [y/N] "; then
     git push -q -u origin "$branch"
     gh pr create --base main --head "$branch" --title "$subject" --body "$body"
-    echo "release: fill in the ## TLDR section of the pull request description before merging"
+    echo "release: fill in the ## TLDR section of the pull request description before merging; its first sentences are the Discord announcement"
   else
     echo "release: later, run:"
     echo "  git push -u origin $branch"
