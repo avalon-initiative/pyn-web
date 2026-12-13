@@ -32,6 +32,7 @@ help:
 	@echo "  make check         fmt-check + lint + test — what CI runs"
 	@echo "  make dev-image-test self-test of the dev image naming and removal rules"
 	@echo "  make release VER=x.y.z TITLE=...  run release checks, bump version, open the release PR (docs/releasing.md)"
+	@echo "  make release HOTFIX=1  the same for a repair of the current release (vX.Y.Z-hotfix)"
 	@echo "  make release-publish  tag the merged release commit; the tag publishes the image, package and release"
 	@echo "  make clean         remove build artifacts and PID/log files"
 
@@ -112,7 +113,7 @@ release-checks:
 	bash scripts/release-checks.sh
 
 # Branch, bump, open the release PR; after the squash merge, release-publish tags the merged commit (docs/releasing.md).
-# Usage: make release [VER=x.y.z] [TITLE="Some title"] [SKIP_CHECKS=1] [FORCE_CHECKS=1] [YES=1]
+# Usage: make release [VER=x.y.z] [TITLE="Some title"] [HOTFIX=1] [SKIP_CHECKS=1] [FORCE_CHECKS=1] [YES=1]
 release:
 	@bash scripts/release.sh release
 

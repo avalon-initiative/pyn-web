@@ -104,6 +104,25 @@ The scripts are `scripts/release.sh` and are tested against a throwaway repo, ba
 The workflow refuses a tag whose commit is not on `main`, or whose `X.Y.Z` differs from `package.json`
 (`scripts/verify-release-version.sh`).
 
+## Hotfix
+
+A hotfix repairs the newest release and keeps its number ([decision](https://github.com/avalon-initiative/pyn/issues/2372)). `main` must hold
+nothing but the fix since that release.
+
+```bash
+make release HOTFIX=1      # the current release 0.4.9 gives v0.4.9-hotfix, a second time v0.4.9-hotfix.2
+```
+
+The rest is as for any release: fill in `## TLDR`, squash-merge, `make release-publish`. What differs:
+
+| Place                              | Result                                                                                                                  |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `package.json` and the npm package | `0.4.9-hotfix`, because the registry takes a version once. `^0.4.9` does not select it: name it exactly                 |
+| Image                              | `:v0.4.9` (and `:latest`) is overwritten, and the same build is also `:v0.4.9-hotfix`. Who pins a digest has to move it |
+| GitHub Release                     | A release of its own, titled "v0.4.9 hotfix", marked Latest                                                             |
+
+The next release goes on from the plain number: 0.4.10 after 0.4.9-hotfix.
+
 ## When the checks are skipped
 
 The checks would repeat what CI already ran on the release pull request. [`scripts/ci-green-for-tree.sh`](https://github.com/avalon-initiative/pyn-web/blob/main/scripts/ci-green-for-tree.sh)
@@ -118,7 +137,7 @@ which is the normal case. The tag workflow is unaffected: it always runs its che
 
 ## Latest, the release text and image tags
 
-There is no pre-release: a release is final, and a fix is a new patch. The workflow creates the GitHub Release with
+There is no pre-release. A broken release is repaired with a [hotfix](#hotfix). The workflow creates the GitHub Release with
 `--latest` when the tag's `X.Y.Z` is the highest among the existing release tags (`scripts/release-latest.sh`, title ignored)
 and with `--latest=false` otherwise, so a backport to an older line never takes Latest.
 
@@ -132,7 +151,7 @@ people who reported, tested or reviewed, write a line under `## Thanks` in the r
 when there is nobody to name.
 
 `scripts/release-meta.sh` derives the image tag from the tag: `v1.0.0` and `v1.0.0-first-stable` both give `v1.0.0`. The
-image carries the plain `:v<X.Y.Z>` (never the title), and the moving `:latest` when the release is the newest by version (`scripts/release-latest.sh`, the same rule as the GitHub Release; a backport leaves `latest` alone). Version tags never move. The title lives in the git tag and the GitHub Release.
+image carries the plain `:v<X.Y.Z>` (never the title), and the moving `:latest` when the release is the newest by version (`scripts/release-latest.sh`, the same rule as the GitHub Release; a backport leaves `latest` alone). Only a [hotfix](#hotfix) moves a version tag. The title lives in the git tag and the GitHub Release.
 Because the image tag would be overwritten, `make release` refuses a version for which any `v<X.Y.Z>` or `v<X.Y.Z>-*` tag
 exists, locally or on origin.
 

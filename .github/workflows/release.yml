@@ -1,7 +1,7 @@
 name: Release
 
 # Pushing a v<X.Y.Z>[-title] tag (created by `make release-publish`) builds the app and publishes
-# ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z> (the title stays in the git tag), the npm package @avalon-initiative/pyn-web@<X.Y.Z>
+# ghcr.io/avalon-initiative/pyn-web:v<X.Y.Z> (the title stays in the git tag; v<X.Y.Z>-hotfix[.N] overwrites it), the npm package @avalon-initiative/pyn-web@<X.Y.Z>
 # to the registry set in env below, and a GitHub Release (Latest when it is the highest version) with pyn-web-<tag>.tar.gz and SHA256SUMS.
 on:
   push:
@@ -189,7 +189,7 @@ jobs:
         run: |
           latest="$(bash scripts/release-latest.sh "$GITHUB_REF_NAME")"
           bash scripts/release-body.sh "$GITHUB_REF_NAME" > notes.md
-          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md "$latest"
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME/-hotfix/ hotfix}" --notes-file notes.md "$latest"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Release flow. `release` bumps the version on a branch and opens a PR; `publish` tags the merged commit.
-# Env: VER, TITLE, SKIP_CHECKS=1, FORCE_CHECKS=1 (release); YES=1 answers every prompt yes. See docs/releasing.md.
+# Env: VER, TITLE, HOTFIX=1 (repairs the current release; no VER or TITLE), SKIP_CHECKS=1, FORCE_CHECKS=1 (release); YES=1 answers
+# every prompt yes. See docs/releasing.md.
 set -euo pipefail
 
 cmd="${1:-}"
@@ -35,7 +36,7 @@ preconditions() {
   [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || die "main is not up to date with origin/main (pull first)"
 }
 
-# Any tag for the same X.Y.Z: the image tag is the plain version and must not be overwritten.
+# Any tag for the same X.Y.Z: the image tag is the plain version, which only a hotfix may overwrite.
 version_tagged() {
   git tag --list "v$1" "v$1-*" | grep -q . && return 0
   [[ -n "$(git ls-remote --tags origin "refs/tags/v$1" "refs/tags/v$1-*")" ]]
@@ -44,6 +45,16 @@ version_tagged() {
 tag_exists() {
   git rev-parse -q --verify "refs/tags/$1" >/dev/null && return 0
   [[ -n "$(git ls-remote --tags origin "refs/tags/$1")" ]]
+}
+
+# The next free hotfix of X.Y.Z: X.Y.Z-hotfix, then X.Y.Z-hotfix.2 and so on.
+hotfix_version() {
+  local n=1 candidate="$1-hotfix"
+  while tag_exists "v$candidate"; do
+    n=$((n + 1))
+    candidate="$1-hotfix.$n"
+  done
+  printf '%s' "$candidate"
 }
 
 cleanup_hint() {
@@ -74,25 +85,40 @@ run_checks() {
 release() {
   preconditions
   gh auth status >/dev/null 2>&1 || die "gh is not authenticated (gh auth login)"
-  if [[ -z "${VER:-}" || -z "${TITLE+x}" || "${YES:-}" != "1" ]]; then
+  if [[ "${HOTFIX:-}" == "1" ]]; then
+    [[ -z "${VER:-}${TITLE:-}" ]] || die "HOTFIX=1 repairs the current release; leave VER and TITLE out"
+    [[ "${YES:-}" == "1" || -t 0 ]] || die "stdin is not a terminal; pass YES=1 (see docs/releasing.md)"
+  elif [[ -z "${VER:-}" || -z "${TITLE+x}" || "${YES:-}" != "1" ]]; then
     [[ -t 0 ]] || die "stdin is not a terminal; pass VER=x.y.z TITLE=\"...\" YES=1 (see docs/releasing.md)"
   fi
 
   run_checks
 
-  local current ver title slug tag branch
+  local current ver title slug tag
   current="$(pkg_version)"
+  if [[ "${HOTFIX:-}" == "1" ]]; then
+    version_tagged "${current%%-*}" || die "${current%%-*} is not released, so there is nothing to repair"
+    ver="$(hotfix_version "${current%%-*}")"
+    cut_release "$ver" "v$ver"
+    return
+  fi
   ver="${VER:-}"
   [[ -n "$ver" ]] || ask "Release version (current: $current): " ver
   [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid version '$ver' (expected X.Y.Z)"
-  [[ "$ver" != "$current" && "$(printf '%s\n%s\n' "$current" "$ver" | sort -V | tail -n 1)" == "$ver" ]] ||
+  [[ "$ver" != "${current%%-*}" && "$(printf '%s\n%s\n' "${current%%-*}" "$ver" | sort -V | tail -n 1)" == "$ver" ]] ||
     die "version $ver is not greater than the current $current"
   if [[ -n "${TITLE+x}" ]]; then title="$TITLE"; else ask "Release title (optional): " title; fi
   slug="$(printf '%s' "$title" | sed -E 's/[[:space:]]+/-/g; s/[^A-Za-z0-9._-]//g; s/^-+//; s/-+$//')"
+  [[ ! "$slug" =~ ^hotfix(\.[0-9]+)?$ ]] || die "a title cannot be '$slug'; use HOTFIX=1 to repair the current release"
   tag="v$ver"
   [[ -z "$slug" ]] || tag="$tag-$slug"
   version_tagged "$ver" && die "a tag for $ver already exists (locally or on origin); pick a new version"
-  branch="release-v$ver"
+  cut_release "$ver" "$tag"
+}
+
+# Cuts the release branch, bumps the version and opens the pull request.
+cut_release() { # cut_release <version> <tag>
+  local ver="$1" tag="$2" branch="release-v$1"
   git rev-parse -q --verify "refs/heads/$branch" >/dev/null && die "branch $branch already exists"
 
   release_branch="$branch"
@@ -135,6 +161,7 @@ publish() {
     die "HEAD is not a squash-merged release commit ('[RELEASE] - v<ver>[-title] (#N)'): $subject"
   tag="${BASH_REMATCH[2]}"
   ver="${BASH_REMATCH[3]}"
+  [[ ! "${BASH_REMATCH[4]}" =~ ^-hotfix(\.[0-9]+)?$ ]] || ver="${tag#v}"
   [[ "$(pkg_version)" == "$ver" ]] || die "package.json is $(pkg_version) at HEAD but the commit releases $ver"
   tag_exists "$tag" && die "tag $tag already exists (locally or on origin)"
   confirm "Create tag $tag on $(git rev-parse --short HEAD) and push it? This starts the release pipeline. [y/N] " ||

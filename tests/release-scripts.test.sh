@@ -2,7 +2,7 @@
 # Exercises scripts/release.sh, ci-green-for-tree.sh, release-meta.sh, release-latest.sh, release-body.sh, openapi-ref.sh, min-server.sh and verify-release-version.sh in a throwaway repo
 # with a bare origin and a stub gh. No network, nothing real is pushed.
 set -uo pipefail
-unset YES VER TITLE SKIP_CHECKS FORCE_CHECKS GH_API_FAIL GH_REPO GITHUB_REPOSITORY GITHUB_SHA
+unset YES VER TITLE HOTFIX SKIP_CHECKS FORCE_CHECKS GH_API_FAIL GH_REPO GITHUB_REPOSITORY GITHUB_SHA
 
 src="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
@@ -206,6 +206,25 @@ git switch -q -c other
 YES=1 run publish
 [[ $? -ne 0 ]] && grep -q "not on main" "$tmp/out"; expect "publish refuses off main" $?
 
+# a hotfix keeps the number of the release it repairs; the next release goes on from that number
+setup
+refuse "hotfix of an unreleased version" "nothing to repair" HOTFIX=1 YES=1
+git tag v0.1.0-First && git push -q origin v0.1.0-First
+refuse "hotfix with a version" "leave VER and TITLE out" HOTFIX=1 VER=0.2.0 YES=1
+refuse "hotfix without YES or a terminal" "not a terminal" HOTFIX=1
+refuse "hotfix as a title" "use HOTFIX=1" VER=0.2.0 TITLE=hotfix YES=1
+for want in 0.1.0-hotfix 0.1.0-hotfix.2; do
+  HOTFIX=1 YES=1 run release; expect "hotfix $want is cut" $?
+  [[ "$(git log -1 --format=%s)" == "[RELEASE] - v$want" ]] && grep -q "\"version\": \"$want\"" package.json; expect "hotfix $want in the subject and package.json" $?
+  git switch -q main && git merge -q --squash "release-v$want" >/dev/null && git commit -q -m "[RELEASE] - v$want (#20)" && git push -q origin main
+  bash scripts/verify-release-version.sh "v$want" >/dev/null; expect "verify accepts v$want" $?
+  YES=1 run publish && origin_has "refs/tags/v$want"; expect "hotfix v$want is published" $?
+done
+! bash scripts/verify-release-version.sh v0.1.0 >/dev/null 2>&1; expect "verify rejects the plain tag for a hotfix" $?
+VER=0.1.0 TITLE= YES=1 run release; expect "the repaired version is not released again" $([[ $? -ne 0 ]] && echo 0 || echo 1)
+VER=0.1.1 TITLE= YES=1 run release; expect "the next patch follows a hotfix" $?
+setup
+
 # release-meta: image tags (the title changes nothing)
 meta() { bash scripts/release-meta.sh "$1" img; }
 for t in v1.0.0 v1.0.0-alpha v1.0.0-rc1 v1.0.0-first-stable; do
@@ -215,6 +234,11 @@ out="$(meta v1.2.3)"
 [[ "$(sed -n '/^image_tags<</,/^EOF$/p' <<<"$out" | grep -c '^img:')" == 1 ]] && grep -qx "img:v1.2.3" <<<"$out"; expect "meta plain tag pushes plain version only" $?
 out="$(meta v1.2.3-first-stable)"
 [[ "$(sed -n '/^image_tags<</,/^EOF$/p' <<<"$out" | grep -c '^img:')" == 1 ]] && grep -qx "img:v1.2.3" <<<"$out"; expect "meta titled tag pushes the plain version only" $?
+for t in v1.2.3-hotfix v1.2.3-hotfix.2; do
+  out="$(meta $t)"
+  grep -qx "img:v1.2.3" <<<"$out" && grep -qx "img:$t" <<<"$out"; expect "meta $t overwrites the version and adds its own tag" $?
+done
+! meta v1.2.3-hotfix-notes | grep -q "img:v1.2.3-"; expect "meta a title that starts with hotfix is only a title" $?
 bash scripts/release-meta.sh nonsense >/dev/null 2>&1; expect "meta rejects a bad tag" $([[ $? -ne 0 ]] && echo 0 || echo 1)
 out="$(bash scripts/release-meta.sh v1.2.3 img --latest)"
 [[ "$(sed -n '/^image_tags<</,/^EOF$/p' <<<"$out" | grep -c '^img:')" == 2 ]] && grep -qx "img:v1.2.3" <<<"$out" && grep -qx "img:latest" <<<"$out"; expect "meta --latest adds latest next to the version" $?
