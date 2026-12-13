@@ -190,6 +190,7 @@ jobs:
           latest="$(bash scripts/release-latest.sh "$GITHUB_REF_NAME")"
           bash scripts/release-body.sh "$GITHUB_REF_NAME" > notes.md
           gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME/-hotfix/ hotfix}" --notes-file notes.md "$latest"
+          bash scripts/release-repair.sh "$GITHUB_REF_NAME" release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

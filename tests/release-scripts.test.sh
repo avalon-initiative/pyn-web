@@ -37,6 +37,7 @@ if [[ "$1" == "api" ]]; then # answers from the JSON files in $GH_FIX through th
   exec jq -r "$q" "$f"
 fi
 echo "$*" >>"$GH_LOG"
+[[ "$1 $2" == "release edit" ]] && cat "$5" >>"$GH_LOG"
 [[ "${GH_AUTH_FAIL:-}" == "1" && "$1" == "auth" ]] && exit 1
 [[ "$1 $2" == "pr create" ]] && echo "https://example.invalid/pull/1"
 exit 0
@@ -55,7 +56,7 @@ setup() { # fresh work repo + bare origin, on main with version 0.1.0
   git config commit.gpgSign false
   git switch -q -c main 2>/dev/null || true
   mkdir scripts
-  cp "$src"/scripts/{release.sh,release-meta.sh,release-latest.sh,release-body.sh,openapi-ref.sh,min-server.sh,verify-release-version.sh,ci-green-for-tree.sh} scripts/
+  cp "$src"/scripts/{release.sh,release-meta.sh,release-latest.sh,release-body.sh,release-repair.sh,openapi-ref.sh,min-server.sh,verify-release-version.sh,ci-green-for-tree.sh} scripts/
   printf '#!/usr/bin/env bash\necho gate-ran >>"$GATE_LOG"\n[[ "${GATE_FAIL:-}" != 1 ]]\n' >scripts/release-checks.sh
   printf '{\n  "name": "x",\n  "version": "0.1.0",\n  "lockfileVersion": 3,\n  "packages": {\n    "": { "name": "x", "version": "0.1.0" }\n  }\n}\n' >package-lock.json
   printf '{\n  "name": "x",\n  "version": "0.1.0"\n}\n' >package.json
@@ -236,9 +237,8 @@ out="$(meta v1.2.3-first-stable)"
 [[ "$(sed -n '/^image_tags<</,/^EOF$/p' <<<"$out" | grep -c '^img:')" == 1 ]] && grep -qx "img:v1.2.3" <<<"$out"; expect "meta titled tag pushes the plain version only" $?
 for t in v1.2.3-hotfix v1.2.3-hotfix.2; do
   out="$(meta $t)"
-  grep -qx "img:v1.2.3" <<<"$out" && grep -qx "img:$t" <<<"$out"; expect "meta $t overwrites the version and adds its own tag" $?
+  [[ "$(grep -c '^img:' <<<"$out")" == 1 ]] && grep -qx "img:v1.2.3" <<<"$out"; expect "meta $t overwrites the version and adds no tag" $?
 done
-! meta v1.2.3-hotfix-notes | grep -q "img:v1.2.3-"; expect "meta a title that starts with hotfix is only a title" $?
 bash scripts/release-meta.sh nonsense >/dev/null 2>&1; expect "meta rejects a bad tag" $([[ $? -ne 0 ]] && echo 0 || echo 1)
 out="$(bash scripts/release-meta.sh v1.2.3 img --latest)"
 [[ "$(sed -n '/^image_tags<</,/^EOF$/p' <<<"$out" | grep -c '^img:')" == 2 ]] && grep -qx "img:v1.2.3" <<<"$out" && grep -qx "img:latest" <<<"$out"; expect "meta --latest adds latest next to the version" $?
@@ -259,6 +259,18 @@ printf '[]\n' >"$GH_FIX/releases.json"
 [[ "$(latest v0.1.0)" == "--latest" ]]; expect "latest: first release is Latest" $?
 GITHUB_REPOSITORY=o/r GH_API_FAIL=1 bash scripts/release-latest.sh v0.1.0 >/dev/null 2>&1; expect "latest: fails on an API error" $([[ $? -ne 0 ]] && echo 0 || echo 1)
 GITHUB_REPOSITORY=o/r bash scripts/release-latest.sh nonsense >/dev/null 2>&1; expect "latest: rejects a bad tag" $([[ $? -ne 0 ]] && echo 0 || echo 1)
+
+# release-repair: the repaired release offers the fixed files and links the hotfix; any other tag changes nothing
+mkdir -p "$tmp/files" && echo fixed >"$tmp/files/pyn-web-v0.2.0-hotfix.2.tar.gz"
+printf '%s\n' '[{"tag_name":"v0.2.0-hotfix","body":"h"},{"tag_name":"v0.2.0-Big-one","body":"> Repaired by [x](y)\n\nOld notes"},{"tag_name":"v0.2.01","body":"n"}]' >"$GH_FIX/releases.json"
+: >"$GH_LOG"
+GITHUB_REPOSITORY=o/r bash scripts/release-repair.sh v0.2.0-hotfix.2 "$tmp/files" >/dev/null; expect "repair succeeds" $?
+grep -q '^release upload v0.2.0-Big-one .*/pyn-web-v0.2.0-Big-one.tar.gz .*/SHA256SUMS --clobber' "$GH_LOG"; expect "repair replaces the files of the original release" $?
+grep -q '^release edit v0.2.0-Big-one --notes-file' "$GH_LOG"; expect "repair edits the notes of the original release" $?
+[[ "$(grep -c 'Repaired by' "$GH_LOG")" == 1 ]] && grep -q 'tag/v0.2.0-hotfix.2)' "$GH_LOG" && grep -qx 'Old notes' "$GH_LOG"; expect "repair links the newest hotfix once and keeps the notes" $?
+: >"$GH_LOG"
+GITHUB_REPOSITORY=o/r bash scripts/release-repair.sh v0.2.0-Big-one "$tmp/files" && [[ ! -s "$GH_LOG" ]]; expect "repair leaves an ordinary release alone" $?
+GITHUB_REPOSITORY=o/r bash scripts/release-repair.sh v0.9.0-hotfix "$tmp/files" >/dev/null 2>&1; expect "repair fails without an original release" $([[ $? -ne 0 ]] && echo 0 || echo 1)
 
 # release-body: TLDR, blank line, generated notes; notes alone without a TLDR
 body() { GITHUB_REPOSITORY=o/r GITHUB_SHA=abc bash scripts/release-body.sh v0.2.0; }

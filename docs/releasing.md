@@ -115,11 +115,11 @@ make release HOTFIX=1      # the current release 0.4.9 gives v0.4.9-hotfix, a se
 
 The rest is as for any release: fill in `## TLDR`, squash-merge, `make release-publish`. What differs:
 
-| Place                              | Result                                                                                                                  |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `package.json` and the npm package | `0.4.9-hotfix`, because the registry takes a version once. `^0.4.9` does not select it: name it exactly                 |
-| Image                              | `:v0.4.9` (and `:latest`) is overwritten, and the same build is also `:v0.4.9-hotfix`. Who pins a digest has to move it |
-| GitHub Release                     | A release of its own, titled "v0.4.9 hotfix", marked Latest                                                             |
+| Place                              | Result                                                                                                                                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json` and the npm package | `0.4.9-hotfix`, because the registry takes a version once. `^0.4.9` does not select it: name it exactly                                                                       |
+| Image                              | `:v0.4.9` (and `:latest`) is overwritten; there is no image tag for the hotfix. Who pins a digest has to move it                                                              |
+| GitHub Release                     | A release of its own, titled "v0.4.9 hotfix", marked Latest. The files of v0.4.9 are replaced by the fixed build, and its notes link the hotfix (`scripts/release-repair.sh`) |
 
 The next release goes on from the plain number: 0.4.10 after 0.4.9-hotfix.
 
