@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type { PullMergeMethod, RepoRef } from '@avalon-initiative/pyn-common-ui'
 import type * as pullsApi from '../api/pulls'
@@ -8,7 +8,7 @@ import type { ServerPull } from '../types/pull.types'
 import type { PullScope } from './pull-scope.state'
 
 export type PullMergeApi = Pick<typeof pullsApi, 'mergePull' | 'updatePull'> &
-  Pick<typeof reposApi, 'forceUnlock'>
+  Pick<typeof reposApi, 'forceUnlock' | 'fetchBranch' | 'createBranch' | 'deleteBranch'>
 
 /** Merging, with what can stand in the way: draft state and other people's locks. */
 export function usePullMerge(opts: {
@@ -27,6 +27,41 @@ export function usePullMerge(opts: {
   const merge = scope.action()
   const unlock = scope.action()
   const ready = scope.action()
+  const branch = scope.action()
+  const branchDeleted = ref(false)
+
+  // A merged pull request offers cleanup of its head branch, so whether it is still there is read.
+  watch(
+    () => [server.value?.state, server.value?.head, number.value] as const,
+    async ([state, head, n]) => {
+      branchDeleted.value = false
+      if (state !== 'merged' || !head) return
+      try {
+        await api.fetchBranch(target.value, head)
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'branch_not_found' && n === number.value)
+          branchDeleted.value = true
+      }
+    },
+    { immediate: true },
+  )
+
+  const onDeleteBranch = () =>
+    scope.forPull(branch, async (stale) => {
+      await api.deleteBranch(target.value, server.value!.head)
+      if (stale()) return
+      branchDeleted.value = true
+      void opts.reloadBranches?.()
+    })
+
+  const onRestoreBranch = () =>
+    scope.forPull(branch, async (stale) => {
+      const p = server.value!
+      await api.createBranch(target.value, p.head, p.head_commit ?? undefined)
+      if (stale()) return
+      branchDeleted.value = false
+      void opts.reloadBranches?.()
+    })
 
   const onMerge = (m: PullMergeMethod) =>
     scope.forPull(merge, async (stale) => {
@@ -70,7 +105,21 @@ export function usePullMerge(opts: {
 
   function reset() {
     method.value = 'allow'
+    branchDeleted.value = false
   }
 
-  return { method, merge, unlock, ready, onMerge, onForceUnlock, markReady, reset }
+  return {
+    method,
+    merge,
+    unlock,
+    ready,
+    branch,
+    branchDeleted,
+    onDeleteBranch,
+    onRestoreBranch,
+    onMerge,
+    onForceUnlock,
+    markReady,
+    reset,
+  }
 }

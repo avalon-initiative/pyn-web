@@ -109,6 +109,11 @@ export const listBranches = (r: RepoRef, query: After & { filter?: string } = {}
 export const createBranch = (r: RepoRef, name: string, start?: string) =>
   call<Branch>(api.POST('/v1/repos/{owner}/{name}/branches', { ...at(r), body: { name, start } }))
 
+export const fetchBranch = (r: RepoRef, branch: string) =>
+  call<Branch>(
+    api.GET('/v1/repos/{owner}/{name}/branches/{branch}', { params: { path: { ...r, branch } } }),
+  )
+
 export const renameBranch = (r: RepoRef, branch: string, name: string) =>
   call<Branch>(
     api.PATCH('/v1/repos/{owner}/{name}/branches/{branch}', {

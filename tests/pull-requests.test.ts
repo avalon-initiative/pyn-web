@@ -1152,6 +1152,51 @@ describe('pull request page', () => {
     expect(reloadBranches).toHaveBeenCalled()
   })
 
+  it('passes the head commit and cleans up the head branch of a merged pull request', async () => {
+    let gone = false
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail({ state: 'merged', merge_commit: 'm' }), (u, init) => {
+        if (!u.includes('/branches')) return undefined
+        if (init?.method === 'DELETE') {
+          gone = true
+          return new Response(null, { status: 204 })
+        }
+        if (init?.method === 'POST') {
+          gone = false
+          return { name: 'topic-7' }
+        }
+        return gone ? refusal(404, 'branch_not_found') : { name: 'topic-7' }
+      }),
+    )
+    const page = () => w.findComponent(PynPullRequestPage)
+    expect(page().props('pull').head_commit).toBe('h'.repeat(40))
+    expect(page().props('branchDeleted')).toBe(false)
+    page().vm.$emit('deleteBranch')
+    await flushPromises()
+    expect(page().props('branchDeleted')).toBe(true)
+    expect(calls.find((c) => c.method === 'DELETE')!.url).toBe(
+      '/v1/repos/acme/game/branches/topic-7',
+    )
+    page().vm.$emit('restoreBranch')
+    await flushPromises()
+    expect(page().props('branchDeleted')).toBe(false)
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({
+      name: 'topic-7',
+      start: 'h'.repeat(40),
+    })
+    gone = true
+    const again = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail({ state: 'merged' }), (u) =>
+        u.includes('/branches') ? refusal(404, 'branch_not_found') : undefined,
+      ),
+    )
+    expect(again.w.findComponent(PynPullRequestPage).props('branchDeleted')).toBe(true)
+  })
+
   it('reloads and explains a merge refused for locks', async () => {
     const { w, calls } = await mountAt(
       '/acme/game/pulls/7',

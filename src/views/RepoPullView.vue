@@ -5,6 +5,7 @@ import {
   PynPullRequestPage,
   PynViewError,
   PynViewNotice,
+  blobPath,
   repoPath,
 } from '@avalon-initiative/pyn-common-ui'
 import type { PullTab } from '@avalon-initiative/pyn-common-ui'
@@ -33,9 +34,17 @@ import {
   unresolveThread,
   updatePull,
 } from '../api/pulls'
-import { forceUnlock, allMembers, listRoles } from '../api/repos'
+import {
+  allMembers,
+  createBranch,
+  fetchBranch,
+  forceUnlock,
+  listRoles,
+  deleteBranch,
+} from '../api/repos'
 import { repoKey, sessionKey } from '../state/context.state'
 import { SECURITY_PATH, twoFactorDue } from '../state/two-factor.state'
+import { POLICY_PATH } from '../state/policy.state'
 import { useHashScroll } from '../state/hash.state'
 import { useUnloadGuard } from '../state/unload-guard.state'
 import { commentOrder } from '../state/preferences.state'
@@ -122,15 +131,22 @@ const {
   onMerge,
   onForceUnlock,
   markReady,
+  branch,
+  branchDeleted,
+  onDeleteBranch,
+  onRestoreBranch,
 } = usePullPage({
   api: {
     allMembers,
     closePull,
     commentPull,
+    createBranch,
     createThread,
+    deleteBranch,
     dismissReview,
     findReviewers,
     fileLines,
+    fetchBranch,
     forceUnlock,
     getPull,
     listRoles,
@@ -253,6 +269,13 @@ onBeforeRouteUpdate(mayLeave)
       :unlock-error="unlock.error.value || undefined"
       :can-manage="abilities.canManage"
       :merging="merge.busy.value || ready.busy.value"
+      :can-delete-branch="abilities.canMerge"
+      :branch-deleted="branchDeleted"
+      :branch-busy="branch.busy.value"
+      :branch-error="branch.error.value || undefined"
+      :policy-href="blobPath(target, POLICY_PATH)"
+      @delete-branch="onDeleteBranch"
+      @restore-branch="onRestoreBranch"
       :merge-error="merge.error.value || ready.error.value || undefined"
       :discussion="discussion"
       :can-review="abilities.canComment"

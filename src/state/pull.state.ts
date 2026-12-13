@@ -45,6 +45,7 @@ export const toPullSummary = (p: ServerPullSummary, href?: string): PullRequestS
 
 export const toPull = (p: ServerPull): PullRequest => ({
   ...toPullSummary(p),
+  head_commit: p.head_commit ?? undefined,
   additions: p.additions,
   deletions: p.deletions,
   body: p.body,
