@@ -138,11 +138,20 @@ describe('pull request mapping', () => {
 
   it('maps the detail and leaves review fields unset', () => {
     const p = toPull(
-      detail({ outcome: null, conflicts: [{ path: 'a', kind: 'content' }] }) as never,
+      detail({
+        outcome: null,
+        conflicts: [
+          { path: 'a', kind: 'content' },
+          { path: 'b', kind: 'binary', mode: 'exclusive' },
+        ],
+      }) as never,
     )
     expect(p).toMatchObject({ additions: 3, deletions: 1, commits: 2, changed_files: 1 })
     expect(p.outcome).toBeUndefined()
-    expect(p.conflicts).toEqual([{ path: 'a', kind: 'content' }])
+    expect(p.conflicts).toEqual([
+      { path: 'a', kind: 'content', mode: undefined },
+      { path: 'b', kind: 'binary', mode: 'exclusive' },
+    ])
     expect(p.approvals).toBeUndefined()
     expect(p.threads).toBeUndefined()
   })

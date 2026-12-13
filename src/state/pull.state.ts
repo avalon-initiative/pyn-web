@@ -52,7 +52,7 @@ export const toPull = (p: ServerPull): PullRequest => ({
   commits: p.commits,
   changed_files: p.changed_files,
   outcome: p.outcome ?? undefined,
-  conflicts: p.conflicts,
+  conflicts: p.conflicts?.map((c) => ({ ...c, mode: c.mode ?? undefined })),
   locks: p.locks,
   participants: p.participants,
   reviews: p.review,
