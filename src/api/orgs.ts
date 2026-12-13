@@ -131,16 +131,21 @@ export const setOrgTwoFactor = (org: string, required: boolean, grace_days: numb
     api.PUT('/v1/orgs/{org}/two-factor', { ...org_(org), body: { required, grace_days } }),
   )
 
-export const getOrgSettings = (org: string) =>
-  call<OrgSettings>(api.GET('/v1/orgs/{org}/settings', org_(org)))
+/** `agent_tokens` is absent on a server without agent tokens. */
+export type OrgSettingsWithAgents = OrgSettings & { agent_tokens?: boolean }
 
-export const setOrgSettings = (org: string, s: OrgSettings) =>
-  call<OrgSettings>(
+export const getOrgSettings = (org: string) =>
+  call<OrgSettingsWithAgents>(api.GET('/v1/orgs/{org}/settings', org_(org)))
+
+/** Left-out `agent_tokens` keeps its value; the other settings are replaced. */
+export const setOrgSettings = (org: string, s: OrgSettingsWithAgents, agentTokens?: boolean) =>
+  call<OrgSettingsWithAgents>(
     api.PUT('/v1/orgs/{org}/settings', {
       ...org_(org),
       body: {
         exclusive_read_only: s.exclusive_read_only ?? null,
         base_role: (s.base_role ?? null) as Schemas['Role'] | null,
+        ...(agentTokens === undefined ? {} : { agent_tokens: agentTokens }),
       },
     }),
   )

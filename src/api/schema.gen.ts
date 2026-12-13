@@ -6128,6 +6128,8 @@ export interface components {
     OrgRole: 'owner' | 'member'
     /** @description An organization's repository defaults; a field that is absent or null is not set by the organization. */
     OrgSettingsInfo: {
+      /** @description Whether agent tokens may reach the organization's repositories; on unless turned off. */
+      agent_tokens?: boolean
       base_role?: components['schemas']['Role'] | null
       /**
        * @description Whether the organization's repositories make exclusive files read-only until their lock is held, where a
@@ -7759,8 +7761,16 @@ export interface components {
     SetOrgRoleRequest: {
       role: components['schemas']['OrgRole']
     }
-    /** @description Replaces the organization's settings: a field left out or null is cleared. */
+    /**
+     * @description Replaces the organization's settings: a field left out or null is cleared, except `agent_tokens`, which stays as it
+     *     was so a request that does not know it cannot turn agent tokens back on.
+     */
     SetOrgSettingsRequest: {
+      /**
+       * @description Allows or refuses agent tokens in the organization's repositories. Only a person can change it; refusing
+       *     releases the locks agents hold there.
+       */
+      agent_tokens?: boolean | null
       base_role?: components['schemas']['Role'] | null
       exclusive_read_only?: boolean | null
     }
@@ -14905,7 +14915,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description not_org_owner, or a token without the organization grant */
+      /** @description not_org_owner, agent_not_allowed, or a token without the organization grant */
       403: {
         headers: {
           [name: string]: unknown

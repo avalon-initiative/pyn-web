@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  PynOrgAgentSetting,
   PynOrgDelete,
   PynOrgSettings,
   PynSettingsSection,
@@ -11,6 +12,7 @@ import NotFoundView from './NotFoundView.vue'
 import { computed, inject, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
+  type OrgSettingsWithAgents,
   deleteOrg,
   getOrgSettings,
   getOrgTwoFactor,
@@ -29,7 +31,7 @@ import type {
 const { name, org, frozen } = inject(orgKey)!
 const router = useRouter()
 const removing = useAction()
-const settings = ref<OrgSettings | null>(null)
+const settings = ref<OrgSettingsWithAgents | null>(null)
 const requirement = ref<TwoFactorSetting | null>(null)
 const configuring = useAction()
 
@@ -44,6 +46,12 @@ const loadSettings = () =>
 const saveSettings = (s: OrgSettings) =>
   configuring.attempt(async () => {
     settings.value = await setOrgSettings(name.value, s)
+  })
+
+const changeAgents = (allowed: boolean) =>
+  configuring.attempt(async () => {
+    if (!settings.value) return
+    settings.value = await setOrgSettings(name.value, settings.value, allowed)
   })
 
 const changeRequirement = (c: TwoFactorRequirementChange) =>
@@ -75,6 +83,14 @@ onMounted(() => {
       :busy="configuring.busy.value"
       :error="configuring.error.value"
       @save="saveSettings"
+    />
+    <PynOrgAgentSetting
+      v-if="settings && settings.agent_tokens !== undefined"
+      :allowed="settings.agent_tokens"
+      :readonly="frozen || !owner"
+      :busy="configuring.busy.value"
+      :error="configuring.error.value"
+      @change="changeAgents"
     />
     <PynTwoFactorRequirement
       v-if="requirement"

@@ -75,7 +75,9 @@ An organization's page has these tabs, depending on your role:
 Owners see these settings pages:
 
 - **General**: repository defaults (whether exclusive files are read-only in work trees until locked, and the base
-  role every member gets on a new repository), whether members must use two-factor authentication, and deleting the
+  role every member gets on a new repository), whether agent tokens may be used on the organization's repositories
+  (on unless turned off; refusing them releases the locks agents hold there; shown only when the server supports
+  agent tokens), whether members must use two-factor authentication, and deleting the
   organization.
 - **Members**: invite people, change their role, remove them, and cancel pending invitations.
 - **Teams**: create teams and manage who is in them.
