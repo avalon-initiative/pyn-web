@@ -1,12 +1,10 @@
-import type { FileRow, LockInfo, RepoRef } from '@avalon-initiative/pyn-common-ui'
-import type { TakenLock } from '../types/lock.types'
+import type { FileRow, RepoRef } from '@avalon-initiative/pyn-common-ui'
 import type { FilePage, Me, RenewResponse } from '../types/lock.types'
-import type { CheckinBody, CheckinResult, PolicyPreview } from '../types/policy.types'
+import type { CheckinBody } from '../types/policy.types'
 import type { InviteInfo, Member, RoleGrant } from '@avalon-initiative/pyn-common-ui'
 import type {
   AuditPage,
   BranchComparison,
-  CommitDiff,
   CommitPage,
   HistoryPage,
   HistoryQuery,
@@ -17,11 +15,11 @@ import {
   type FetchedContent,
   type NewUser,
   type RepoSettings,
-  type RepoSummary,
 } from '@avalon-initiative/pyn-common-ui'
 import type { ActivePolicy, Branch, RepoDetails, UpdateRepoRequest } from '../types/repo.types'
 import type { Registered } from '../types/auth.types'
 import { api, binaryBody, call, postOnUnload } from './http'
+import { agentNames, callNamed } from './lock-agents'
 import { everyPage } from './paging'
 import type { Schemas } from './schema'
 
@@ -136,27 +134,33 @@ export const fetchPolicy = (r: RepoRef, paths: string[] = []) =>
 
 export const fetchFiles = (r: RepoRef, on?: string): Promise<FileRow[]> =>
   everyPage(
-    (after) =>
-      call<FilePage>(
-        api.GET('/v1/repos/{owner}/{name}/files', {
-          params: { path: r, query: { after, ref: blank(on), limit: 1000 } },
-        }),
+    async (after) =>
+      agentNames(
+        await call<FilePage>(
+          api.GET('/v1/repos/{owner}/{name}/files', {
+            params: { path: r, query: { after, ref: blank(on), limit: 1000 } },
+          }),
+        ),
       ),
     (p) => p.entries,
   )
 
-export const fetchTree = (r: RepoRef, path = '', on?: string) =>
-  call<Schemas['TreeListing']>(
-    api.GET('/v1/repos/{owner}/{name}/tree', {
-      params: { path: r, query: { path: blank(path), ref: blank(on) } },
-    }),
+export const fetchTree = async (r: RepoRef, path = '', on?: string) =>
+  agentNames(
+    await call<Schemas['TreeListing']>(
+      api.GET('/v1/repos/{owner}/{name}/tree', {
+        params: { path: r, query: { path: blank(path), ref: blank(on) } },
+      }),
+    ),
   )
 
-export const fetchSummary = (r: RepoRef, activity = 6, on?: string) =>
-  call<RepoSummary>(
-    api.GET('/v1/repos/{owner}/{name}/summary', {
-      params: { path: r, query: { activity, ref: blank(on) } },
-    }),
+export const fetchSummary = async (r: RepoRef, activity = 6, on?: string) =>
+  agentNames(
+    await call<Schemas['RepoSummary']>(
+      api.GET('/v1/repos/{owner}/{name}/summary', {
+        params: { path: r, query: { activity, ref: blank(on) } },
+      }),
+    ),
   )
 
 /** A plain link to the ZIP of `on` (default branch when omitted); the server names the file. */
@@ -215,21 +219,30 @@ export async function putObject(r: RepoRef, text: string): Promise<string> {
   return content
 }
 
-export const checkin = (r: RepoRef, body: CheckinBody) =>
-  call<CheckinResult>(api.POST('/v1/repos/{owner}/{name}/checkin', { ...at(r), body }))
+export const checkin = async (r: RepoRef, body: CheckinBody) =>
+  agentNames(
+    await call<Schemas['Revision']>(
+      api.POST('/v1/repos/{owner}/{name}/checkin', { ...at(r), body }),
+    ),
+  )
 
 export const previewPolicy = (r: RepoRef, content: string) =>
-  call<PolicyPreview>(
+  callNamed<Schemas['PolicyPreview']>(
     api.POST('/v1/repos/{owner}/{name}/policy/preview', { ...at(r), body: { content } }),
   )
 
-export const listLocks = (r: RepoRef, query: After & { filter?: string; path?: string } = {}) =>
-  call<Schemas['LockPage']>(
-    api.GET('/v1/repos/{owner}/{name}/locks', { params: { path: r, query } }),
+export const listLocks = async (
+  r: RepoRef,
+  query: After & { filter?: string; path?: string } = {},
+) =>
+  agentNames(
+    await call<Schemas['LockPage']>(
+      api.GET('/v1/repos/{owner}/{name}/locks', { params: { path: r, query } }),
+    ),
   )
 
-export const listMyLocks = (query: After = {}) =>
-  call<Schemas['MyLockPage']>(api.GET('/v1/me/locks', { params: { query } }))
+export const listMyLocks = async (query: After = {}) =>
+  agentNames(await call<Schemas['MyLockPage']>(api.GET('/v1/me/locks', { params: { query } })))
 
 export const myLockSummary = () => call<Schemas['MyLockSummary']>(api.GET('/v1/me/locks/summary'))
 
@@ -241,16 +254,23 @@ export const lockOn = async (r: RepoRef, path: string) =>
   (await listLocks(r, { path, limit: 1 })).locks[0] ?? null
 
 /** Locks `path` on `branch` (the default when omitted) for a copy based on `baseCommit`, if any. */
-export const checkout = (r: RepoRef, path: string, baseCommit?: string | null, branch?: string) =>
-  call<TakenLock>(
-    api.POST('/v1/repos/{owner}/{name}/checkout', {
-      ...at(r),
-      body: {
-        path,
-        ...(baseCommit ? { base_commit: baseCommit } : {}),
-        ...(branch ? { branch } : {}),
-      },
-    }),
+export const checkout = async (
+  r: RepoRef,
+  path: string,
+  baseCommit?: string | null,
+  branch?: string,
+) =>
+  agentNames(
+    await call<Schemas['Lock']>(
+      api.POST('/v1/repos/{owner}/{name}/checkout', {
+        ...at(r),
+        body: {
+          path,
+          ...(baseCommit ? { base_commit: baseCommit } : {}),
+          ...(branch ? { branch } : {}),
+        },
+      }),
+    ),
   )
 
 export const releaseLock = (r: RepoRef, path: string) =>
@@ -266,9 +286,11 @@ export const releaseLockOnUnload = (r: RepoRef, path: string) => {
 export const renewLocks = (r: RepoRef, paths: string[]) =>
   call<RenewResponse>(api.POST('/v1/repos/{owner}/{name}/renew', { ...at(r), body: { paths } }))
 
-export const forceUnlock = (r: RepoRef, path: string, reason: string) =>
-  call<LockInfo>(
-    api.POST('/v1/repos/{owner}/{name}/force-unlock', { ...at(r), body: { path, reason } }),
+export const forceUnlock = async (r: RepoRef, path: string, reason: string) =>
+  agentNames(
+    await call<Schemas['Lock']>(
+      api.POST('/v1/repos/{owner}/{name}/force-unlock', { ...at(r), body: { path, reason } }),
+    ),
   )
 
 export const fetchHistory = (r: RepoRef, q: HistoryQuery = {}) =>
@@ -307,7 +329,9 @@ export const getCommit = (r: RepoRef, commit: string) =>
   call<ServerCommit>(api.GET('/v1/repos/{owner}/{name}/commits/{commit}', atCommit(r, commit)))
 
 export const commitDiff = (r: RepoRef, commit: string) =>
-  call<CommitDiff>(api.GET('/v1/repos/{owner}/{name}/commits/{commit}/diff', atCommit(r, commit)))
+  callNamed<Schemas['CommitDiff']>(
+    api.GET('/v1/repos/{owner}/{name}/commits/{commit}/diff', atCommit(r, commit)),
+  )
 
 export const listAudit = (r: RepoRef, f: Partial<AuditFilter>, before?: number) =>
   call<AuditPage>(

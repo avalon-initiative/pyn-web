@@ -8,11 +8,9 @@ import type {
   PullListQuery,
   PullMerge,
   PullUpdate,
-  ServerPull,
   ServerPullCommit,
   ServerPullEvent,
   ServerPullPage,
-  ServerRepoDiff,
   ReviewRule,
   ServerPullReview,
   ServerPullThread,
@@ -21,7 +19,9 @@ import type {
   ServerThreadComment,
   SubmitReview,
 } from '../types/pull.types'
+import { callNamed } from './lock-agents'
 import { api, call } from './http'
+import type { Schemas } from './schema'
 
 const at = (r: RepoRef, number: number) => ({ params: { path: { ...r, number } } })
 
@@ -29,19 +29,23 @@ export const listPulls = (r: RepoRef, query: PullListQuery = {}) =>
   call<ServerPullPage>(api.GET('/v1/repos/{owner}/{name}/pulls', { params: { path: r, query } }))
 
 export const createPull = (r: RepoRef, body: NewPull) =>
-  call<ServerPull>(api.POST('/v1/repos/{owner}/{name}/pulls', { params: { path: r }, body }))
+  callNamed<Schemas['PullRequest']>(
+    api.POST('/v1/repos/{owner}/{name}/pulls', { params: { path: r }, body }),
+  )
 
 export const getPull = (r: RepoRef, n: number) =>
-  call<ServerPull>(api.GET('/v1/repos/{owner}/{name}/pulls/{number}', at(r, n)))
+  callNamed<Schemas['PullRequest']>(api.GET('/v1/repos/{owner}/{name}/pulls/{number}', at(r, n)))
 
 export const updatePull = (r: RepoRef, n: number, body: PullUpdate) =>
-  call<ServerPull>(api.PATCH('/v1/repos/{owner}/{name}/pulls/{number}', { ...at(r, n), body }))
+  callNamed<Schemas['PullRequest']>(
+    api.PATCH('/v1/repos/{owner}/{name}/pulls/{number}', { ...at(r, n), body }),
+  )
 
 export const pullCommits = (r: RepoRef, n: number) =>
   call<ServerPullCommit[]>(api.GET('/v1/repos/{owner}/{name}/pulls/{number}/commits', at(r, n)))
 
 export const pullDiff = (r: RepoRef, n: number) =>
-  call<ServerRepoDiff>(api.GET('/v1/repos/{owner}/{name}/pulls/{number}/diff', at(r, n)))
+  callNamed<Schemas['RepoDiff']>(api.GET('/v1/repos/{owner}/{name}/pulls/{number}/diff', at(r, n)))
 
 export const pullEvents = (r: RepoRef, n: number, after?: string, limit = 100) =>
   call<ServerPullEvent[]>(
@@ -56,16 +60,24 @@ export const commentPull = (r: RepoRef, n: number, body: PullComment) =>
   )
 
 export const closePull = (r: RepoRef, n: number) =>
-  call<ServerPull>(api.POST('/v1/repos/{owner}/{name}/pulls/{number}/close', at(r, n)))
+  callNamed<Schemas['PullRequest']>(
+    api.POST('/v1/repos/{owner}/{name}/pulls/{number}/close', at(r, n)),
+  )
 
 export const reopenPull = (r: RepoRef, n: number) =>
-  call<ServerPull>(api.POST('/v1/repos/{owner}/{name}/pulls/{number}/reopen', at(r, n)))
+  callNamed<Schemas['PullRequest']>(
+    api.POST('/v1/repos/{owner}/{name}/pulls/{number}/reopen', at(r, n)),
+  )
 
 export const mergePull = (r: RepoRef, n: number, body: PullMerge) =>
-  call<ServerPull>(api.POST('/v1/repos/{owner}/{name}/pulls/{number}/merge', { ...at(r, n), body }))
+  callNamed<Schemas['PullRequest']>(
+    api.POST('/v1/repos/{owner}/{name}/pulls/{number}/merge', { ...at(r, n), body }),
+  )
 
 export const compareDiff = (r: RepoRef, query: DiffQuery) =>
-  call<ServerRepoDiff>(api.GET('/v1/repos/{owner}/{name}/diff', { params: { path: r, query } }))
+  callNamed<Schemas['RepoDiff']>(
+    api.GET('/v1/repos/{owner}/{name}/diff', { params: { path: r, query } }),
+  )
 
 export const fileLines = (r: RepoRef, path: string, rev: string, start: number, end: number) =>
   call<FileLines>(

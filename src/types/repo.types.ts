@@ -1,3 +1,4 @@
+import type { AgentNamed } from '../api/lock-agents'
 import type { Schemas } from '../api/schema'
 
 /** A repository as the server reports it, with the About and listing fields the library type leaves out. */
@@ -11,7 +12,7 @@ export type BranchComparison = Schemas['BranchComparison']
 export type HistoryPage = Schemas['HistoryPage']
 export type ServerCommit = Schemas['Commit']
 export type CommitPage = Schemas['CommitPage']
-export type CommitDiff = Schemas['CommitDiff']
+export type CommitDiff = AgentNamed<Schemas['CommitDiff']>
 export type Tag = Schemas['Tag']
 export type ReadRef = Schemas['ReadRef']
 export type CreateTagRequest = Schemas['CreateTagRequest']

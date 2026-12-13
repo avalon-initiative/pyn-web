@@ -1,3 +1,4 @@
+import type { AgentNamed } from '../../src/api/lock-agents'
 import type { Schemas } from '../../src/api/schema'
 import { lock, now } from './landing-data'
 
@@ -41,7 +42,7 @@ export function useCount(start = 0) {
 
 const at = new Date(now.getTime() - 2 * 3_600_000).toISOString()
 
-export const fileEntry: Schemas['TreeEntry'] = {
+export const fileEntry: AgentNamed<Schemas['TreeEntry']> = {
   name: 'useCount.ts',
   path: 'Source/useCount.ts',
   kind: 'file',
@@ -60,7 +61,7 @@ export const fileEntry: Schemas['TreeEntry'] = {
   },
 }
 
-export const lockedEntry: Schemas['TreeEntry'] = {
+export const lockedEntry: AgentNamed<Schemas['TreeEntry']> = {
   ...fileEntry,
   name: 'Level01.umap',
   path: 'Content/Level01.umap',

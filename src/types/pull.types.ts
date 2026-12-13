@@ -1,12 +1,13 @@
+import type { AgentNamed } from '../api/lock-agents'
 import type { Schemas } from '../api/schema'
 
 export type ServerPullSummary = Schemas['PullRequestSummary']
-export type ServerPull = Schemas['PullRequest']
+export type ServerPull = AgentNamed<Schemas['PullRequest']>
 export type ServerPullPage = Schemas['PullRequestPage']
 export type ServerPullCommit = Schemas['PullCommit']
 export type ServerPullEvent = Schemas['PullEvent']
-export type ServerRepoDiff = Schemas['RepoDiff']
-export type ServerDiffFile = Schemas['DiffFile']
+export type ServerRepoDiff = AgentNamed<Schemas['RepoDiff']>
+export type ServerDiffFile = AgentNamed<Schemas['DiffFile']>
 export type ServerDiffHunk = Schemas['DiffHunk']
 export type ServerDiffLine = Schemas['DiffLine']
 export type FileLines = Schemas['FileLines']

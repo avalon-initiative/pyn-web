@@ -1,10 +1,11 @@
+import type { AgentNamed } from '../../src/api/lock-agents'
 import type { Schemas } from '../../src/api/schema'
 import type { RepoDetails } from '../../src/types/repo.types'
 import { repoExtras } from './shell-data'
 
-type TreeEntry = Schemas['TreeEntry']
-type TreeListing = Schemas['TreeListing']
-type RepoSummary = Schemas['RepoSummary']
+type TreeEntry = AgentNamed<Schemas['TreeEntry']>
+type TreeListing = AgentNamed<Schemas['TreeListing']>
+type RepoSummary = AgentNamed<Schemas['RepoSummary']>
 
 export const now = new Date('2026-10-08T12:00:00Z')
 
@@ -26,7 +27,11 @@ export const repo: RepoDetails = {
 
 const ago = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString()
 
-export const lock = (path: string, owner: string, minutesLeft: number): Schemas['Lock'] => ({
+export const lock = (
+  path: string,
+  owner: string,
+  minutesLeft: number,
+): AgentNamed<Schemas['Lock']> => ({
   path,
   owner,
   acquired_at: ago(1),

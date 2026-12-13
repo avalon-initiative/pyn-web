@@ -2957,7 +2957,8 @@ export interface paths {
     /** Set a user's role in a repository */
     put: operations['set_member']
     post?: never
-    delete?: never
+    /** Remove a user's direct role in a repository */
+    delete: operations['remove_repo_member']
     options?: never
     head?: never
     patch?: never
@@ -3506,7 +3507,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Unlock a path the caller holds */
+    /** Unlock a path the caller, or one of their own agent tokens, holds */
     post: operations['release']
     delete?: never
     options?: never
@@ -4488,7 +4489,16 @@ export interface components {
      * @description What kind of change a recent activity entry records.
      * @enum {string}
      */
-    ActivityKind: 'push' | 'branch' | 'tag' | 'lock' | 'access'
+    ActivityKind: 'push' | 'branch' | 'tag' | 'lock' | 'access' | 'pull'
+    /** @description The pull request of an activity entry. */
+    ActivityPull: {
+      /** Format: int64 */
+      number: number
+      /** @description The verdict of a `pull_reviewed` entry: `comment`, `approve` or `request_changes`; absent for the others. */
+      review_state?: string | null
+      /** @description Its title now. */
+      title: string
+    }
     /** @description An account an administrator creates with a one-time password. */
     AddAccountRequest: {
       /** @description The one-time password: the person must replace it at their first sign-in. */
@@ -4499,7 +4509,7 @@ export interface components {
       address: string
     }
     AddKeyRequest: {
-      /** @description The public key as an OpenSSH line. */
+      /** @description The public key as an OpenSSH line: Ed25519, ECDSA, a security key, or RSA of 2048 to 8192 bits. */
       key: string
       /** @description A name for the key; defaults to the key's own comment. */
       title?: string | null
@@ -4588,6 +4598,21 @@ export interface components {
       active: number
       /** @description True when exactly one does: one lost credential from needing host recovery. */
       single: boolean
+    }
+    /** @description What the calling agent token is and may do, within what its account may at that moment. */
+    AgentCredential: {
+      /**
+       * Format: date-time
+       * @description Absent means the token never expires.
+       */
+      expires_at?: string | null
+      full_access: boolean
+      /** @description The token's id. */
+      id: string
+      name: string
+      /** @description The grants it was given; empty with `full_access`. */
+      permissions: components['schemas']['TokenPermission'][]
+      repository_access: components['schemas']['RepositoryAccess']
     }
     /** @description A note a server administrator published to every signed-in user. */
     Announcement: {
@@ -4690,6 +4715,15 @@ export interface components {
        */
       password?: string | null
     }
+    /** @description A lock someone else holds, as a refusal names it. */
+    BlockingLock: {
+      agent?: components['schemas']['LockAgent'] | null
+      /** Format: date-time */
+      expires_at: string
+      /** @description The account that holds it. */
+      owner: string
+      path: string
+    }
     /** @description A branch: a name pointing at a commit. The default branch's `.pyn/pyn.toml` is the repository's policy. */
     Branch: {
       /** @description Not stale: the default branch and every branch committed to within the stale period. */
@@ -4770,6 +4804,7 @@ export interface components {
     }
     /** @description The credential behind a request. */
     CallingCredential: {
+      agent?: components['schemas']['AgentCredential'] | null
       /** @description Whether it manages the account: a web session, a sign-in token (`pyn login`) or the development identity. */
       full_scope: boolean
       kind: components['schemas']['CredentialKind']
@@ -4850,7 +4885,7 @@ export interface components {
     CheckinRequest: {
       /**
        * Format: int64
-       * @description A shared path's revision on the branch, or an exclusive path's newest revision on any branch.
+       * @description The path's revision on the branch the commit is made on, for a shared or an exclusive path.
        */
       base_revision?: number | null
       /** @description The branch the commit is made on; the default branch if omitted. */
@@ -4881,6 +4916,11 @@ export interface components {
        */
       branch?: string | null
       path: string
+      /**
+       * @description Also take the path from one of the caller's own agents that holds it, in one step and as a new lease. Any other
+       *     holder still refuses (`lock_held`), and it gives an agent token nothing.
+       */
+      take_over?: boolean
     }
     CodeRequest: {
       /** @description Six digits from the authenticator app, or a recovery code where the route says so. */
@@ -5133,12 +5173,23 @@ export interface components {
       slug?: string | null
     }
     CreateTokenRequest: {
+      /**
+       * @description Make it an agent token, whose locks are its own. It takes repository permissions only, with `selected` or `all`
+       *     repositories of any owner the caller can use, and no `owner`; the caller's rights in each are its ceiling on every
+       *     request. Its name is unique among the caller's working agent tokens, ignoring case.
+       */
+      agent?: boolean
       description?: string | null
       /**
        * Format: date-time
        * @description When the token expires; without it and without `never` the token lasts 30 days.
        */
       expires_at?: string | null
+      /**
+       * @description For an agent token, instead of `permissions`: everything the caller may do in its repositories and, with `all`,
+       *     creating repositories and managing organizations. Never account management or server administration.
+       */
+      full_access?: boolean
       name: string
       /** @description Never expires; not combinable with `expires_at`. */
       never?: boolean
@@ -5148,7 +5199,7 @@ export interface components {
        * @description Metadata read is implied for `all` and `selected`, which need at least one repository permission; `public`
        *     takes no repository permissions. Organization and account permissions go with any repository access.
        */
-      permissions: components['schemas']['TokenPermission'][]
+      permissions?: components['schemas']['TokenPermission'][]
       repository_access: components['schemas']['RepositoryAccess']
     }
     CreateWebhookRequest: {
@@ -5345,6 +5396,7 @@ export interface components {
     ErrorBody: {
       blockers?: components['schemas']['DeletionBlockers'] | null
       code: string
+      lock?: components['schemas']['BlockingLock'] | null
       message: string
       /**
        * @description What the account can pass the second step with; present only with `second_factor_required`, which comes only
@@ -5602,6 +5654,7 @@ export interface components {
        * @description Member-only.
        */
       acquired_at?: string | null
+      agent?: components['schemas']['LockAgent'] | null
       /**
        * Format: date-time
        * @description Member-only.
@@ -5616,6 +5669,11 @@ export interface components {
        *     contain. A warning; the lock is granted.
        */
       unmerged_changes?: components['schemas']['UnmergedChange'][]
+      /**
+       * @description Whether the calling credential holds the lock: use this, not a comparison of `owner`, which names the account for
+       *     its agent tokens too. Absent from a server without agent tokens, in an access session and for an outsider.
+       */
+      yours?: boolean | null
     }
     /** @description `lock.acquired`: a path was locked, including when a lapsed lease was taken over. A renewal raises nothing. */
     LockAcquiredData: {
@@ -5630,6 +5688,12 @@ export interface components {
       path: string
       repo: string
       repo_id: string
+    }
+    /** @description An agent token holding a lock. */
+    LockAgent: {
+      /** @description The token's id. */
+      id: string
+      name: string
     }
     /** @description `lock.expired`: a lease ran out. A periodic sweep raises it, or a new lock on the path if that comes first. */
     LockExpiredData: {
@@ -5928,15 +5992,21 @@ export interface components {
     }
     /** @enum {string} */
     Mode: 'shared' | 'exclusive'
-    /** @description A live lock the caller holds, with the repository it is in. */
+    /**
+     * @description A live lock the caller holds, with the repository it is in. A person's include those of their agents; an agent token
+     *     lists only its own.
+     */
     MyLock: {
       /** Format: date-time */
       acquired_at: string
+      agent?: components['schemas']['LockAgent'] | null
       /** Format: date-time */
       expires_at: string
       name: string
       owner: string
       path: string
+      /** @description As `Lock.yours`. */
+      yours?: boolean | null
     }
     MyLockPage: {
       /** @description Ordered by repository (`owner/name`), then path. */
@@ -5947,8 +6017,20 @@ export interface components {
     /** @description The caller's lock counts, without the list: what `GET /v1/me/locks` lists in all. */
     MyLockSummary: {
       /**
+       * Format: int32
+       * @description How long before its end a lease counts as expiring soon: the server's `lock.expiring` lead
+       *     (`PYN_LOCK_EXPIRING_MINUTES`), or 30 when the server raises no such event.
+       */
+      expiring_lead_minutes: number
+      /**
        * Format: int64
-       * @description Of `held`, the leases that end within the hour.
+       * @description Of `held`, the leases that end within `expiring_lead_minutes`.
+       */
+      expiring_soon: number
+      /**
+       * Format: int64
+       * @deprecated
+       * @description Deprecated: use `expiring_soon`. Of `held`, the leases that end within the hour, whatever the server's lead is.
        */
       expiring_within_hour: number
       /**
@@ -6905,11 +6987,12 @@ export interface components {
     RecentActivity: {
       /** @description The administrator who acted as `actor` in an access session. */
       acting_admin?: string | null
-      /** @description The audit action, such as `checkin` or `branch_created`. */
+      /** @description The audit action, such as `checkin` or `branch_created`, or what happened to the pull request. */
       action: string
       /**
-       * @description The name the event was recorded with. Member-only: absent, with `actor_current`, `actor_public` and
-       *     `acting_admin`, in a public repository where the caller has no role (one they watch).
+       * @description The name the event was recorded with, or for a `pull` entry the account's name now. Member-only: absent, with
+       *     `actor_current`, `actor_public` and `acting_admin`, in a public repository where the caller has no role (one they
+       *     watch).
        */
       actor?: string | null
       /** @description The actor's name now, when it differs from `actor`. */
@@ -6920,7 +7003,8 @@ export interface components {
       detail: string
       /**
        * Format: int64
-       * @description The audit event id; pass the last one as `before` for older entries.
+       * @description Unique across every kind and decreasing down the list: the audit event id, or for a `pull` entry an id of the same
+       *     sequence that names no audit event. Pass the last one as `before` for older entries.
        */
       id: number
       kind: components['schemas']['ActivityKind']
@@ -6929,6 +7013,7 @@ export interface components {
       owner: string
       /** @description The file the event is about, for push and lock events. */
       path?: string | null
+      pull?: components['schemas']['ActivityPull'] | null
       /** @description Times the event names, by name, for clients to format; absent when none. */
       times?: {
         [key: string]: string
@@ -7293,7 +7378,10 @@ export interface components {
        *     has now and later) or `selected` (only `repos`).
        */
       mode: string
-      /** @description `owner/name` of each selected repository, all owned by the token's owner; empty unless `selected`. */
+      /**
+       * @description `owner/name` of each selected repository, all owned by the token's owner (any the account can use for an agent
+       *     token); empty unless `selected`.
+       */
       repos?: string[]
     }
     /** @description `repository.created`. */
@@ -7503,6 +7591,8 @@ export interface components {
     }
     /** @description What this server supports beyond the base API; a client checks it before it relies on a newer route. */
     ServerCapabilities: {
+      /** @description `POST /v1/tokens` makes agent tokens; an older server ignores `agent` and makes an ordinary token. */
+      agent_tokens?: boolean
       /** @description The server accepts pushed commits and serves fetches (`/push`, `/fetch`), so a client may keep commits locally. */
       local_commits: boolean
       /** @description The server takes and serves packed transfers (`/push/packed`, `/fetch/packed`); false from an older server. */
@@ -7512,6 +7602,13 @@ export interface components {
        *     https, or localhost). Without it, only authenticator apps are offered.
        */
       passkeys?: boolean
+      /** @description A pushed commit's `pyn-restored-from` header records a restore; an older server records an ordinary revision. */
+      push_restores?: boolean
+      /**
+       * @description A push may carry the unpublished commits its merges bring in (side commits); an older server needs them pushed
+       *     first.
+       */
+      push_side_commits?: boolean
       /** @description The commit the server binary was built from; null when the build did not record one. */
       revision?: string | null
       /** @description The server's release version; empty when an older server did not report one. */
@@ -7884,6 +7981,8 @@ export interface components {
       error: string | null
     }
     TokenInfo: {
+      /** @description An agent token. Present only in the account's own listing. */
+      agent?: boolean
       /** Format: date-time */
       created_at: string
       description?: string | null
@@ -7892,12 +7991,18 @@ export interface components {
        * @description Absent means the token never expires.
        */
       expires_at?: string | null
+      /**
+       * @description An agent token that may do everything its account may in its repositories. Present only in the account's own
+       *     listing.
+       */
+      full_access?: boolean
       id: string
       /** Format: date-time */
       last_used_at?: string | null
       name: string
       /** @description The resource owner. */
       owner: string
+      /** @description Empty for an agent token with `full_access`. */
       permissions: components['schemas']['TokenPermission'][]
       repository_access: components['schemas']['RepositoryAccess']
       /** Format: date-time */
@@ -11717,7 +11822,7 @@ export interface operations {
         owner?: string
         /** @description only the repository `owner/name`; needs `owner` */
         name?: string
-        /** @description only this kind: push, branch, tag, lock or access */
+        /** @description only this kind: push, branch, tag, lock, access or pull */
         kind?: string
         /** @description entries older than this id */
         before?: number
@@ -11730,7 +11835,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description events in the repositories where the caller holds a role or watches (not at `ignore`), that they may read and their credential covers, newest first; access changes only where they hold view_audit or manage_users; no actor in a public repository where the caller holds no role */
+      /** @description events in the repositories where the caller holds a role or watches (not at `ignore`), that they may read and their credential covers, newest first; access changes only where they hold view_audit or manage_users; a token sees push, branch, tag and pull request events of a private repository only with `contents:read`, and lock events only with `locks:read`; no actor in a public repository where the caller holds no role */
       200: {
         headers: {
           [name: string]: unknown
@@ -12414,7 +12519,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description live locks in repositories the caller can read (a scoped token: only its repositories), ordered by repository then path */
+      /** @description live locks in repositories the caller can read (a scoped token: only its repositories; an agent token: only its own locks), ordered by repository then path */
       200: {
         headers: {
           [name: string]: unknown
@@ -12451,7 +12556,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description how many locks `GET /v1/me/locks` lists in all, and how many of those leases end within the hour */
+      /** @description how many locks `GET /v1/me/locks` lists in all, and how many of those leases end within the server's `lock.expiring` lead, with the lead in minutes; `expiring_within_hour` is deprecated */
       200: {
         headers: {
           [name: string]: unknown
@@ -16507,7 +16612,7 @@ export interface operations {
         path?: string
         /** @description only events by this user */
         actor?: string
-        /** @description checkout, release, checkin, delete, restore, force_unlock, member_added, role_changed, role_permissions_changed, team_access_set, team_access_removed, token_created, token_revoked, repo_created, repo_updated, repo_storage_cap_changed, repo_deleted, invite_created, invite_revoked, policy_changed, mode_converted or version_stranded */
+        /** @description checkout, release, checkin, delete, restore, force_unlock, member_added, member_removed, role_changed, role_permissions_changed, team_access_set, team_access_removed, token_created, token_revoked, repo_created, repo_updated, repo_storage_cap_changed, repo_deleted, invite_created, invite_revoked, policy_changed, mode_converted or version_stranded */
         action?: string
         /** @description events older than this id */
         before?: number
@@ -17085,7 +17190,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description lock_held, lock_limit_reached or stale_base */
+      /** @description lock_held, lock_limit_reached or stale_base; with lock_held, `lock` names the holder */
       409: {
         headers: {
           [name: string]: unknown
@@ -18291,7 +18396,7 @@ export interface operations {
   list_locks: {
     parameters: {
       query?: {
-        /** @description `mine`: only the caller's locks (none without a sign-in); `expiring`: only leases ending within the server's `lock.expiring` lead (30 minutes by default); `stale`: leases that ran out and are not yet swept, instead of live locks; every live lock if omitted */
+        /** @description `mine`: only the caller's locks, those of their agent tokens included (an agent token: only its own; none without a sign-in); `expiring`: only leases ending within the server's `lock.expiring` lead (30 minutes by default); `stale`: leases that ran out and are not yet swept, instead of live locks; every live lock if omitted */
         filter?: string
         /** @description only the lock on this path: a page of at most one lock */
         path?: string
@@ -18512,7 +18617,59 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description last_admin: the owner of a personal repository always holds admin and cannot be given a lesser role */
+      /** @description last_admin: the owner of a personal repository always holds admin and cannot be given a lesser role; user_not_org_member; role_changed: the person's role changed while this was checked */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  remove_repo_member: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the member's user name */
+        user: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description removing the role of someone who holds no direct one changes nothing; access through a team or the organization stays, and so do the person's live locks until they are released, forced or lapse */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description needs manage_users and every permission of the role being removed */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description repo_not_found or user_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description last_admin: the owner of a personal repository always holds admin; user_not_org_member: on an organization's repository, the person holds no direct role and is no member of the organization, whether or not the account exists; role_changed: the role changed while this was checked */
       409: {
         headers: {
           [name: string]: unknown
@@ -20296,7 +20453,7 @@ export interface operations {
           'application/json': components['schemas']['PushResponse']
         }
       }
-      /** @description invalid_request for an invalid new branch name; push_invalid when the first commit of a new branch is not a child of a commit the repository has on a repository with history, for an id that does not match its bytes, bytes that are not a git object, a missing tree, a merge of a commit the repository does not have, or a commit already stored; object_missing for a blob that was not uploaded; invalid_path for a path no client can write (docs/concepts/enforcement.md); invalid_request for an empty push or bad base64; invalid_rules for a policy file on the default branch that does not validate */
+      /** @description invalid_request for an invalid new branch name; push_invalid when the first commit of a new branch is not a child of a commit the repository has on a repository with history, for an id that does not match its bytes, bytes that are not a git object, a missing tree, a merge of a commit the repository does not have and the push does not carry, a commit no merge of the push reaches, or a commit already stored; object_missing for a blob that was not uploaded; invalid_path for a path no client can write (docs/concepts/enforcement.md); invalid_request for an empty push or bad base64; invalid_rules for a policy file on the default branch that does not validate */
       400: {
         headers: {
           [name: string]: unknown
@@ -20341,7 +20498,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description push_unsupported: a commit with more than two parents or the same parent twice, a submodule, an empty commit, or the removal of the policy file from the default branch */
+      /** @description push_unsupported: a commit with more than two parents or the same parent twice, a submodule, an empty commit, the removal of the policy file from the default branch, or a policy change on a merged branch */
       422: {
         headers: {
           [name: string]: unknown
@@ -22749,7 +22906,7 @@ export interface operations {
           'application/json': components['schemas']['CreatedToken']
         }
       }
-      /** @description invalid_request: an unknown resource, level or access mode, a level above the resource's top one, a selected repository the owner does not own, an organization permission for an owner that is not an organization, an account permission for an owner that is not the caller's own account, a repository permission with public repository access, or both expires_at and never */
+      /** @description invalid_request: an unknown resource, level or access mode, a level above the resource's top one, a selected repository the owner does not own, an organization permission for an owner that is not an organization, an account permission for an owner that is not the caller's own account, a repository permission with public repository access, both expires_at and never, or for an agent token an owner, public access, a permission that is not a repository one, permissions with full_access, or a name with surrounding spaces or control characters */
       400: {
         headers: {
           [name: string]: unknown
@@ -22769,6 +22926,15 @@ export interface operations {
       }
       /** @description repo_not_found */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description agent_token_exists: a working agent token of the caller has that name, ignoring case */
+      409: {
         headers: {
           [name: string]: unknown
         }

@@ -22,6 +22,7 @@ import InvitationsView from './views/InvitationsView.vue'
 import KeysView from './views/KeysView.vue'
 import IdentitiesView from './views/IdentitiesView.vue'
 import TokensView from './views/TokensView.vue'
+import AgentsView from './views/AgentsView.vue'
 import MyLocksView from './views/MyLocksView.vue'
 import EmailAddressesView from './views/EmailAddressesView.vue'
 import ProfileSettingsView from './views/ProfileSettingsView.vue'
@@ -160,6 +161,7 @@ export const routes: RouteRecordRaw[] = [
       { path: 'security', name: 'security', component: SecurityView },
       { path: 'keys', name: 'keys', component: KeysView },
       { path: 'tokens', name: 'tokens', component: TokensView },
+      { path: 'agents', name: 'agents', component: AgentsView },
       { path: 'identities', name: 'identities', component: IdentitiesView },
       { path: 'delete', name: 'delete-account', component: DeleteAccountView },
     ],

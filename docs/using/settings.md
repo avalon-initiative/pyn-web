@@ -24,6 +24,11 @@ side:
 - **Access tokens**: tokens for scripts and automation. Each acts for one owner (you or an organization), on all or
   some of its repositories, with only the permissions you pick, and can expire. The secret is shown once, right after
   you create the token.
+- **Agents**: one coding agent each, with a token and locks of its own, so agents never overwrite one another's
+  locks. Choose any repository you can use, read only, read and write, custom permissions or full access, and an
+  expiry; an agent never has more than you have. The secret is shown once, with the commands that set the agent up.
+  You can revoke an agent and release its locks. Agents are not listed under Access tokens. The section appears only
+  when the server supports agent tokens.
 - **Linked sign-in**: the outside accounts you sign in with. Shown only when the server offers one. If linking
   fails, you come back to this page with the reason.
 - **Security**: two-factor authentication with an authenticator app, recovery codes, and passkeys, and the list of your

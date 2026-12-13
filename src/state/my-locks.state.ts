@@ -62,6 +62,10 @@ export const sameLock = (
   b: { path: string; owner?: string | null; acquired_at?: string | null },
 ) => a.path === b.path && a.owner === b.owner && a.acquired_at === b.acquired_at
 
+/** Whether the viewer's own credential holds the lock: the server's answer, else the names compared. */
+export const heldByViewer = (lock: LockInfo & { yours?: boolean | null }, me: string) =>
+  lock.yours ?? lock.owner === me
+
 /** The viewer's live locks in one repository against its limit; undefined until both are known. */
 export function lockUsage(
   limit: number | undefined,
@@ -73,7 +77,9 @@ export function lockUsage(
 ): LockUsage | undefined {
   if (limit === undefined || !locks || !me) return undefined
   const held = locks
-    .filter((l) => l.owner === me && (!l.expires_at || Date.parse(l.expires_at) > now.getTime()))
+    .filter(
+      (l) => heldByViewer(l, me) && (!l.expires_at || Date.parse(l.expires_at) > now.getTime()),
+    )
     .map((l) => ({ path: l.path, href: href(l.path) }))
   return { limit, held, locksHref }
 }
