@@ -7,15 +7,18 @@ import {
   fetchContent,
   fetchFiles,
   fetchPolicy,
+  fetchHistory,
   fetchTree,
   lockOn,
   releaseLock,
   repoLockSummary,
+  restoreRevision,
 } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
 import { lockUsage } from '../state/my-locks.state'
+import { useRestore } from '../state/restore.state'
 import { useRefName } from '../state/branch.state'
 import { useRefPicker } from '../state/ref-picker.state'
 import { createAndSelect, useBranchDialog } from '../state/branch-dialog.state'
@@ -266,6 +269,33 @@ const release = () =>
     unmerged.value = []
   })
 
+// A commit's version replaces the current one on the default branch.
+const restoring = useRestore(
+  {
+    head: async (p) => (await fetchHistory(target.value, { path: p, limit: 1 })).revisions[0],
+    restore: (p, revision, head) => restoreRevision(target.value, { path: p, revision, head }),
+    lockOn: (p) => lockOn(target.value, p),
+    checkout: (p, base) => checkout(target.value, p, base),
+    release: (p) => releaseLock(target.value, p),
+  },
+  async () => {
+    await router.push(blobPath(target.value, path.value))
+    await poll.run()
+    await syncLock(path.value)
+    void refreshLockCount()
+  },
+)
+const restorable = computed(
+  () =>
+    viewing?.kind.value === 'commit' &&
+    canWrite(permissions.value.includes('restore'), frozen.value) &&
+    !!entry.value?.last_change,
+)
+const restore = () => {
+  const id = entry.value?.last_change?.id
+  if (id !== undefined) void restoring.restore(path.value, id)
+}
+
 const toggleFolder = (folder: string) =>
   attempt(async () => {
     expanded.value = toggled(expanded.value, folder)
@@ -338,6 +368,11 @@ onMounted(() => void poll.run())
     :new-branch-button="creatable"
     @select-lines="selectLines"
     @lock="lock"
+    :restorable="restorable"
+    :version="restorable ? branch?.slice(0, 7) : undefined"
+    :restoring="restoring.busy.value"
+    :restore-error="restoring.error.value || undefined"
+    @restore="restore"
     @release="release"
     @edit="router.push(editHref)"
     @toggle-folder="toggleFolder"

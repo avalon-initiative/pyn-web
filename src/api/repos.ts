@@ -376,3 +376,21 @@ export const revokeInvite = (r: RepoRef, id: string) =>
   call<void>(
     api.DELETE('/v1/repos/{owner}/{name}/invites/{id}', { params: { path: { ...r, id } } }),
   )
+
+/** Makes the content of an earlier revision the new head of `path` on `branch` (the default when omitted). */
+export const restoreRevision = (
+  r: RepoRef,
+  req: { path: string; revision: number; head: number; branch?: string },
+) =>
+  call<Schemas['Revision']>(
+    api.POST('/v1/repos/{owner}/{name}/restore', {
+      ...at(r),
+      body: {
+        path: req.path,
+        revision: req.revision,
+        base_revision: req.head,
+        confirm: `${req.path}@r${req.head}`,
+        ...(req.branch ? { branch: req.branch } : {}),
+      },
+    }),
+  )

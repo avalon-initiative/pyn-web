@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { fetchHistory, historyAuthors } from '../api/repos'
+import {
+  checkout,
+  fetchHistory,
+  historyAuthors,
+  lockOn,
+  releaseLock,
+  restoreRevision,
+} from '../api/repos'
+import { useRestore } from '../state/restore.state'
 import { useAction } from '../state/action.state'
 import { useRefName } from '../state/branch.state'
 import { useRefPicker } from '../state/ref-picker.state'
 import { commitPath } from '../state/commit.state'
 import { createAndSelect, useBranchDialog } from '../state/branch-dialog.state'
-import { repoKey } from '../state/context.state'
+import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
 import {
   asRange,
@@ -28,7 +36,8 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 
 const context = inject(repoKey)!
-const { target, permissions, frozen, branches, selectBranch, viewing } = context
+const { target, permissions, frozen, branches, selectBranch, viewing, locks } = context
+const me = inject(sessionKey)!.user
 const picker = useRefPicker(context)
 const route = useRoute()
 const router = useRouter()
@@ -38,6 +47,28 @@ const creatable = computed(
     (viewing?.onBranch.value ?? true) &&
     canWrite(permissions.value.includes('checkin'), frozen.value),
 )
+const restoring = useRestore(
+  {
+    head: async (p) =>
+      (await fetchHistory(target.value, { path: p, ref: branch.value, limit: 1 })).revisions[0],
+    restore: (p, revision, head) =>
+      restoreRevision(target.value, { path: p, revision, head, branch: branch.value }),
+    lockOn: (p) => lockOn(target.value, p),
+    checkout: (p, base) => checkout(target.value, p, base, branch.value),
+    release: (p) => releaseLock(target.value, p),
+  },
+  () => load(),
+)
+// A path's newest listed row is its current version, unless a filter hides newer ones.
+const restorable = (rev: Revision) =>
+  (viewing?.onBranch.value ?? true) &&
+  canWrite(permissions.value.includes('restore'), frozen.value) &&
+  !revisions.value.find((r) => r.id === rev.id && r.path === rev.path)?.deleted &&
+  (!!filter.value ||
+    !!author.value ||
+    range.value !== 'all' ||
+    revisions.value.find((r) => r.path === rev.path)?.id !== rev.id)
+const restoreLock = (rev: Revision) => locks.value?.find((l) => l.path === rev.path) ?? null
 const dialog = useBranchDialog({
   create: (name, from) => createAndSelect(context, name, from),
 })
@@ -162,6 +193,13 @@ onMounted(() => {
     @clear-path="apply('', '')"
     @select-user="apply('', filter, $event)"
     @select-range="apply('', filter, author, $event)"
+    :restorable="restorable"
+    :restore-lock="restoreLock"
+    :me="me"
+    :restoring="restoring.busy.value"
+    :restore-error="restoring.error.value || undefined"
+    :restore-error-for="restoring.failedFor.value"
+    @restore="restoring.restore($event.path, $event.id)"
     @more="load(true)"
     @select-branch="(name, kind) => selectBranch?.(name, kind)"
     @new-branch="dialog.openCreate(branch)"
