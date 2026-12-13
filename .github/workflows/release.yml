@@ -192,3 +192,13 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md "$latest"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  announce:
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    permissions: {}
+    uses: avalon-initiative/.github/.github/workflows/announce-release.yml@main
+    with:
+      product: PYN web app
+    secrets:
+      webhook: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
