@@ -29,10 +29,12 @@ export function usePullMerge(opts: {
   const ready = scope.action()
   const branch = scope.action()
   const branchDeleted = ref(false)
+  // Set when the server refuses to delete a branch that is not merged into the default branch.
+  const forceBranch = ref(false)
 
   // A merged pull request offers cleanup of its head branch, so whether it is still there is read.
   watch(
-    () => [server.value?.state, server.value?.head, number.value] as const,
+    [() => server.value?.state, () => server.value?.head, () => number.value],
     async ([state, head, n]) => {
       branchDeleted.value = false
       if (state !== 'merged' || !head) return
@@ -48,11 +50,25 @@ export function usePullMerge(opts: {
 
   const onDeleteBranch = () =>
     scope.forPull(branch, async (stale) => {
-      await api.deleteBranch(target.value, server.value!.head)
+      try {
+        await api.deleteBranch(target.value, server.value!.head)
+      } catch (e) {
+        if (!stale() && e instanceof ApiError && e.code === 'branch_not_merged') {
+          forceBranch.value = true
+          return
+        }
+        throw e
+      }
       if (stale()) return
       branchDeleted.value = true
       void opts.reloadBranches?.()
     })
+
+  async function forceDeleteBranch() {
+    await api.deleteBranch(target.value, server.value!.head, true)
+    branchDeleted.value = true
+    void opts.reloadBranches?.()
+  }
 
   const onRestoreBranch = () =>
     scope.forPull(branch, async (stale) => {
@@ -106,6 +122,7 @@ export function usePullMerge(opts: {
   function reset() {
     method.value = 'allow'
     branchDeleted.value = false
+    forceBranch.value = false
   }
 
   return {
@@ -115,6 +132,8 @@ export function usePullMerge(opts: {
     ready,
     branch,
     branchDeleted,
+    forceBranch,
+    forceDeleteBranch,
     onDeleteBranch,
     onRestoreBranch,
     onMerge,

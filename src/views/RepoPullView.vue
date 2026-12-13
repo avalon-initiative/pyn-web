@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   PynCommentForm,
+  PynBranchDialog,
   PynLoading,
   PynPullRequestPage,
   PynViewError,
@@ -49,6 +50,7 @@ import { useHashScroll } from '../state/hash.state'
 import { useUnloadGuard } from '../state/unload-guard.state'
 import { commentOrder } from '../state/preferences.state'
 import { usePullPage } from '../state/pull-page.state'
+import { useBranchDialog } from '../state/branch-dialog.state'
 import { usePullUnsent } from '../state/pull-unsent.state'
 
 const DISCARD = 'Discard what you have written and not sent?'
@@ -133,6 +135,8 @@ const {
   markReady,
   branch,
   branchDeleted,
+  forceBranch,
+  forceDeleteBranch,
   onDeleteBranch,
   onRestoreBranch,
 } = usePullPage({
@@ -177,6 +181,29 @@ useHashScroll(() => tab.value === 'files' && !!diff.value && !!threads.value)
 
 const typed = usePullUnsent()
 watch(number, typed.reset)
+watch(
+  () => pull.value?.state,
+  (state) => {
+    if (state && state !== 'open') {
+      typed.reviewBody.value = ''
+      typed.reviewVerdict.value = 'comment'
+    }
+  },
+)
+
+const head = computed(() => pull.value?.head ?? '')
+const defaultBranch = computed(() => repo.branches.value.find((b) => b.isDefault)?.name)
+const forceDialog = useBranchDialog({
+  create: async () => undefined,
+  remove: async (_name, force) => {
+    if (force) await forceDeleteBranch()
+  },
+})
+watch(forceBranch, (asked) => {
+  if (!asked) return
+  forceBranch.value = false
+  forceDialog.openForce(head.value)
+})
 
 // Text on its way to the server is not counted.
 const unsent = computed(
@@ -184,9 +211,14 @@ const unsent = computed(
     (!!draft.value.trim() && !comment.busy.value) ||
     (!!lineDraft.value.trim() && !discussion.value?.busy) ||
     (pending.value.length > 0 && !review.busy.value) ||
-    (!!typed.reviewBody.value.trim() && !review.busy.value) ||
-    (!!typed.replyDraft.value.trim() && !discussion.value?.busy) ||
-    (!!typed.dismissMessage.value.trim() && !dismiss.busy.value) ||
+    (!!typed.reviewBody.value.trim() &&
+      reviewing.value &&
+      pull.value?.state === 'open' &&
+      !review.busy.value) ||
+    (!!typed.replyDraft.value.trim() &&
+      discussion.value?.replying != null &&
+      !discussion.value.busy) ||
+    (!!typed.dismissMessage.value.trim() && dismissing.value !== null && !dismiss.busy.value) ||
     (typed.editingTitle.value &&
       typed.titleDraft.value.trim() !== pull.value?.title &&
       !titleAction.busy.value) ||
@@ -269,7 +301,7 @@ onBeforeRouteUpdate(mayLeave)
       :unlock-error="unlock.error.value || undefined"
       :can-manage="abilities.canManage"
       :merging="merge.busy.value || ready.busy.value"
-      :can-delete-branch="abilities.canMerge"
+      :can-delete-branch="abilities.canMerge && !!head && head !== defaultBranch"
       :branch-deleted="branchDeleted"
       :branch-busy="branch.busy.value"
       :branch-error="branch.error.value || undefined"
@@ -341,4 +373,15 @@ onBeforeRouteUpdate(mayLeave)
       </template>
     </PynPullRequestPage>
   </template>
+  <PynBranchDialog
+    :open="forceDialog.open.value"
+    mode="delete"
+    :name="forceDialog.name.value"
+    :branches="repo.branches.value"
+    :unmerged="forceDialog.unmerged.value"
+    :busy="forceDialog.busy.value"
+    :error="forceDialog.error.value || undefined"
+    @close="forceDialog.close"
+    @delete="forceDialog.remove"
+  />
 </template>

@@ -63,6 +63,10 @@ export function useBranchDialog(ops: Operations) {
     error,
     openCreate: (start?: string) => show('create', '', start),
     openDelete: (branch: string) => show('delete', branch),
+    openForce: (branch: string) => {
+      show('delete', branch)
+      unmerged.value = true
+    },
     close: () => (open.value = false),
     create: (p: { name: string; from: string }) => run(() => ops.create(p.name, p.from)),
     remove: (p: { name: string; force: boolean }) =>

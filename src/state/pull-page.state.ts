@@ -74,7 +74,7 @@ export function usePullPage(opts: {
     abilities,
     isOpen,
     pending: conversations.pending,
-    threads,
+    reloadThreads,
     seenHead,
     onHeadMoved,
     reloadReviews,
@@ -114,6 +114,11 @@ export function usePullPage(opts: {
     }
   })
 
+  // Threads already shown stay until the new ones arrive, so an open reply is not lost.
+  function reloadThreads() {
+    if (threads.value) void forPull(conversations.threadsLoad, conversations.loadThreads)
+  }
+
   function loadPull() {
     return forPull(page, async (stale) => {
       const p = await api.getPull(target.value, number.value)
@@ -143,7 +148,7 @@ export function usePullPage(opts: {
     server.value = p
     commits.value = null
     changes.drop()
-    threads.value = null
+    reloadThreads()
   }
 
   async function refresh(p: ServerPull) {

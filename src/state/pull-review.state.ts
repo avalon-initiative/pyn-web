@@ -4,7 +4,6 @@ import type {
   PullEvent,
   PullLineComment,
   PullReviewSubmit,
-  PullThread,
   RepoRef,
 } from '@avalon-initiative/pyn-common-ui'
 import { ApiError, describeError } from '../api/client'
@@ -32,7 +31,7 @@ export function usePullReview(opts: {
   abilities: ComputedRef<ReturnType<typeof pullAbilities>>
   isOpen: ComputedRef<boolean>
   pending: Ref<PullLineComment[]>
-  threads: Ref<PullThread[] | null>
+  reloadThreads: () => void
   seenHead: () => string | null
   onHeadMoved: (e: unknown, stale: Stale) => Promise<void>
   /** `added` picks the timeline event the action wrote. */
@@ -173,7 +172,7 @@ export function usePullReview(opts: {
       if (stale()) return
       pending.value = []
       reviewing.value = false
-      opts.threads.value = null
+      opts.reloadThreads()
       await opts.reloadReviews(stale, (e) => e.kind === 'reviewed' && e.review === done.id)
     })
 
