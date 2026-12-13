@@ -576,6 +576,41 @@ describe('pull request page', () => {
     w.unmount()
   })
 
+  it('asks before a reload or closed tab drops unsent text', async () => {
+    stubFetch(appReply())
+    const { w } = await mountApp('/acme/game/pulls/7', document.body)
+    const leave = () => {
+      const e = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    expect(leave()).toBe(false)
+    await w.findComponent(PynCommentForm).find('textarea').setValue('Looks good, but')
+    expect(leave()).toBe(true)
+    w.unmount()
+    expect(leave()).toBe(false)
+  })
+
+  it('does not call text unsent while it is being sent', async () => {
+    stubFetch(
+      appReply((_path, init) =>
+        init?.method === 'POST' ? new Promise<Response>(() => {}) : undefined,
+      ),
+    )
+    const { w, router } = await mountApp('/acme/game/pulls/7', document.body)
+    const ask = vi.fn(() => false)
+    vi.stubGlobal('confirm', ask)
+    const form = w.findComponent(PynCommentForm)
+    await form.find('textarea').setValue('Looks good')
+    await form.find('form').trigger('submit')
+    const e = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(e)
+    expect(e.defaultPrevented).toBe(false)
+    await router.push('/al')
+    expect(ask).not.toHaveBeenCalled()
+    w.unmount()
+  })
+
   it('shows the overview with the timeline and the viewer abilities', async () => {
     const { w, calls } = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()))
     const page = w.findComponent(PynPullRequestPage)
