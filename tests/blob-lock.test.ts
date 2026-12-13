@@ -39,6 +39,7 @@ async function open(
     live?: unknown[]
     tag?: boolean
     releaseReply?: () => Promise<Response>
+    renewReply?: () => Promise<Response>
   } = {},
 ) {
   const calls: { url: string; body?: string }[] = []
@@ -48,6 +49,8 @@ async function open(
     if (url.includes('/policy')) return json({ paths: [] })
     if (url.includes('/content')) return Promise.resolve(new Response(new Uint8Array([1])))
     if (url.endsWith('/checkout')) return lockReply()
+    if (url.endsWith('/renew'))
+      return shared.renewReply?.() ?? json({ renewed: [{ path: 'a.bin' }], at_limit: [] })
     if (url.endsWith('/release'))
       return shared.releaseReply?.() ?? Promise.resolve(new Response(null, { status: 204 }))
     if (url.endsWith('/me/locks/summary'))
@@ -215,6 +218,33 @@ describe('file view releasing', () => {
     expect(after.some((c) => c.url.includes('/tree'))).toBe(true)
     expect(after.some((c) => c.url.includes('/locks?path=a.bin'))).toBe(true)
     expect(w.findComponent(PynFileView).props('lockLimit')?.held).toEqual([])
+  })
+
+  it('renews the lock, rereads it, and shows a refusal or the lease limit', async () => {
+    const { w, calls } = await open(['read', 'lock'], false, undefined, undefined, {
+      locks: [mine],
+    })
+    expect(w.findComponent(PynFileView).props('renewable')).toBe(true)
+    const before = calls.length
+    w.findComponent(PynFileView).vm.$emit('renew')
+    await flushPromises()
+    const after = calls.slice(before)
+    expect(JSON.parse(after.find((c) => c.url.endsWith('/renew'))!.body!)).toEqual({
+      paths: ['a.bin'],
+    })
+    expect(after.some((c) => c.url.includes('/locks?path=a.bin'))).toBe(true)
+    expect(w.findComponent(PynViewError).exists()).toBe(false)
+
+    const message = 'You do not hold this lock.'
+    const refused = await open(['read', 'lock'], false, undefined, undefined, {
+      renewReply: () =>
+        Promise.resolve(
+          new Response(JSON.stringify({ code: 'not_lock_holder', message }), { status: 403 }),
+        ),
+    })
+    refused.w.findComponent(PynFileView).vm.$emit('renew')
+    await flushPromises()
+    expect(refused.w.findComponent(PynViewError).text()).toBe(message)
   })
 
   it('shows a refused release and reloads the file', async () => {

@@ -11,13 +11,14 @@ import {
   fetchTree,
   lockOn,
   releaseLock,
+  renewLocks,
   repoLockSummary,
   restoreRevision,
 } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
-import { lockUsage } from '../state/my-locks.state'
+import { lockUsage, tryRenew } from '../state/my-locks.state'
 import { useRestore } from '../state/restore.state'
 import { useRefName } from '../state/branch.state'
 import { useRefPicker } from '../state/ref-picker.state'
@@ -269,6 +270,19 @@ const release = () =>
     unmerged.value = []
   })
 
+const renewing = ref(false)
+const renew = async () => {
+  const p = path.value
+  renewing.value = true
+  const message = await tryRenew(p, () => renewLocks(target.value, [p])).finally(async () => {
+    renewing.value = false
+    await poll.run()
+    await syncLock(p)
+    void refreshLockCount()
+  })
+  error.value = message ?? ''
+}
+
 // A commit's version replaces the current one on the default branch.
 const restoring = useRestore(
   {
@@ -355,6 +369,8 @@ onMounted(() => void poll.run())
     :lines="lines"
     :lockable="lockable"
     :releasable="releasable"
+    :renewable="releasable"
+    :renewing="renewing"
     :editable="editable"
     :lock-limit="lockLimit"
     :tree="tree"
@@ -374,6 +390,7 @@ onMounted(() => void poll.run())
     :restore-error="restoring.error.value || undefined"
     @restore="restore"
     @release="release"
+    @renew="renew"
     @edit="router.push(editHref)"
     @toggle-folder="toggleFolder"
     @search="search"
