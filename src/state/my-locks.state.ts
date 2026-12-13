@@ -84,6 +84,6 @@ export function lockUsage(
     .filter(
       (l) => countsForViewer(l, me) && (!l.expires_at || Date.parse(l.expires_at) > now.getTime()),
     )
-    .map((l) => ({ path: l.path, href: href(l.path) }))
+    .map((l) => ({ path: l.path, href: href(l.path), ...(l.agent ? { agent: l.agent } : {}) }))
   return { limit, held, locksHref }
 }
