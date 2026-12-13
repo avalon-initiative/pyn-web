@@ -306,7 +306,10 @@ describe('the lock of an exclusive file', () => {
     expect(e.sent('POST', 'checkout')).toHaveLength(0)
     e.w.findComponent({ name: 'PynButton' }).vm.$emit('click')
     await flushPromises()
-    expect(e.sent('POST', 'checkout')[0].body).toMatchObject({ take_over: true })
+    expect(e.sent('POST', 'checkout')[0].body).toMatchObject({
+      take_over: true,
+      base_commit: COMMIT,
+    })
     expect(e.editor().props('readonlyReason')).toBeUndefined()
   })
 

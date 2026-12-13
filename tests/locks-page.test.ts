@@ -66,6 +66,30 @@ describe('repository locks page', () => {
     })
   })
 
+  it('counts the person and their agents together against the limit', async () => {
+    const mine = { ...lock('a.umap', 'alice'), yours: true }
+    const agent = { ...lock('c.umap', 'alice'), yours: false, agent: 'builder' }
+    stubFetch(() => json({ locks: [mine, agent, lock('b.umap', 'bob')], next_after: null }))
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/acme/game/locks')
+    const w = mount(RepoLocksView, {
+      global: {
+        plugins: [router],
+        provide: {
+          [sessionKey as symbol]: { user: ref('alice'), admin: ref(false), expire: vi.fn() },
+          [repoKey as symbol]: {
+            target: computed(() => ({ owner: 'acme', name: 'game' })),
+            permissions: ref(['read', 'lock']),
+            frozen: ref(false),
+            locks: ref(null),
+          },
+        },
+      },
+    })
+    await flushPromises()
+    expect(w.findComponent(PynLocksPage).props('heldCount')).toBe(2)
+  })
+
   it('falls back to all for an unknown view', async () => {
     expect((await open('/acme/game/locks?view=x')).page.props('view')).toBe('all')
   })

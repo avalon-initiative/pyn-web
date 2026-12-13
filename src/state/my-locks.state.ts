@@ -66,6 +66,10 @@ export const sameLock = (
 export const heldByViewer = (lock: LockInfo & { yours?: boolean | null }, me: string) =>
   lock.yours ?? lock.owner === me
 
+/** Whether the lock counts against the viewer's limit: theirs or one of their agents', which the server counts together. */
+export const countsForViewer = (lock: LockInfo & { yours?: boolean | null }, me: string) =>
+  !!lock.yours || lock.owner === me
+
 /** The viewer's live locks in one repository against its limit; undefined until both are known. */
 export function lockUsage(
   limit: number | undefined,
@@ -78,7 +82,7 @@ export function lockUsage(
   if (limit === undefined || !locks || !me) return undefined
   const held = locks
     .filter(
-      (l) => heldByViewer(l, me) && (!l.expires_at || Date.parse(l.expires_at) > now.getTime()),
+      (l) => countsForViewer(l, me) && (!l.expires_at || Date.parse(l.expires_at) > now.getTime()),
     )
     .map((l) => ({ path: l.path, href: href(l.path) }))
   return { limit, held, locksHref }

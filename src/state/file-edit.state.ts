@@ -39,7 +39,7 @@ export interface FileEditDeps {
   read: (revision: number) => Promise<FetchedContent>
   lockOn: () => Promise<LockInfo | null>
   checkout: (baseCommit?: string | null) => Promise<TakenLock>
-  takeOver: () => Promise<TakenLock>
+  takeOver: (baseCommit: string | null) => Promise<TakenLock>
   release: () => Promise<unknown>
   releaseOnUnload: () => Promise<unknown>
   upload: (text: string) => Promise<string>
@@ -223,10 +223,11 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
   }
 
   async function takeFromAgent() {
+    const commit = base.value?.commit ?? null
     locking.value = true
     problem.value = null
     try {
-      const taken = await deps.takeOver()
+      const taken = await deps.takeOver(commit)
       agentLock.value = null
       lock.value = taken
       unmerged.value = taken.unmerged_changes ?? []

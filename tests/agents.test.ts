@@ -58,7 +58,23 @@ function serve(opts: { agentTokens?: boolean; create?: () => Promise<Response> }
     if (url.startsWith('/v1/me/locks')) return json({ locks: [held], next_after: null })
     if (url === '/v1/repos' || url.startsWith('/v1/repos?'))
       return json({ repos: [{ owner: 'acme', name: 'game', role: 'writer' }], next_after: null })
-    if (url.endsWith('/checkout')) return json({ path: 'a.umap', owner: 'ann' })
+    if (url.startsWith('/v1/repos/acme/game/tree'))
+      return json({
+        path: '',
+        entries: [
+          {
+            name: 'a.umap',
+            path: 'a.umap',
+            kind: 'file',
+            mode: 'exclusive',
+            last_change: { id: 2, commit: 'c'.repeat(40) },
+          },
+        ],
+      })
+    if (url.endsWith('/checkout'))
+      return JSON.parse(String(init.body)).base_commit
+        ? json({ path: 'a.umap', owner: 'ann' })
+        : json({ code: 'stale_base', message: 'stale base for a.umap: you have none' }, 409)
     if (url.endsWith('/release')) return Promise.resolve(new Response(null, { status: 204 }))
     if (method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }))
     return json({ code: 'x', message: 'x' }, 404)
@@ -188,7 +204,7 @@ describe('Agents settings', () => {
     page.vm.$emit('takeOver', 'ag1', { owner: 'acme', name: 'game', path: 'a.umap' })
     await flushPromises()
     const taken = calls.find((c) => c.url === '/v1/repos/acme/game/checkout')!
-    expect(taken.body).toEqual({ path: 'a.umap', take_over: true })
+    expect(taken.body).toEqual({ path: 'a.umap', take_over: true, base_commit: 'c'.repeat(40) })
   })
 
   it('shows the secret and closes the form even when the list cannot be reloaded', async () => {

@@ -8,7 +8,7 @@ import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
 import { useRepoLocks } from '../state/lock-list.state'
-import { heldByViewer, releaseEach, sameLock, tryRenew } from '../state/my-locks.state'
+import { countsForViewer, releaseEach, sameLock, tryRenew } from '../state/my-locks.state'
 import { refreshLockCount } from '../state/top-bar.state'
 
 const VIEWS: LockView[] = ['all', 'mine', 'expiring', 'stale']
@@ -88,7 +88,7 @@ const forceRelease = (f: { lock: LockInfo; reason: string }) =>
 // Exact only once the viewer's whole list is loaded.
 const heldCount = computed(() =>
   (view.value === 'all' || view.value === 'mine') && !list.next.value
-    ? locks.value.filter((l) => heldByViewer(l, me.value)).length
+    ? locks.value.filter((l) => countsForViewer(l, me.value)).length
     : undefined,
 )
 </script>

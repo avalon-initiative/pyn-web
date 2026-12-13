@@ -18,6 +18,8 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import type { ActivePolicy, Branch, RepoDetails, UpdateRepoRequest } from '../types/repo.types'
 import type { Registered } from '../types/auth.types'
+import { entryAt, parentOf } from '@avalon-initiative/pyn-common-ui'
+import { ApiError } from './client'
 import { api, binaryBody, call, postOnUnload } from './http'
 import { agentNames, callNamed } from './lock-agents'
 import { everyPage } from './paging'
@@ -275,8 +277,28 @@ export const checkout = async (
     ),
   )
 
-/** Takes `path` from one of the caller's own agents that holds it. */
-export const takeOver = (r: RepoRef, path: string) => checkout(r, path, null, undefined, true)
+/** The newest commit that changed `path` on `branch`, or null when the path does not exist there. */
+async function newestCommit(r: RepoRef, path: string, branch?: string) {
+  try {
+    const listing = await fetchTree(r, parentOf(path), branch)
+    const hit = entryAt(listing.entries, path)
+    return hit?.kind === 'folder' ? null : (hit?.last_change?.commit ?? null)
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'path_not_found') return null
+    throw e
+  }
+}
+
+/**
+ * Takes `path` from one of the caller's own agents that holds it. The base is `base` when given (null for
+ * a path that does not exist yet), else the path's newest commit on `branch`.
+ */
+export const takeOver = async (
+  r: RepoRef,
+  path: string,
+  { base, branch }: { base?: string | null; branch?: string } = {},
+) =>
+  checkout(r, path, base === undefined ? await newestCommit(r, path, branch) : base, branch, true)
 
 export const releaseLock = (r: RepoRef, path: string) =>
   call<void>(api.POST('/v1/repos/{owner}/{name}/release', { ...at(r), body: { path } }))

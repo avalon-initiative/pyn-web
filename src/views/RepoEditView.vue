@@ -90,8 +90,8 @@ function start() {
         locksChanged()
         return taken
       },
-      takeOver: async () => {
-        const taken = await takeOver(t, p)
+      takeOver: async (commit) => {
+        const taken = await takeOver(t, p, { base: commit, branch: b })
         locksChanged()
         return taken
       },
