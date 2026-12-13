@@ -135,6 +135,7 @@ describe('branches page', () => {
   async function open(url: string) {
     const calls: string[] = []
     stubFetch((u: string) => {
+      if (u.includes('/pulls')) return json({ pulls: [], next_before: null, total: 0 })
       calls.push(u)
       if (u.includes('after=main')) return json({ branches: [branch('zeta')], next_after: null })
       return json({ branches: [branch('main'), branch('alpha')], next_after: 'main' })

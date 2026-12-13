@@ -34,6 +34,7 @@ async function open(
     postReply?: Promise<Response>[]
     user?: string
     list?: unknown[]
+    pulls?: unknown[]
   } = {},
 ) {
   const calls: { url: string; method: string; body?: string }[] = []
@@ -44,6 +45,8 @@ async function open(
     if (method === 'PATCH') return json(branch('feature/y'))
     if (method === 'DELETE') return Promise.resolve(replies.shift()!)
     if (method === 'POST') return opts.postReply?.shift() ?? json(branch('new'))
+    if (url.includes('/pulls'))
+      return json({ pulls: opts.pulls ?? [], next_before: null, total: opts.pulls?.length ?? 0 })
     return json({
       branches: opts.list ?? [branch('main', true), branch('feature/x')],
       next_after: null,
@@ -92,7 +95,7 @@ describe('branches page', () => {
     expect(stale.findComponent(PynBranchesPage).props('view')).toBe('stale')
   })
 
-  it('fills the views, author and counts from the one list call', async () => {
+  it('fills the views, author and counts from the one list call and one pulls call', async () => {
     const { w, calls } = await open({
       list: [
         branch('main', true),
@@ -100,7 +103,10 @@ describe('branches page', () => {
         branch('old', false, { active: false, stale: true, updated_by: null }),
       ],
     })
-    expect(calls.map((c) => c.url)).toEqual(['/v1/repos/acme/game/branches'])
+    expect(calls.map((c) => c.url)).toEqual([
+      '/v1/repos/acme/game/branches',
+      '/v1/repos/acme/game/pulls?limit=100',
+    ])
     const page = w.findComponent(PynBranchesPage)
     expect(page.props('yours')).toEqual(['mine'])
     expect(page.props('active')).toEqual(['main', 'mine'])
@@ -114,6 +120,34 @@ describe('branches page', () => {
       updatedBy: { username: 'bob' },
     })
     expect(rows[2].updatedBy).toBeUndefined()
+  })
+
+  it('shows the newest pull request of each branch from one pulls request', async () => {
+    const pull = (number: number, head: string, state: string, draft = false) => ({
+      number,
+      head,
+      state,
+      draft,
+    })
+    const { w, calls } = await open({
+      pulls: [
+        pull(5, 'feature/x', 'open', true),
+        pull(3, 'feature/x', 'merged'),
+        pull(2, 'old', 'closed'),
+      ],
+      list: [branch('main', true), branch('feature/x'), branch('old'), branch('plain')],
+    })
+    expect(calls.filter((c) => c.url.includes('/pulls'))).toHaveLength(1)
+    const rows = w.findComponent(PynBranchesPage).props('branches')
+    expect(rows[0].pull).toBeUndefined()
+    expect(rows[1].pull).toEqual({
+      number: 5,
+      state: 'open',
+      draft: true,
+      href: '/acme/game/pulls/5',
+    })
+    expect(rows[2].pull).toMatchObject({ number: 2, state: 'closed' })
+    expect(rows[3].pull).toBeUndefined()
   })
 
   it('hides the Yours view without a sign-in', async () => {

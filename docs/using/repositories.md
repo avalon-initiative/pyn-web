@@ -60,7 +60,8 @@ binary files, larger files and symbolic links have no pencil.
 
 The **Branches** tab lists branches by view: yours, active, stale and all. With write access you can create, rename
 and delete branches here; a new branch can also be started from a file or from History. Deleting a branch that is not
-merged needs an extra confirmation. Tags are listed on their own page (the tag count next to the branch picker),
+merged needs an extra confirmation. Each branch shows its newest pull request (open, merged or closed, with its
+number), read from the repository's most recent pull requests; Delete is offered on a merged branch. Tags are listed on their own page (the tag count next to the branch picker),
 where you can create and delete them.
 
 Branches and how exclusive paths behave across them:
