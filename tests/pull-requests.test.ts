@@ -611,6 +611,38 @@ describe('pull request page', () => {
     w.unmount()
   })
 
+  it('keeps and guards text typed in the review, title, body, reply and dismiss fields', async () => {
+    stubFetch(appReply())
+    const { w } = await mountApp('/acme/game/pulls/7', document.body)
+    const page = w.findComponent(PynPullRequestPage)
+    const leaves = () => {
+      const e = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    expect(leaves()).toBe(false)
+    const fields: [string, unknown][] = [
+      ['reviewBody', 'Needs work'],
+      ['replyDraft', 'Agreed'],
+      ['dismissMessage', 'Stale'],
+      ['titleDraft', 'A new title'],
+      ['bodyDraft', 'New text'],
+    ]
+    for (const [name, value] of fields) {
+      page.vm.$emit(`update:${name}`, value)
+      if (name === 'titleDraft') page.vm.$emit('update:editingTitle', true)
+      if (name === 'bodyDraft') page.vm.$emit('update:editingBody', true)
+      await flushPromises()
+      expect(leaves(), name).toBe(true)
+      page.vm.$emit(`update:${name}`, '')
+      page.vm.$emit('update:editingTitle', false)
+      page.vm.$emit('update:editingBody', false)
+      await flushPromises()
+      expect(leaves(), name).toBe(false)
+    }
+    w.unmount()
+  })
+
   it('shows the overview with the timeline and the viewer abilities', async () => {
     const { w, calls } = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()))
     const page = w.findComponent(PynPullRequestPage)

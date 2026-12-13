@@ -8,7 +8,7 @@ import {
   repoPath,
 } from '@avalon-initiative/pyn-common-ui'
 import type { PullTab } from '@avalon-initiative/pyn-common-ui'
-import { computed, inject } from 'vue'
+import { computed, inject, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 import type { RouteLocationNormalized } from 'vue-router'
 import {
@@ -40,6 +40,7 @@ import { useHashScroll } from '../state/hash.state'
 import { useUnloadGuard } from '../state/unload-guard.state'
 import { commentOrder } from '../state/preferences.state'
 import { usePullPage } from '../state/pull-page.state'
+import { usePullUnsent } from '../state/pull-unsent.state'
 
 const DISCARD = 'Discard what you have written and not sent?'
 const TABS: Record<string, PullTab> = {
@@ -158,12 +159,24 @@ const pageError = computed(() => page.error.value || undefined)
 // A link to a line comment lands on its thread once both the diff and the threads are drawn.
 useHashScroll(() => tab.value === 'files' && !!diff.value && !!threads.value)
 
+const typed = usePullUnsent()
+watch(number, typed.reset)
+
 // Text on its way to the server is not counted.
 const unsent = computed(
   () =>
     (!!draft.value.trim() && !comment.busy.value) ||
     (!!lineDraft.value.trim() && !discussion.value?.busy) ||
-    (pending.value.length > 0 && !review.busy.value),
+    (pending.value.length > 0 && !review.busy.value) ||
+    (!!typed.reviewBody.value.trim() && !review.busy.value) ||
+    (!!typed.replyDraft.value.trim() && !discussion.value?.busy) ||
+    (!!typed.dismissMessage.value.trim() && !dismiss.busy.value) ||
+    (typed.editingTitle.value &&
+      typed.titleDraft.value.trim() !== pull.value?.title &&
+      !titleAction.busy.value) ||
+    (typed.editingBody.value &&
+      typed.bodyDraft.value !== pull.value?.body &&
+      !bodyAction.busy.value),
 )
 useUnloadGuard(() => !!me.value && unsent.value)
 
@@ -204,6 +217,14 @@ onBeforeRouteUpdate(mayLeave)
       v-model:filter="filter"
       v-model:reviewing="reviewing"
       v-model:dismissing="dismissing"
+      v-model:editing-title="typed.editingTitle.value"
+      v-model:title-draft="typed.titleDraft.value"
+      v-model:editing-body="typed.editingBody.value"
+      v-model:body-draft="typed.bodyDraft.value"
+      v-model:review-body="typed.reviewBody.value"
+      v-model:review-verdict="typed.reviewVerdict.value"
+      v-model:dismiss-message="typed.dismissMessage.value"
+      v-model:reply-draft="typed.replyDraft.value"
       :pull="pull"
       :tab="tab"
       :base-path="basePath"
