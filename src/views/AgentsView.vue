@@ -38,23 +38,25 @@ const load = () =>
 
 async function create(form: AgentForm) {
   errors.value = {}
-  const ok = await attempt(async () => {
+  let made: Awaited<ReturnType<typeof createAgent>> | undefined
+  await attempt(async () => {
     try {
-      const made = await createAgent(agentRequest(form))
-      created.value = {
-        secret: made.token,
-        server: globalThis.location.origin,
-        repo: form.repositories.repos?.[0],
-      }
+      made = await createAgent(agentRequest(form))
     } catch (e) {
       const problem = agentProblem(e)
       if (!problem.errors) throw e
       errors.value = problem.errors
-      return
     }
-    await reload()
   })
-  if (ok && created.value) adding.value = false
+  if (!made) return
+  // The secret shows once, whatever the reload does.
+  created.value = {
+    secret: made.token,
+    server: globalThis.location.origin,
+    repo: form.repositories.repos?.[0],
+  }
+  adding.value = false
+  await attempt(reload)
 }
 
 const revoke = (id: string) =>

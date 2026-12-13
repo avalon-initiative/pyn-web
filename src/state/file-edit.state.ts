@@ -12,6 +12,7 @@ import type {
 import { ApiError, describeError } from '../api/client'
 import type { TakenLock, UnmergedChange } from '../types/lock.types'
 import type { CheckinBody } from '../types/policy.types'
+import { heldByViewer } from './my-locks.state'
 import { EDIT_POLICY, POLICY_PATH } from './policy.state'
 import { markUnloading, takeUnloading } from './unload-release.state'
 
@@ -38,6 +39,7 @@ export interface FileEditDeps {
   read: (revision: number) => Promise<FetchedContent>
   lockOn: () => Promise<LockInfo | null>
   checkout: (baseCommit?: string | null) => Promise<TakenLock>
+  takeOver: () => Promise<TakenLock>
   release: () => Promise<unknown>
   releaseOnUnload: () => Promise<unknown>
   upload: (text: string) => Promise<string>
@@ -115,8 +117,13 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
   const mode = computed(() => base.value?.mode)
   const can = (p: string) => ctx.permissions().includes(p)
 
+  // A lock one of the person's own agents holds: not this edit's to use unless taken over.
+  const agentLock = ref<LockInfo | null>(null)
+
   const readonlyReason = computed(() => {
     if (refused.value) return refused.value
+    if (agentLock.value)
+      return `Your agent ${agentLock.value.agent} holds the lock on this file. Take it over or release it to edit.`
     if (kind.value && kind.value !== 'branch')
       return 'Tags and commits are read-only. Switch to a branch to edit.'
     if (!can('checkin')) return 'You do not have permission to commit in this repository.'
@@ -182,8 +189,14 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
       const held = await deps.lockOn()
       if (closed) return
       if (held && live(held)) {
+        if (held.agent && held.owner === ctx.me()) {
+          agentLock.value = held
+          took = false
+          unmerged.value = []
+          return
+        }
         // Mine already, or someone else's: neither is this edit's to release.
-        if (held.owner !== ctx.me()) {
+        if (!heldByViewer(held, ctx.me())) {
           took = false
           unmerged.value = []
         }
@@ -207,6 +220,33 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
       checkingOut = false
       locking.value = false
     }
+  }
+
+  async function takeFromAgent() {
+    locking.value = true
+    problem.value = null
+    try {
+      const taken = await deps.takeOver()
+      agentLock.value = null
+      lock.value = taken
+      unmerged.value = taken.unmerged_changes ?? []
+      took = true
+    } catch (e) {
+      if (!refuse(e)) problem.value = failed(e)
+    } finally {
+      locking.value = false
+    }
+  }
+
+  async function releaseAgentLock() {
+    try {
+      await deps.release()
+      agentLock.value = null
+    } catch (e) {
+      problem.value = failed(e)
+      return
+    }
+    await takeLock()
   }
 
   async function loadRule() {
@@ -445,6 +485,9 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
     orphan,
     open,
     takeLock,
+    agentLock,
+    takeFromAgent,
+    releaseAgentLock,
     preview,
     commit,
     close,

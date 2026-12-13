@@ -5,7 +5,7 @@ import type { Ref } from 'vue'
 import { listPulls } from '../api/pulls'
 import type { ServerPullSummary } from '../types/pull.types'
 
-type BranchPull = NonNullable<BranchListItem['pull']>
+type BranchPull = NonNullable<BranchListItem['pull']> & { endedAt?: string }
 
 const PAGE = 100
 const MAX_PAGES = 3
@@ -20,9 +20,21 @@ export function newestByHead(pulls: ServerPullSummary[], target: RepoRef): Map<s
       state: p.state,
       draft: p.draft,
       href: repoPath(target, `pulls/${p.number}`),
+      endedAt: p.merged_at ?? p.closed_at ?? undefined,
     })
   }
   return out
+}
+
+/** A merged or closed pull request belongs to an earlier branch of that name when the branch changed after it ended. */
+export function pullForBranch(
+  pull: BranchPull | undefined,
+  updatedAt?: string | null,
+): NonNullable<BranchListItem['pull']> | undefined {
+  if (!pull) return undefined
+  const { endedAt, ...shown } = pull
+  if (endedAt && updatedAt && Date.parse(updatedAt) > Date.parse(endedAt)) return undefined
+  return shown
 }
 
 /** Pull requests for the branch list, read in a few pages of the repository's list, not one request per branch. */

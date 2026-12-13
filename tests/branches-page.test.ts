@@ -1,3 +1,4 @@
+import { pullForBranch } from '../src/state/branch-pulls.state'
 import { PynBranchDialog, PynBranchesPage } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -243,5 +244,15 @@ describe('branches page', () => {
     expect(dels).toHaveLength(2)
     expect(dels[1].url).toContain('force=true')
     expect(dialog(w).props('open')).toBe(false)
+  })
+})
+
+describe('pull requests of recreated branches', () => {
+  it('keeps an open one and drops an ended one the branch has changed since', () => {
+    const open = { number: 1, state: 'open', draft: false, href: '/p/1' } as const
+    const merged = { ...open, state: 'merged', endedAt: '2026-12-01T00:00:00Z' } as const
+    expect(pullForBranch(open, '2026-12-05T00:00:00Z')).toEqual(open)
+    expect(pullForBranch(merged, '2026-11-30T00:00:00Z')).toMatchObject({ number: 1 })
+    expect(pullForBranch(merged, '2026-12-05T00:00:00Z')).toBeUndefined()
   })
 })

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  PynButton,
   PynFileEditor,
   PynViewNotice,
   VIEW_LIMIT,
@@ -18,6 +19,7 @@ import { createPull, getReviewRule } from '../api/pulls'
 import {
   checkin,
   checkout,
+  takeOver,
   createBranch,
   deleteBranch,
   fetchContent,
@@ -85,6 +87,11 @@ function start() {
       lockOn: () => lockOn(t, p),
       checkout: async (commit) => {
         const taken = await checkout(t, p, commit, b)
+        locksChanged()
+        return taken
+      },
+      takeOver: async () => {
+        const taken = await takeOver(t, p)
         locksChanged()
         return taken
       },
@@ -196,6 +203,11 @@ onBeforeUnmount(() => {
   >
     <div v-for="c in edit.unmerged" :key="c.branch">{{ unmergedText(c, now) }}</div>
     <div>You hold the lock; this is a warning only.</div>
+  </PynViewNotice>
+  <PynViewNotice v-if="edit.agentLock" tone="warning" persistent>
+    Your agent {{ edit.agentLock.agent }} holds the lock on this file.
+    <PynButton label="Take over" variant="secondary" @click="edit.takeFromAgent" />
+    <PynButton label="Release" variant="secondary" @click="edit.releaseAgentLock" />
   </PynViewNotice>
   <PynFileEditor
     :key="`${edit.path}@${edit.branch ?? ''}`"

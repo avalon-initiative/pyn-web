@@ -19,7 +19,4 @@ export const agentLocks = () =>
   )
 
 /** What the server supports; an older one leaves a flag out. */
-export const fetchCapabilities = () =>
-  call<Wire['ServerCapabilities']>(api.GET('/v1/capabilities')).catch(
-    () => ({}) as Wire['ServerCapabilities'],
-  )
+export const fetchCapabilities = () => call<Wire['ServerCapabilities']>(api.GET('/v1/capabilities'))

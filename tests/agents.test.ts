@@ -6,7 +6,7 @@ import { createMemoryHistory } from 'vue-router'
 import { agentNames } from '../src/api/lock-agents'
 import { makeRouter } from '../src/router'
 import { agentInfo, agentRequest } from '../src/state/agents.state'
-import { resetCapabilities } from '../src/state/capabilities.state'
+import { resetCapabilities, useAgentTokens } from '../src/state/capabilities.state'
 import { sessionKey } from '../src/state/context.state'
 import { heldByViewer } from '../src/state/my-locks.state'
 import AccountView from '../src/views/AccountView.vue'
@@ -191,6 +191,28 @@ describe('Agents settings', () => {
     expect(taken.body).toEqual({ path: 'a.umap', take_over: true })
   })
 
+  it('shows the secret and closes the form even when the list cannot be reloaded', async () => {
+    serve()
+    const w = await open()
+    const page = w.getComponent(PynAgents)
+    vi.mocked(globalThis.fetch).mockImplementation((url, init) =>
+      String(url) === '/v1/tokens' && (init?.method ?? 'GET') === 'POST'
+        ? json({ token: 'pyn_secret', info: token('ag2', { agent: true }) }, 201)
+        : json({ code: 'x', message: 'down' }, 500),
+    )
+    page.vm.$emit('create', {
+      name: 'ag2',
+      access: 'read',
+      repositories: { mode: 'selected', repos: ['acme/game'] },
+      permissions: [],
+      never: true,
+    })
+    await flushPromises()
+    expect(page.props('created')).toMatchObject({ secret: 'pyn_secret' })
+    expect(page.props('adding')).toBe(false)
+    expect(page.props('error')).toBe('down')
+  })
+
   it('links the tokens and agents pages to each other', async () => {
     serve()
     const agents = await open()
@@ -237,5 +259,31 @@ describe('settings navigation', () => {
   it('leaves it out for a server without them', async () => {
     serve({ agentTokens: false })
     expect(await nav()).not.toContain('agents')
+  })
+})
+
+describe('agent capabilities', () => {
+  const run = (answer: () => Promise<Response>) => {
+    resetCapabilities()
+    stubFetch(answer)
+    return useAgentTokens()
+  }
+
+  it('reads a missing route as unsupported and keeps that', async () => {
+    const a = run(() => json({ code: 'not_found', message: 'x' }, 404))
+    await a.ready
+    expect(a.supported.value).toBe(false)
+  })
+
+  it('asks again after any other failure', async () => {
+    let n = 0
+    const a = run(() =>
+      n++ ? json({ agent_tokens: true }) : json({ code: 'x', message: 'x' }, 500),
+    )
+    await a.ready
+    expect(a.supported.value).toBeUndefined()
+    const b = useAgentTokens()
+    await b.ready
+    expect(b.supported.value).toBe(true)
   })
 })

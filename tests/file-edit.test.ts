@@ -299,6 +299,17 @@ describe('the lock of an exclusive file', () => {
     expect(e.sent('POST', 'release')).toHaveLength(1)
   })
 
+  it("does not open for editing on a lock of the person's own agent, and takes it over on request", async () => {
+    const agent = { ...mine, yours: false, agent: 'builder' }
+    const e = await open({ mode: 'exclusive', locks: [agent] })
+    expect(e.editor().props('readonlyReason')).toContain('builder')
+    expect(e.sent('POST', 'checkout')).toHaveLength(0)
+    e.w.findComponent({ name: 'PynButton' }).vm.$emit('click')
+    await flushPromises()
+    expect(e.sent('POST', 'checkout')[0].body).toMatchObject({ take_over: true })
+    expect(e.editor().props('readonlyReason')).toBeUndefined()
+  })
+
   it('shows who holds it and leaves it alone', async () => {
     const e = await open({ mode: 'exclusive', locks: [theirs] })
     expect(e.editor().props('lock')).toEqual(theirs)
