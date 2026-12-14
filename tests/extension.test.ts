@@ -244,7 +244,7 @@ describe('footer, banner and layout', () => {
 
   it('keeps the stock footer and no banner with nothing registered', async () => {
     const { el } = await open('/')
-    expect(el.textContent).toContain('Support pyn')
+    expect(el.textContent).toContain('Support PYN')
     expect(el.querySelector('#site-footer')).toBeNull()
     expect(el.querySelector('#promo')).toBeNull()
   })
@@ -254,7 +254,7 @@ describe('footer, banner and layout', () => {
     const inside = await open('/', ext)
     expect(inside.el.querySelector('#site-footer')).toBeNull()
     expect(inside.el.querySelector('[data-slim-footer]')).not.toBeNull()
-    expect(inside.el.textContent).not.toContain('Support pyn')
+    expect(inside.el.textContent).not.toContain('Support PYN')
     expect(inside.el.querySelector('#promo')?.textContent).toBe('offer')
     document.body.innerHTML = ''
     const out = await open('/', ext, signedOut)

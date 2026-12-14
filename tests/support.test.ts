@@ -41,7 +41,7 @@ describe('footer support button', () => {
   it('is shown by default and opens the dialog with the Ko-fi option', async () => {
     await open(undefined, {})
     const button = supportButton()!
-    expect(button.textContent).toContain('Support pyn')
+    expect(button.textContent).toContain('Support PYN')
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     button.focus()
     button.click()
