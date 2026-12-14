@@ -4,7 +4,8 @@ import type { Composer } from 'vue-i18n'
 import type { Ref } from 'vue'
 import { followPynLocale } from '@avalon-initiative/pyn-common-ui'
 import en from '../locales/en.json'
-import type { MessageTree, Translate } from '../types/i18n.types'
+import type { Translate } from '../types/i18n.types'
+import type { MessageTree } from '../types/messages.types'
 import { keepLanguage, keptLanguage, pickLanguage } from './language.state'
 
 let composer: Composer | undefined
@@ -62,15 +63,4 @@ export function startLanguage(): void {
 /** The translate function and the language in use; call `t` in a template or a `computed`, never once in setup. */
 export function useT(): { t: Translate; language: Ref<string> } {
   return { t: translate, language: language() }
-}
-
-/** For an extension's own texts: any key, such as `cloud.plans.title`; named `text` so that this repo's key check leaves the extension's keys alone. */
-export function useExtensionT(): {
-  text: (key: string, named?: Record<string, unknown>) => string
-  language: Ref<string>
-} {
-  return {
-    text: translate as unknown as (key: string, named?: Record<string, unknown>) => string,
-    language: language(),
-  }
 }

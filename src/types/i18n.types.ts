@@ -9,11 +9,6 @@ type Paths<T, Prefix extends string = ''> = {
 /** Every key of the app's own messages, such as `errors.repoNotFound`; a wrong one does not compile. */
 export type MessageKey = Paths<Messages>
 
-/** A tree of messages: a text, or a group of them. */
-export interface MessageTree {
-  [key: string]: string | MessageTree
-}
-
 export type Named = Record<string, unknown>
 
 /** Translates one key; a number picks the plural form and fills `{count}`. */

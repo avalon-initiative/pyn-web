@@ -9,8 +9,8 @@ import {
   setLanguage,
   startLanguage,
   translate,
-  useExtensionT,
 } from '../src/state/i18n.state'
+import { useExtensionT } from '../src/state/extension-texts.state'
 import { LANGUAGE_KEY, pickLanguage } from '../src/state/language.state'
 
 afterEach(() => {
@@ -55,13 +55,15 @@ describe('an extension’s texts', () => {
 
   it('are read under its own name space, and fall back to English', () => {
     createPynApp(
-      { texts: { namespace: 'cloud', languages: { en: { plans: { title: 'Plans' } }, fr: {} } } },
+      {
+        texts: { namespace: 'cloud', languages: { en: { reports: { title: 'Reports' } }, fr: {} } },
+      },
       createMemoryHistory(),
     )
     const { text } = useExtensionT()
-    expect(text('cloud.plans.title')).toBe('Plans')
+    expect(text('cloud.reports.title')).toBe('Reports')
     language().value = 'fr'
-    expect(text('cloud.plans.title')).toBe('Plans')
+    expect(text('cloud.reports.title')).toBe('Reports')
   })
 
   it('are refused for a name that is not a name space, one that clashes, or a bad language', () => {

@@ -63,13 +63,37 @@ as the standard app does; skip it when the build is not served by the image.
 | `footerLinks`      | `SiteFooterLink[]`                        | `{ label, href }`, after Documentation and Contact in the signed-in footer bar. Internal, `https:` or `mailto:` hrefs.                                                                                                                                                                                                                                                                                  |
 | `banner`           | `Component`                               | Rendered under the top bar, in flow, on every page in the shell, signed in and out.                                                                                                                                                                                                                                                                                                                     |
 | `inviteAction`     | `InviteAction`                            | `{ label, href }`: a signed-out top-bar link shown only when the server takes sign-ups by invitation. Internal href.                                                                                                                                                                                                                                                                                    |
+| `texts`            | `ExtensionTexts`                          | `{ namespace, languages }`: the extension's own texts, one tree per language, under a name space of its own. See [Texts of an extension](#texts-of-an-extension).                                                                                                                                                                                                                                       |
 
 `PublicPage` is `{ component, flush? }`; a bare component is the same as `{ component }`. `flush: true` drops the page
 column and padding (`PynShell`'s `flush`) so the page can lay out full-width sections, signed in and out.
 
 `createPynApp` throws, naming the entry, when a route is outside the prefix, declares an alias or reuses a built-in
 route name, when an entry id is already taken, when an `href` is not an internal path, when a public page's name is
-not in `PUBLIC_PAGE_NAMES`, or when `inviteAction` has a blank label.
+not in `PUBLIC_PAGE_NAMES`, when `inviteAction` has a blank label, or when `texts` has an unknown field, a name space that is not camelCase or is already used by the app, or a language that is not a language tag.
+
+## Texts of an extension
+
+The app has its own `vue-i18n` instance, and the library's components follow its language. An extension brings its texts
+through `texts`, one tree per language, under a name space of its own (`cloud`, never one of the app's own file names
+such as `errors`):
+
+```ts
+createPynApp({
+  texts: {
+    namespace: 'cloud',
+    languages: { en: { reports: { title: 'Reports' } }, es: { reports: { title: 'Informes' } } },
+  },
+  routes,
+})
+```
+
+A page reads them with `useExtensionT()`, which returns `{ text, language }`: `text('cloud.reports.title')`. A text left
+out of a language shows in English. The language is the one kept on the device, then the browser's, then English, worked
+out once when the app is created; a language only counts when some texts exist for it, so the extension's `es` makes
+Spanish available. The check of this repository's keys does not run in the extension, which is why the function is not
+called `t`; the extension keeps its keys in order the way the [guide](texts-and-translations.md) describes. The package
+depends on `vue-i18n`, so a consumer installs it and keeps the message compiler.
 
 ## Sign-in and signed-out pages
 
@@ -132,7 +156,7 @@ Pages render inside the shell, so they get the top bar and theme for free. A pag
 
 - the session: `inject(sessionKey)` gives `{ user, admin, expire }` (refs; call `expire()` when the server answers 401);
 - the API: `api` (typed `openapi-fetch` client, adds the CSRF header) and `call(request)` (unwraps the body and throws
-  `ApiError`); `describeError(e)` turns an error into text; `Schemas` is the server's wire types.
+  `ApiError`); `describeError(e)` turns an error into text, by the server's error code, in the language in use (the server's own English where a code has no message yet); `Schemas` is the server's wire types.
 - sign-in: `signInHref(path)` is the sign-in address that comes back to `path`; `LOGIN_PATH` and `SIGNUP_PATH` are
   `/login` and `/signup`.
 

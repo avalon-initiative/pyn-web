@@ -5,8 +5,8 @@ export { sessionKey } from './state/context.state'
 export type { SessionContext } from './state/context.state'
 export { api, call } from './api/http'
 export { ApiError, describeError } from './api/client'
-export { useExtensionT } from './state/i18n.state'
-export type { MessageTree } from './types/i18n.types'
+export { useExtensionT } from './state/extension-texts.state'
+export type { MessageTree } from './types/messages.types'
 export type {
   AccountMenuItem,
   ExtensionTexts,

@@ -96,6 +96,7 @@ import ReportsView from './ReportsView.vue'
 const extension: PynExtension = {
   routes: [{ path: `${EXTENSION_PREFIX}/reports`, name: 'reports', component: ReportsView }],
   navItems: [{ id: 'reports', label: 'Reports', href: `${EXTENSION_PREFIX}/reports` }],
+  texts: { namespace: 'reports', languages: { en: { title: 'Reports' } } },
 }
 const min: string = minServer.min_server
 console.info(`needs pyn server ${min}`)
@@ -104,7 +105,13 @@ void configureHost(app).then(() => app.mount('#app'))
 TS
 
 echo "smoke-package: type-check the composing app"
-(cd "$app" && "$repo/node_modules/.bin/vue-tsc" -p tsconfig.json)
+# vue-i18n's own typings ask for a newer vue than exists (GenericComponentInstance); every other error counts.
+set +e
+typecheck="$(cd "$app" && "$repo/node_modules/.bin/vue-tsc" -p tsconfig.json 2>&1)"
+status=$?
+set -e
+errors="$(grep -E 'error TS' <<<"$typecheck" | grep -v 'node_modules/vue-i18n/dist/vue-i18n.d.ts.*GenericComponentInstance' || true)"
+if [[ $status -ne 0 && -n "$errors" ]]; then echo "$typecheck" >&2; die "the composing app does not type-check"; fi
 echo "smoke-package: build the composing app"
 (cd "$app" && "$repo/node_modules/.bin/vite" build --logLevel warn)
 

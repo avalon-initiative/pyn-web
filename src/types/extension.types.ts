@@ -1,7 +1,7 @@
 import type { MenuItem, NavItem, SiteFooterLink } from '@avalon-initiative/pyn-common-ui'
 import type { Component } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
-import type { MessageTree } from './i18n.types'
+import type { MessageTree } from './messages.types'
 
 /** A top-level account-menu entry: a link (`href`) or a button that runs `onSelect`. */
 export interface AccountMenuItem extends MenuItem {

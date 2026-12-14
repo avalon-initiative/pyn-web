@@ -2,6 +2,7 @@ import type { SecondFactorMethod } from '@avalon-initiative/pyn-common-ui'
 import { formatWait } from '@avalon-initiative/pyn-common-ui'
 import { reservedMessage } from '../types/name.types'
 import type { Translate } from '../types/i18n.types'
+import type { TextFn } from '../types/messages.types'
 import { translate } from '../state/i18n.state'
 
 export class ApiError extends Error {
@@ -101,8 +102,9 @@ function reservedName(e: ApiError): string {
   return reservedMessage(name === undefined ? 'That name' : `"${name}"`)
 }
 
-/** The message for an error: by its code, else the server's own text; `t` is the app's translate. */
-export function describeError(e: unknown, t: Translate = translate): string {
+/** The message for an error: by its code, else the server's own text; `text` is a translate function. */
+export function describeError(e: unknown, text: TextFn = translate as unknown as TextFn): string {
+  const t = text as Translate
   if (e instanceof ApiError && e.code === 'too_many_attempts')
     return t('errors.tooManyAttempts', { wait: formatWait(e.retryAfter) })
   if (e instanceof ApiError && e.code === 'reserved_name') return reservedName(e)
