@@ -41,7 +41,7 @@ export const COMMUNITY_FILES = [
   { label: 'Getting help', href: SITE_LINKS.contact },
 ]
 
-export const MOTTO = "Merge what can be merged, lock what shouldn't be."
+export const MOTTO = 'Version control, evolved.'
 
 /** Links the signed-out top bar always shows, ahead of a build's own. */
 export const SITE_NAV: NavItem[] = [{ id: 'platform', label: 'Platform', href: PLATFORM_PATH }]

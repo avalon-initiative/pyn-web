@@ -53,7 +53,7 @@ describe('/platform', () => {
   it('renders on a private server for a signed-out visitor, with the site footer', async () => {
     const { el, path } = await open('/platform', privateSignedOut)
     expect(path()).toBe('/platform')
-    expect(el.querySelector('h1')?.textContent).toContain('lock what shouldn')
+    expect(el.querySelector('h1')?.textContent).toContain('Lock deliberately')
     expect(el.textContent).toContain('Shared or exclusive, path by path')
     expect(el.textContent).toContain('pyn lock art/hero.psd')
     expect(el.textContent).toContain('Self-host in minutes')
@@ -74,7 +74,7 @@ describe('/platform', () => {
     expect(el.textContent).not.toMatch(/\bAI\b/)
     const text = el.textContent ?? ''
     expect(text.indexOf('Give every coding agent')).toBeGreaterThan(
-      text.indexOf('lock what shouldn'),
+      text.indexOf('Lock deliberately'),
     )
     expect(text.indexOf('Give every coding agent')).toBeLessThan(
       text.indexOf('Shared or exclusive, path by path'),

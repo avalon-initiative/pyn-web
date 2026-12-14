@@ -42,7 +42,7 @@ describe('/about', () => {
   it('says what pyn is and links the repositories and community files', async () => {
     const { el, path } = await open('/about')
     expect(path()).toBe('/about')
-    expect(el.querySelector('h1')?.textContent).toContain('lock what shouldn')
+    expect(el.querySelector('h1')?.textContent).toContain('Lock deliberately')
     expect(el.textContent).toContain('Apache 2.0')
     expect(el.textContent).toContain('never runs git or loads a git library')
     for (const { href } of [...REPOSITORIES, ...COMMUNITY_FILES])

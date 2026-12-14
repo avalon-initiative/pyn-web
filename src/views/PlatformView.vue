@@ -143,10 +143,10 @@ const installPoints = [
 </script>
 
 <template>
-  <PynHero eyebrow="Version control, built from the ground up" :lede="heroLede">
+  <PynHero eyebrow="Version control, evolved." :lede="heroLede">
     <template #heading>
-      <PynModeText mode="shared">Merge</PynModeText> what can be merged,
-      <PynModeText mode="exclusive">lock</PynModeText> what shouldn't be.
+      <PynModeText mode="shared">Merge</PynModeText> freely.
+      <PynModeText mode="exclusive">Lock</PynModeText> deliberately.
     </template>
     <template #actions>
       <PynButton href="#install" size="lg" label="Get started" />

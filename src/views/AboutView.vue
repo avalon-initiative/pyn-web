@@ -56,8 +56,8 @@ const principles: FeatureItem[] = [
 <template>
   <PynHero eyebrow="About PYN" :lede="heroLede">
     <template #heading>
-      <PynModeText mode="shared">Merge</PynModeText> what can be merged,
-      <PynModeText mode="exclusive">lock</PynModeText> what shouldn't be.
+      <PynModeText mode="shared">Merge</PynModeText> freely.
+      <PynModeText mode="exclusive">Lock</PynModeText> deliberately.
     </template>
     <template #actions>
       <PynButton :href="PLATFORM_PATH" size="lg" label="See the platform" />
