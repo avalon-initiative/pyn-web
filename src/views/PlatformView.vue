@@ -156,7 +156,7 @@ const installPoints = [
     id="agents"
     eyebrow="Coding agents"
     heading="Give every coding agent its own locks"
-    lede="Run several agents on one repository, beside your team. Each has a token, a clone and locks of its own. Telling an agent not to touch a file is an instruction; a lock is enforced by the server."
+    lede="Run several agents on one repository, beside your team. Each has a token, a folder and locks of its own. Telling an agent not to touch a file is an instruction; a lock is enforced by the server."
   >
     <PynChecklist :items="agentPoints" />
     <template #actions>
