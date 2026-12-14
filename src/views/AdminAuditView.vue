@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* eslint-disable pyn-texts/no-raw-text */
 import { PynAudit, PynViewHeader, PynViewStack } from '@avalon-initiative/pyn-common-ui'
 import { onMounted } from 'vue'
 import { listServerAudit } from '../api/admin'

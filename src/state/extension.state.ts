@@ -8,6 +8,8 @@ import type {
   PynExtension,
 } from '../types/extension.types'
 import { SITE_NAV } from './site.state'
+import { isLanguageTag } from './language.state'
+import en from '../locales/en.json'
 
 /** Neither "_" nor "-" can be a user, organization or repository name, so nothing here can shadow `/:owner/:name`. */
 export const EXTENSION_PREFIX = '/_/x'
@@ -129,9 +131,24 @@ export function validateExtension(
     if (!internal(link.href) && !/^(https:\/\/|mailto:)/i.test(link.href))
       throw new Error(`footer link "${link.label}" needs an internal, https or mailto href`)
   }
+  checkTexts(ext.texts)
   const invite = ext.inviteAction
   if (invite && !invite.label.trim()) throw new Error('inviteAction needs a label')
   if (invite && !internal(invite.href)) throw new Error('inviteAction needs an internal href')
+}
+
+const TEXT_KEYS = ['namespace', 'languages']
+
+function checkTexts(texts: PynExtension['texts']): void {
+  if (!texts) return
+  for (const key of Object.keys(texts))
+    if (!TEXT_KEYS.includes(key)) throw new Error(`texts: unknown field "${key}"`)
+  if (!/^[a-z][A-Za-z0-9]*$/.test(texts.namespace ?? ''))
+    throw new Error('texts.namespace must be camelCase, such as "cloud"')
+  if (texts.namespace in en)
+    throw new Error(`texts.namespace "${texts.namespace}" is already used by the app`)
+  for (const lang of Object.keys(texts.languages ?? {}))
+    if (!isLanguageTag(lang)) throw new Error(`texts language "${lang}" is not a language tag`)
 }
 
 const INVITE_ID = 'request-invite'

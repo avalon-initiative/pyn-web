@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* eslint-disable pyn-texts/no-raw-text */
 import { PynPageNotFound } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject } from 'vue'
 import { useRouter } from 'vue-router'

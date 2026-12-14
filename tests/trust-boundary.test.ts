@@ -191,6 +191,7 @@ describe('what the client can change', () => {
       'security-notice.state.ts',
       'recent.state.ts',
       'remember.state.ts',
+      'language.state.ts',
       'pull-diff.state.ts',
       'sign-out.state.ts',
       'unload-release.state.ts',

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* eslint-disable pyn-texts/no-raw-text */
 import { PynAccountDelete, PynSettingsSection } from '@avalon-initiative/pyn-common-ui'
 import type { AccountDeleteBlockers } from '@avalon-initiative/pyn-common-ui'
 import { inject, onMounted, ref } from 'vue'

@@ -1,6 +1,7 @@
 import type { MenuItem, NavItem, SiteFooterLink } from '@avalon-initiative/pyn-common-ui'
 import type { Component } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
+import type { MessageTree } from './i18n.types'
 
 /** A top-level account-menu entry: a link (`href`) or a button that runs `onSelect`. */
 export interface AccountMenuItem extends MenuItem {
@@ -17,6 +18,12 @@ export interface PublicPage {
 export interface InviteAction {
   label: string
   href: string
+}
+
+/** Texts of an extension under a name space of its own: `t('<namespace>.some.key')`, one tree per language. */
+export interface ExtensionTexts {
+  namespace: string
+  languages: Record<string, MessageTree>
 }
 
 /** Build-time additions to the app; every field is optional. */
@@ -43,4 +50,6 @@ export interface PynExtension {
   banner?: Component
   /** Shown to signed-out visitors when the server takes sign-ups by invitation only. */
   inviteAction?: InviteAction
+  /** Texts of the extension's own pages, read with `useExtensionT`. */
+  texts?: ExtensionTexts
 }

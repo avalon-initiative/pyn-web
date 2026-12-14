@@ -1,0 +1,8 @@
+{
+  "keepCodes": "Your recovery codes are shown only once. Leave without saving them?",
+  "passkeyPasswordTitle": "Confirm your password to add a passkey",
+  "removeTitle": "Remove {label}?",
+  "removeConfirm": "Remove",
+  "removeLast": "This is your last second factor. Removing it turns two-factor authentication off and deletes your recovery codes.",
+  "removeOther": "You will no longer be able to use it to sign in or to confirm sensitive actions."
+}

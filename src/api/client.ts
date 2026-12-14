@@ -1,6 +1,8 @@
 import type { SecondFactorMethod } from '@avalon-initiative/pyn-common-ui'
 import { formatWait } from '@avalon-initiative/pyn-common-ui'
 import { reservedMessage } from '../types/name.types'
+import type { Translate } from '../types/i18n.types'
+import { translate } from '../state/i18n.state'
 
 export class ApiError extends Error {
   constructor(
@@ -16,104 +18,81 @@ export class ApiError extends Error {
   }
 }
 
-const PASSKEY_GENERIC = 'The passkey could not be verified. Try again, or use another passkey.'
-const PASSKEY_NOT_REGISTERED =
-  'This passkey is not registered here, or it was registered before a fix; remove it and add it again.'
-const PASSKEY_ADDRESS = "The address in the browser does not match the server's public address."
-
-const FRIENDLY: Record<string, string> = {
-  repo_not_found: 'That repository does not exist, or you have no role in it.',
-  repo_exists: 'A repository with that name already exists for this owner.',
-  invalid_repo_name:
-    'Use 1 to 100 letters, digits, "-", "_" or ".", starting with a letter or digit and not ending in ".".',
-  path_not_found: 'That folder does not exist in this repository.',
-  not_namespace_owner: 'Only the repository owner, as an admin, can do that.',
-  invalid_verification: 'This verification link is not valid. It may be used already or expired.',
-  server_admin_required: 'Only a server administrator can do that.',
-  account_owns_resources:
-    'Transfer or delete the repositories and organizations this account owns first.',
-  user_not_found: 'That account does not exist.',
-  user_exists: 'That name is already taken by a user or an organization.',
-  invalid_invite: 'That invitation code is not valid: it may be used, revoked or expired.',
-  server_invitation_not_found:
-    'That invitation no longer exists. Reload the list to see where it stands.',
-  email_already_confirmed: 'That account has already confirmed its email address.',
-  email_verification_off:
-    'This server does not verify email addresses, so there is no confirmation to resend.',
-  org_not_found: 'That organization does not exist.',
-  not_org_owner: 'Only an owner of the organization can do that.',
-  not_org_member: 'Only a member of the organization can do that.',
-  org_not_empty: 'Delete the repositories the organization owns first.',
-  user_not_org_member: 'That user is not a member of the organization.',
-  already_org_member: 'That account is already a member of the organization.',
-  org_member_not_found: 'That account is not a member of the organization.',
-  team_not_found: 'That team does not exist.',
-  team_member_not_found: 'That user is not in the team.',
-  not_org_repo: 'Only repositories owned by an organization have teams and a base role.',
-  creation_rule_not_found: 'That rule does not exist.',
-  owner_frozen:
-    'This account is frozen: it can be viewed but not changed. Contact a server administrator.',
-  repo_storage_limit_reached:
-    'This repository reached its storage cap. Free up space, or ask an administrator to raise the cap.',
-  already_invited: 'That account already has a pending invitation to the organization.',
-  org_invitation_not_found:
-    'That invitation is no longer pending. It may have been cancelled or expired.',
-  member_limit_reached:
-    'The organization has reached its member limit. The invitation stays; try again once there is room.',
-  second_factor_invalid: 'That code is not right, or it was already used. Try the next one.',
-  passkey_invalid: PASSKEY_GENERIC,
-  passkey_ceremony_expired: 'The sign-in took too long. Try again.',
-  passkey_not_registered: PASSKEY_NOT_REGISTERED,
-  passkey_user_handle_mismatch: PASSKEY_NOT_REGISTERED,
-  passkey_origin_not_allowed: PASSKEY_ADDRESS,
-  passkey_rp_id_mismatch: PASSKEY_ADDRESS,
-  passkey_user_verification_required: 'Your device must verify you (PIN or biometrics).',
-  passkey_counter_regressed: 'This passkey may have been copied; it was refused.',
-  passkey_challenge_mismatch: PASSKEY_GENERIC,
-  passkey_signature_invalid: PASSKEY_GENERIC,
-  passkey_replayed: PASSKEY_GENERIC,
-  passkey_already_registered: PASSKEY_GENERIC,
-  passkey_not_found: 'That passkey no longer exists.',
-  factor_not_found: 'That second factor no longer exists.',
-  secret_key_required:
-    'This server has no secret key (PYN_SECRET_KEY), which this needs. Ask a server administrator to set one.',
-  passkeys_unavailable:
-    'This server cannot use passkeys: it has no public address WebAuthn accepts.',
-  fresh_check_required: 'Confirm with a second factor first, then try again.',
-  two_factor_enrolment_required:
-    'Set up a second factor under Account settings, Security, before doing anything else.',
-  access_session_not_allowed:
-    'An access session cannot do that: this route is not open to administrators acting as an account.',
-  access_session_ended: 'The access session has ended. Return to your own account to continue.',
-  web_session_required:
-    'Only a person signed in to the web app can do that, not a token or the development identity.',
-  access_session_not_found: 'That access session does not exist.',
-  account_inactive: 'That account is not active, so no access session can start on it.',
-  last_org_owner: 'An organization needs at least one owner. Make someone else an owner first.',
-  pull_request_not_found: 'That pull request does not exist.',
-  pull_request_exists: 'An open pull request already merges these branches.',
-  pull_request_not_open: 'This pull request is no longer open. Reload to see where it stands.',
-  pull_request_draft: 'This pull request is a draft. Mark it ready for review before merging.',
-  pull_head_moved:
-    'New commits arrived on the head branch since this page loaded. It has been reloaded; review the changes again.',
-  pull_approvals_required: 'The review rule needs more approving reviews before this can merge.',
-  pull_changes_requested:
-    'A reviewer requested changes. The merge waits until that review is dismissed or replaced.',
-  review_not_found: 'That review no longer exists. Reload to see where the reviews stand.',
-  review_thread_not_found: 'That conversation no longer exists. Reload to see the comments.',
-  pull_locks_held:
-    'Someone else holds locks on paths this pull request changes. The merge waits until they release them or someone who may force unlock removes them.',
-  review_required:
-    'Approvals are required for direct changes to the default branch. Open a pull request instead.',
-  policy_changed:
-    "The repository's policy or review state changed while this was checked. Try again.",
-  merge_conflict: 'The branches conflict. Resolve the conflicts on the head branch, then merge.',
-  merge_stale: 'The branches moved since this page loaded. Review the update, then merge again.',
-  tag_not_found: 'That tag does not exist. It may have been deleted.',
-  tag_exists:
-    'A tag with that name already exists, or the name is a folder of another tag. Tags never move.',
-  not_fast_forward: 'The head branch cannot be fast-forwarded onto the base. Pick another method.',
-  announcement_not_found: 'That announcement was already removed.',
+// One message per code; a code with no entry shows the server's own English text.
+const FRIENDLY: Record<string, (t: Translate) => string> = {
+  repo_not_found: (t) => t('errors.repoNotFound'),
+  repo_exists: (t) => t('errors.repoExists'),
+  invalid_repo_name: (t) => t('errors.invalidRepoName'),
+  path_not_found: (t) => t('errors.pathNotFound'),
+  not_namespace_owner: (t) => t('errors.notNamespaceOwner'),
+  invalid_verification: (t) => t('errors.invalidVerification'),
+  server_admin_required: (t) => t('errors.serverAdminRequired'),
+  account_owns_resources: (t) => t('errors.accountOwnsResources'),
+  user_not_found: (t) => t('errors.userNotFound'),
+  user_exists: (t) => t('errors.userExists'),
+  invalid_invite: (t) => t('errors.invalidInvite'),
+  server_invitation_not_found: (t) => t('errors.serverInvitationNotFound'),
+  email_already_confirmed: (t) => t('errors.emailAlreadyConfirmed'),
+  email_verification_off: (t) => t('errors.emailVerificationOff'),
+  org_not_found: (t) => t('errors.orgNotFound'),
+  not_org_owner: (t) => t('errors.notOrgOwner'),
+  not_org_member: (t) => t('errors.notOrgMember'),
+  org_not_empty: (t) => t('errors.orgNotEmpty'),
+  user_not_org_member: (t) => t('errors.userNotOrgMember'),
+  already_org_member: (t) => t('errors.alreadyOrgMember'),
+  org_member_not_found: (t) => t('errors.orgMemberNotFound'),
+  team_not_found: (t) => t('errors.teamNotFound'),
+  team_member_not_found: (t) => t('errors.teamMemberNotFound'),
+  not_org_repo: (t) => t('errors.notOrgRepo'),
+  creation_rule_not_found: (t) => t('errors.creationRuleNotFound'),
+  owner_frozen: (t) => t('errors.ownerFrozen'),
+  repo_storage_limit_reached: (t) => t('errors.repoStorageLimitReached'),
+  already_invited: (t) => t('errors.alreadyInvited'),
+  org_invitation_not_found: (t) => t('errors.orgInvitationNotFound'),
+  member_limit_reached: (t) => t('errors.memberLimitReached'),
+  second_factor_invalid: (t) => t('errors.secondFactorInvalid'),
+  passkey_invalid: (t) => t('errors.passkeyGeneric'),
+  passkey_ceremony_expired: (t) => t('errors.passkeyCeremonyExpired'),
+  passkey_not_registered: (t) => t('errors.passkeyNotRegistered'),
+  passkey_user_handle_mismatch: (t) => t('errors.passkeyNotRegistered'),
+  passkey_origin_not_allowed: (t) => t('errors.passkeyAddress'),
+  passkey_rp_id_mismatch: (t) => t('errors.passkeyAddress'),
+  passkey_user_verification_required: (t) => t('errors.passkeyUserVerificationRequired'),
+  passkey_counter_regressed: (t) => t('errors.passkeyCounterRegressed'),
+  passkey_challenge_mismatch: (t) => t('errors.passkeyGeneric'),
+  passkey_signature_invalid: (t) => t('errors.passkeyGeneric'),
+  passkey_replayed: (t) => t('errors.passkeyGeneric'),
+  passkey_already_registered: (t) => t('errors.passkeyGeneric'),
+  passkey_not_found: (t) => t('errors.passkeyNotFound'),
+  factor_not_found: (t) => t('errors.factorNotFound'),
+  secret_key_required: (t) => t('errors.secretKeyRequired'),
+  passkeys_unavailable: (t) => t('errors.passkeysUnavailable'),
+  fresh_check_required: (t) => t('errors.freshCheckRequired'),
+  two_factor_enrolment_required: (t) => t('errors.twoFactorEnrolmentRequired'),
+  access_session_not_allowed: (t) => t('errors.accessSessionNotAllowed'),
+  access_session_ended: (t) => t('errors.accessSessionEnded'),
+  web_session_required: (t) => t('errors.webSessionRequired'),
+  access_session_not_found: (t) => t('errors.accessSessionNotFound'),
+  account_inactive: (t) => t('errors.accountInactive'),
+  last_org_owner: (t) => t('errors.lastOrgOwner'),
+  pull_request_not_found: (t) => t('errors.pullRequestNotFound'),
+  pull_request_exists: (t) => t('errors.pullRequestExists'),
+  pull_request_not_open: (t) => t('errors.pullRequestNotOpen'),
+  pull_request_draft: (t) => t('errors.pullRequestDraft'),
+  pull_head_moved: (t) => t('errors.pullHeadMoved'),
+  pull_approvals_required: (t) => t('errors.pullApprovalsRequired'),
+  pull_changes_requested: (t) => t('errors.pullChangesRequested'),
+  review_not_found: (t) => t('errors.reviewNotFound'),
+  review_thread_not_found: (t) => t('errors.reviewThreadNotFound'),
+  pull_locks_held: (t) => t('errors.pullLocksHeld'),
+  review_required: (t) => t('errors.reviewRequired'),
+  policy_changed: (t) => t('errors.policyChanged'),
+  merge_conflict: (t) => t('errors.mergeConflict'),
+  merge_stale: (t) => t('errors.mergeStale'),
+  tag_not_found: (t) => t('errors.tagNotFound'),
+  tag_exists: (t) => t('errors.tagExists'),
+  not_fast_forward: (t) => t('errors.notFastForward'),
+  announcement_not_found: (t) => t('errors.announcementNotFound'),
 }
 
 /** The server words it `"admin" is reserved and ...`; falls back to a generic subject. */
@@ -122,10 +101,11 @@ function reservedName(e: ApiError): string {
   return reservedMessage(name === undefined ? 'That name' : `"${name}"`)
 }
 
-export function describeError(e: unknown): string {
+/** The message for an error: by its code, else the server's own text; `t` is the app's translate. */
+export function describeError(e: unknown, t: Translate = translate): string {
   if (e instanceof ApiError && e.code === 'too_many_attempts')
-    return `Too many attempts. Try again in ${formatWait(e.retryAfter)}.`
+    return t('errors.tooManyAttempts', { wait: formatWait(e.retryAfter) })
   if (e instanceof ApiError && e.code === 'reserved_name') return reservedName(e)
-  if (e instanceof ApiError) return FRIENDLY[e.code] ?? e.message
-  return `Could not reach pyn-server: ${e instanceof Error ? e.message : String(e)}`
+  if (e instanceof ApiError) return FRIENDLY[e.code]?.(t) ?? e.message
+  return t('errors.unreachable', { reason: e instanceof Error ? e.message : String(e) })
 }

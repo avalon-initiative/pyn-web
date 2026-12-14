@@ -6,6 +6,7 @@ import App from './App.vue'
 import { routes as builtInRoutes, makeRouter } from './router'
 import { publicPage, publicPageRoutes, validateExtension } from './state/extension.state'
 import type { PynExtension } from './types/extension.types'
+import { addNamespace, startLanguage } from './state/i18n.state'
 
 const namesOf = (rs: readonly RouteRecordRaw[]): string[] =>
   rs.flatMap((r) => [...(typeof r.name === 'string' ? [r.name] : []), ...namesOf(r.children ?? [])])
@@ -16,6 +17,8 @@ export function createPynApp(ext: PynExtension = {}, history: RouterHistory = cr
     routeNames: new Set(namesOf(builtInRoutes)),
     navIds: new Set([...builtInNav(true).map((i) => i.id), 'webhooks', 'people', 'my-locks']),
   })
+  if (ext.texts) addNamespace(ext.texts.namespace, ext.texts.languages)
+  startLanguage()
   return createApp(App, {
     navItems: ext.navItems ?? [],
     accountMenuItems: ext.accountMenuItems ?? [],

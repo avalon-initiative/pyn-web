@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* eslint-disable pyn-texts/no-raw-text */
 import { PynPullRequestList, PynViewNotice, repoPath } from '@avalon-initiative/pyn-common-ui'
 import type { PullRequestSummary } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'

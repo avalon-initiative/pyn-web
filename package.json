@@ -30,29 +30,32 @@
     "registry": "https://npm.pkg.github.com"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "build:lib": "vite build --mode lib && vue-tsc -p tsconfig.build.json",
+    "dev": "node scripts/locales.mjs && vite",
+    "build": "node scripts/locales.mjs && vite build",
+    "build:lib": "node scripts/locales.mjs && vite build --mode lib && vue-tsc -p tsconfig.build.json",
     "preview": "vite preview",
-    "typecheck": "vue-tsc --noEmit",
-    "lint": "eslint . --max-warnings 0",
+    "typecheck": "node scripts/locales.mjs && vue-tsc --noEmit",
+    "lint": "node scripts/locales.mjs && eslint . --max-warnings 0",
+    "locales": "node scripts/locales.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "node scripts/locales.mjs && vitest run",
     "api:generate": "node scripts/gen-api.mjs",
     "api:check": "node scripts/gen-api.mjs --check"
   },
   "peerDependencies": {
-    "@avalon-initiative/pyn-common-ui": "^0.3.10",
+    "@avalon-initiative/pyn-common-ui": "^0.3.11",
     "vue": "^3.5.0",
     "vue-router": "^5.0.0"
   },
   "dependencies": {
-    "openapi-fetch": "0.17.0"
+    "openapi-fetch": "0.17.0",
+    "vue-i18n": "^11.5.0"
   },
   "devDependencies": {
-    "@avalon-initiative/pyn-common-ui": "^0.3.10",
+    "@avalon-initiative/pyn-common-ui": "^0.3.11",
     "@eslint/js": "^10.0.1",
+    "@intlify/eslint-plugin-vue-i18n": "^4.5.1",
     "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^6.0.11",
     "@vue/test-utils": "^2.6.0",

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* eslint-disable pyn-texts/no-raw-text */
 import { PynViewHeader, PynWatchedRepos, repoSlug } from '@avalon-initiative/pyn-common-ui'
 import type { RepoRef, WatchLevel } from '@avalon-initiative/pyn-common-ui'
 import { computed, onMounted, ref } from 'vue'

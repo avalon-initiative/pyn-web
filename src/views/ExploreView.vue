@@ -11,7 +11,9 @@ import { useRoute } from 'vue-router'
 import { useExplore } from '../state/explore.state'
 import { repoRows } from '../state/repo.state'
 import { signInHref } from '../state/sign-in.state'
+import { useT } from '../state/i18n.state'
 
+const { t } = useT()
 const route = useRoute()
 const { repos, next, loaded, busy, error, refused, load, more } = useExplore()
 
@@ -21,15 +23,21 @@ onMounted(load)
 </script>
 
 <template>
-  <PynViewHeader title="Explore" />
+  <PynViewHeader :title="t('exploreView.title')" />
   <PynSignInPrompt
     v-if="refused"
-    message="Sign in to browse this server."
+    :message="t('exploreView.signIn')"
     :sign-in-href="signInHref(route.fullPath)"
   />
   <PynViewNotice v-else-if="error" tone="warning">{{ error }}</PynViewNotice>
   <template v-else-if="loaded">
-    <PynRepoList :repos="rows" empty="No public repositories yet." />
-    <PynButton v-if="next" label="Show more" variant="secondary" :disabled="busy" @click="more" />
+    <PynRepoList :repos="rows" :empty="t('exploreView.empty')" />
+    <PynButton
+      v-if="next"
+      :label="t('exploreView.more')"
+      variant="secondary"
+      :disabled="busy"
+      @click="more"
+    />
   </template>
 </template>

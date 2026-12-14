@@ -20,15 +20,16 @@ import { useOwnAccessHistory } from '../state/access-history.state'
 import { useSecurity } from '../state/security.state'
 import { SECURITY_PATH, twoFactorDue } from '../state/two-factor.state'
 import { useWebSessions } from '../state/web-sessions.state'
+import { useT } from '../state/i18n.state'
 
+const { t } = useT()
 const s = useSecurity()
 onMounted(s.load)
 
-const KEEP_CODES = 'Your recovery codes are shown only once. Leave without saving them?'
 const warnUnsaved = (e: BeforeUnloadEvent) => s.codes.value && e.preventDefault()
 window.addEventListener('beforeunload', warnUnsaved)
 onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnsaved))
-onBeforeRouteLeave(() => !s.codes.value || window.confirm(KEEP_CODES))
+onBeforeRouteLeave(() => !s.codes.value || window.confirm(t('securityView.keepCodes')))
 const history = useOwnAccessHistory()
 const web = useWebSessions({ list: listSessions, end: endSession, endAll: endAllSessions })
 onMounted(web.load)
@@ -51,7 +52,7 @@ watch(s.status, (_now, before) => before && web.load())
     />
     <PynPasswordPrompt
       v-else-if="s.askPassword.value"
-      title="Confirm your password to add a passkey"
+      :title="t('securityView.passkeyPasswordTitle')"
       :busy="s.busy.value"
       :error="s.error.value"
       @submit="s.addPasskey"
@@ -79,19 +80,16 @@ watch(s.status, (_now, before) => before && web.load())
     <PynViewError v-else-if="s.error.value">{{ s.error.value }}</PynViewError>
     <PynConfirmDialog
       :open="!!s.removal.value"
-      :title="`Remove ${s.removal.value?.label ?? ''}?`"
-      confirm-label="Remove"
+      :title="t('securityView.removeTitle', { label: s.removal.value?.label ?? '' })"
+      :confirm-label="t('securityView.removeConfirm')"
       danger
       :busy="s.busy.value"
       :error="s.error.value"
       @confirm="s.confirmRemoval"
       @close="s.cancelRemoval"
     >
-      <p v-if="s.removal.value?.last">
-        This is your last second factor. Removing it turns two-factor authentication off and deletes
-        your recovery codes.
-      </p>
-      <p v-else>You will no longer be able to use it to sign in or to confirm sensitive actions.</p>
+      <p v-if="s.removal.value?.last">{{ t('securityView.removeLast') }}</p>
+      <p v-else>{{ t('securityView.removeOther') }}</p>
     </PynConfirmDialog>
     <PynSessionList
       v-model:ending="web.ending.value"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* eslint-disable pyn-texts/no-raw-text */
 import { PynOrgForm, orgPath, PynViewAction, PynViewHeader } from '@avalon-initiative/pyn-common-ui'
 import { useRouter } from 'vue-router'
 import { createOrg } from '../api/orgs'

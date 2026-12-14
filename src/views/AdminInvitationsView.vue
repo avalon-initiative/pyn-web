@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* eslint-disable pyn-texts/no-raw-text */
 import { PynServerInvitations, PynViewHeader, PynViewStack } from '@avalon-initiative/pyn-common-ui'
 import { computed, onMounted, ref } from 'vue'
 import { createServerInvitation, listServerInvitations, revokeServerInvitation } from '../api/admin'

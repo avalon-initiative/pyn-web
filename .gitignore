@@ -82,3 +82,6 @@ tmp/
 temp/
 scratch/
 __pycache__/
+
+# Built from src/locales/en/*.json by `npm run locales`
+src/locales/en.json
