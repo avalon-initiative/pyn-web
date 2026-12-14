@@ -12,6 +12,8 @@ import {
   PynModeText,
   PynSection,
   PynViewAction,
+  PynViewStack,
+  PynWindow,
   PynWorkflowStrip,
 } from '@avalon-initiative/pyn-common-ui'
 import type {
@@ -44,10 +46,9 @@ const agentOneLines: CommandLine[] = [
 
 const agentTwoLines: CommandLine[] = [
   { kind: 'prompt', text: 'pyn lock db/migrations/002_orders.sql' },
-  {
-    kind: 'error',
-    text: 'fatal: lock_held (409): db/migrations/002_orders.sql is locked by agent-1 until Dec 13 2026 22:34',
-  },
+  // One message, wrapped to fit.
+  { kind: 'error', text: 'fatal: lock_held (409): db/migrations/002_orders.sql' },
+  { kind: 'error', text: 'is locked by agent-1 until Dec 13 2026 22:34' },
 ]
 
 const policy = `[meta]
@@ -162,8 +163,14 @@ const installPoints = [
       <PynButton :href="SITE_LINKS.agents" label="Set up an agent" />
     </template>
     <template #media>
-      <PynCommandBlock :lines="agentOneLines" prompt label="agent-1 takes a lock" />
-      <PynCommandBlock :lines="agentTwoLines" prompt label="agent-2 is refused" />
+      <PynViewStack>
+        <PynWindow heading="agent-1">
+          <PynCommandBlock :lines="agentOneLines" prompt label="agent-1 takes a lock" />
+        </PynWindow>
+        <PynWindow heading="agent-2">
+          <PynCommandBlock :lines="agentTwoLines" prompt label="agent-2 is refused" />
+        </PynWindow>
+      </PynViewStack>
     </template>
   </PynFeatureSection>
   <PynFeatureSection

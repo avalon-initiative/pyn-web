@@ -39,13 +39,14 @@ const principles: FeatureItem[] = [
   },
   {
     title: 'VS Code extension',
+    href: SITE_LINKS.extension,
     icon: 'link',
-    body: 'Version 0.1.2 of the VS Code extension is on the Marketplace. Lock and check in from the editor, through the pyn command.',
+    body: 'Lock, commit and push from the editor, through the pyn command. Get it from the Visual Studio Marketplace.',
   },
   {
     title: 'Engine and content-tool extensions',
     icon: 'link',
-    body: 'Extensions for game engines and content tools are coming later.',
+    body: 'Lock and publish from game engines and content tools, through the pyn command.',
     later: true,
   },
 ]

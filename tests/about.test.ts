@@ -51,7 +51,7 @@ describe('/about', () => {
 
   it('names the released VS Code extension and keeps engines for later', async () => {
     const { el } = await open('/about')
-    expect(el.textContent).toContain('Version 0.1.2 of the VS Code extension is on the Marketplace')
+    expect(el.textContent).toContain('Get it from the Visual Studio Marketplace')
     expect(el.querySelectorAll('[data-later], .pyn-card--later').length).toBeLessThanOrEqual(1)
     expect(el.textContent).toContain('Engine and content-tool extensions')
     expect(el.textContent).toMatch(/PYN is open source under the Apache 2.0 license/)
