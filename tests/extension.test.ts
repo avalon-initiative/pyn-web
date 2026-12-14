@@ -168,10 +168,41 @@ describe('signed-out extension pages', () => {
     expect(inside.el.querySelector('a[href="/pricing"]')).toBeNull()
   })
 
+  it('leaves an https signed-out link to the browser', async () => {
+    const signedOutNav = [{ id: 'docs', label: 'Docs', href: 'https://docs.example.com/guide' }]
+    const out = await open('/', { home: Home, signedOutNav }, signedOut)
+    const a = out.el.querySelector('header a[href="https://docs.example.com/guide"]')!
+    expect(a.textContent).toBe('Docs')
+    let prevented = true
+    window.addEventListener(
+      'click',
+      (e) => ((prevented = e.defaultPrevented), e.preventDefault()),
+      {
+        once: true,
+      },
+    )
+    a.dispatchEvent(new MouseEvent('click', { button: 0, bubbles: true, cancelable: true }))
+    expect(prevented).toBe(false)
+  })
+
   it('checks signed-out nav entries', () => {
     expect(() =>
       createPynApp({ signedOutNav: [{ id: 'x', label: 'X', href: 'https://example.com' }] }),
-    ).toThrow(/internal/)
+    ).not.toThrow()
+    for (const href of [
+      'http://example.com',
+      'javascript:alert(1)',
+      'mailto:a@b.c',
+      '//example.com',
+      'https://',
+      'ftp://x.y',
+    ])
+      expect(() => createPynApp({ signedOutNav: [{ id: 'x', label: 'X', href }] }), href).toThrow(
+        /internal or https/,
+      )
+    expect(() =>
+      createPynApp({ navItems: [{ id: 'x', label: 'X', href: 'https://example.com' }] }),
+    ).toThrow(/internal href/)
     for (const id of ['sign-up', 'explore', 'home', 'platform', 'about'])
       expect(() => createPynApp({ signedOutNav: [{ id, label: 'X', href: '/x' }] }), id).toThrow(
         /already used/,

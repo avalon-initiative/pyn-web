@@ -55,7 +55,7 @@ describe('footer support button', () => {
     expect(SUPPORT_URL).toBe('https://ko-fi.com/pynlab')
     expect(link.textContent).toContain('Support us on Ko-fi')
     const qr = options[0].querySelector('img')!
-    expect(qr.getAttribute('alt')).toBe('QR code for the pyn Ko-fi page')
+    expect(qr.getAttribute('alt')).toBe('QR code for the PYN Ko-fi page')
     expect(qr.getAttribute('src')).toMatch(/kofi-qr/)
     expect(document.querySelector('script[src*="ko-fi"], iframe')).toBeNull()
   })

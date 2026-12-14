@@ -3,7 +3,7 @@ import { createMemoryHistory } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPynApp } from '../src/index'
 import { makeRouter } from '../src/router'
-import { siteFooterColumns, siteVersions } from '../src/state/site.state'
+import { AGENTS_HREF, SITE_LINKS, siteFooterColumns, siteVersions } from '../src/state/site.state'
 import { openSignedOut } from '../src/state/sign-in.state'
 import { reply } from './helpers/http'
 
@@ -62,12 +62,51 @@ describe('/platform', () => {
     expect(el.querySelector('footer a[href="/platform"]')).not.toBeNull()
   })
 
+  it('has a coding agents section right after the hero, before Policy', async () => {
+    const { el } = await open('/platform', privateSignedOut)
+    const agents = el.querySelector('#agents')!
+    expect(agents.textContent).toContain('Give every coding agent its own locks')
+    expect(agents.textContent).toContain('a lock is enforced by the server')
+    expect(agents.textContent).toContain('lock_held (409)')
+    expect(agents.querySelector(`a[href="${SITE_LINKS.agents}"]`)?.textContent).toContain(
+      'Set up an agent',
+    )
+    expect(el.textContent).not.toMatch(/\bAI\b/)
+    const text = el.textContent ?? ''
+    expect(text.indexOf('Give every coding agent')).toBeGreaterThan(
+      text.indexOf('lock what shouldn'),
+    )
+    expect(text.indexOf('Give every coding agent')).toBeLessThan(
+      text.indexOf('Shared or exclusive, path by path'),
+    )
+  })
+
+  it('scrolls to the section when the footer link is followed from another page', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 0,
+      bottom: 5000,
+    } as DOMRect)
+    const { el } = await open('/about', privateSignedOut)
+    expect(el.querySelector(`footer a[href="${AGENTS_HREF}"]`)?.textContent).toBe('Coding agents')
+    el.querySelector<HTMLAnchorElement>(`footer a[href="${AGENTS_HREF}"]`)!.click()
+    await flushPromises()
+    await flushPromises()
+    expect(scroll).toHaveBeenCalled()
+  })
+
   it('needs no API call of its own', async () => {
     const { fetch } = await open('/platform', privateSignedOut)
     const baseline = new Set(fetch.mock.calls.map(([url]) => url))
     document.body.innerHTML = ''
     const other = await open('/login', privateSignedOut)
     for (const url of baseline) expect(other.fetch.mock.calls.map(([u]) => u)).toContain(url)
+  })
+
+  it('keeps About out of the signed-out top bar', async () => {
+    const { el } = await open('/platform', privateSignedOut)
+    expect(el.querySelector('header a[href="/about"]')).toBeNull()
   })
 
   it('links Platform from the signed-out top bar', async () => {
@@ -85,11 +124,27 @@ describe('/platform', () => {
   })
 })
 
+describe('documentation links', () => {
+  it('point at the documentation site, never at Markdown on GitHub', () => {
+    const docs = [
+      SITE_LINKS.docs,
+      SITE_LINKS.gettingStarted,
+      SITE_LINKS.modes,
+      SITE_LINKS.commands,
+      SITE_LINKS.install,
+      SITE_LINKS.agents,
+    ]
+    for (const href of docs) expect(href).toMatch(/^https:\/\/docs\.pynlab\.cloud\//)
+    for (const href of docs.slice(1)) expect(href).toContain('/server/latest/')
+    expect(SITE_LINKS.docs).toBe('https://docs.pynlab.cloud/')
+  })
+})
+
 describe('site footer', () => {
   it('drops the support link when the host hides it', () => {
     const hrefs = (s: boolean) => siteFooterColumns(s).flatMap((c) => c.links.map((l) => l.label))
-    expect(hrefs(true)).toContain('Support pyn')
-    expect(hrefs(false)).not.toContain('Support pyn')
+    expect(hrefs(true)).toContain('Support PYN')
+    expect(hrefs(false)).not.toContain('Support PYN')
   })
 
   it('formats the version line', () => {

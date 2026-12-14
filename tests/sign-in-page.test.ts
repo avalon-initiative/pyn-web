@@ -233,7 +233,7 @@ describe('sign-in page', () => {
     for (const path of ['/login', '/signup']) {
       const { w, router } = await open(path, { registration: 'open' })
       const link = w.find('[data-info-link]')
-      expect(link.text(), path).toBe('What is pyn?')
+      expect(link.text(), path).toBe('What is PYN?')
       expect(link.attributes('href'), path).toBe('/platform')
       let leftToBrowser = false
       const browser = (e: Event) => ((leftToBrowser = !e.defaultPrevented), e.preventDefault())

@@ -457,7 +457,7 @@ watch(
           @dismiss="dismissSecurityNotice"
         />
         <PynViewNotice v-if="serverOutdated" tone="warning" title="Server update recommended">
-          This app needs pyn server {{ minServerVersion }} or newer; this server is
+          This app needs PYN server {{ minServerVersion }} or newer; this server is
           {{ serverBuild?.version }}. Some pages may not work until it is updated.
         </PynViewNotice>
         <PynAccessSessionBanner :sessions="ownAccessSessions" />

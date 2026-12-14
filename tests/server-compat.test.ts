@@ -72,7 +72,7 @@ async function openWith(serverVersion: string | undefined) {
 }
 
 const notice = (w: Awaited<ReturnType<typeof openWith>>) =>
-  w.findAllComponents(PynViewNotice).filter((n) => n.text().includes('pyn server'))
+  w.findAllComponents(PynViewNotice).filter((n) => n.text().includes('PYN server'))
 
 afterEach(() => {
   vi.unstubAllGlobals()

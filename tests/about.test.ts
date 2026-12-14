@@ -49,9 +49,18 @@ describe('/about', () => {
       expect(el.querySelector(`main a[href="${href}"]`), href).not.toBeNull()
   })
 
-  it('is linked from the signed-out top bar and the site footer', async () => {
+  it('names the released VS Code extension and keeps engines for later', async () => {
+    const { el } = await open('/about')
+    expect(el.textContent).toContain('Version 0.1.2 of the VS Code extension is on the Marketplace')
+    expect(el.querySelectorAll('[data-later], .pyn-card--later').length).toBeLessThanOrEqual(1)
+    expect(el.textContent).toContain('Engine and content-tool extensions')
+    expect(el.textContent).toMatch(/PYN is open source under the Apache 2.0 license/)
+    expect(el.textContent).not.toMatch(/licence|\bpyn is\b/)
+  })
+
+  it('is linked from the site footer, not the signed-out top bar', async () => {
     const { el } = await open('/platform')
-    expect(el.querySelector('header a[href="/about"]')?.textContent).toContain('About')
+    expect(el.querySelector('header a[href="/about"]')).toBeNull()
     expect(el.querySelector('footer a[href="/about"]')).not.toBeNull()
   })
 })

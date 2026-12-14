@@ -2,6 +2,8 @@
 import {
   PynButton,
   PynCallToAction,
+  PynChecklist,
+  PynCommandBlock,
   PynFeatureGrid,
   PynFeatureSection,
   PynHero,
@@ -12,13 +14,41 @@ import {
   PynViewAction,
   PynWorkflowStrip,
 } from '@avalon-initiative/pyn-common-ui'
-import type { FeatureItem, ModePath, WorkflowStep } from '@avalon-initiative/pyn-common-ui'
+import type {
+  CommandLine,
+  FeatureItem,
+  ModePath,
+  WorkflowStep,
+} from '@avalon-initiative/pyn-common-ui'
+import { useHashScroll } from '../state/hash.state'
 import { SITE_LINKS } from '../state/site.state'
+
+useHashScroll(() => true)
 
 // Static copy only: the page makes no API call, so it renders on a private server too.
 const heroLede =
-  'pyn is version control for teams whose code lives next to art, audio and other files nothing can merge. ' +
-  'Text is merged as usual; a binary is locked by the one person working on it, and the server enforces it.'
+  'PYN is version control for people and coding agents working on code that lives next to art, audio and other files nothing can merge. ' +
+  'Text is merged as usual; a binary is locked by the one person or agent working on it, and the server enforces it.'
+
+const agentPoints = [
+  'Read only by default: you choose the repositories and what each agent may do',
+  'Never more access than you have; take over a lock or revoke an agent at any time',
+  'Works with any agent that can run commands in a terminal',
+  'Commits stay yours, with no agent label added',
+]
+
+const agentOneLines: CommandLine[] = [
+  { kind: 'prompt', text: 'pyn lock db/migrations/002_orders.sql' },
+  { kind: 'success', text: 'locked db/migrations/002_orders.sql until Dec 13 2026 22:34' },
+]
+
+const agentTwoLines: CommandLine[] = [
+  { kind: 'prompt', text: 'pyn lock db/migrations/002_orders.sql' },
+  {
+    kind: 'error',
+    text: 'fatal: lock_held (409): db/migrations/002_orders.sql is locked by agent-1 until Dec 13 2026 22:34',
+  },
+]
 
 const policy = `[meta]
 default = "shared"
@@ -46,7 +76,7 @@ const featureItems: FeatureItem[] = [
   {
     title: 'Locks with leases',
     icon: 'lock',
-    body: 'pyn lock gives one person a file until they push. Every lock has a lease, so a forgotten one ends by itself instead of blocking the team.',
+    body: 'pyn lock gives one person or agent a file until they push or unlock it. Every lock has a lease, so a forgotten one ends by itself instead of blocking the team.',
   },
   {
     title: 'History you can verify',
@@ -56,7 +86,7 @@ const featureItems: FeatureItem[] = [
   {
     title: 'Familiar commands',
     icon: 'code',
-    body: 'clone, add, commit, push, branch and merge work the way you expect. Underneath is pyn’s own storage, diff, merge, locking and protocol: it never runs git or loads a git library.',
+    body: 'clone, add, commit, push, branch and merge work the way you expect. Underneath is PYN’s own storage, diff, merge, locking and protocol: it never runs git or loads a git library.',
   },
   {
     title: 'Large files',
@@ -84,12 +114,12 @@ const workflowSteps: WorkflowStep[] = [
   },
   {
     title: 'Lock',
-    body: 'Take the file before you open it. If someone holds it, pyn says who and until when.',
+    body: 'Take the file before you open it. If someone holds it, PYN says who and until when.',
     lines: ['pyn lock art/hero.psd'],
   },
   {
     title: 'Edit',
-    body: 'Work in any tool. Nobody else can commit the file while you hold it.',
+    body: 'Work in any tool. Nobody else can push a change to the file while you hold the lock.',
     lines: ['# Work as usual', 'pyn status'],
   },
   {
@@ -122,6 +152,21 @@ const installPoints = [
     </template>
   </PynHero>
   <PynFeatureSection
+    id="agents"
+    eyebrow="Coding agents"
+    heading="Give every coding agent its own locks"
+    lede="Run several agents on one repository, beside your team. Each has a token, a clone and locks of its own. Telling an agent not to touch a file is an instruction; a lock is enforced by the server."
+  >
+    <PynChecklist :items="agentPoints" />
+    <template #actions>
+      <PynButton :href="SITE_LINKS.agents" label="Set up an agent" />
+    </template>
+    <template #media>
+      <PynCommandBlock :lines="agentOneLines" prompt label="agent-1 takes a lock" />
+      <PynCommandBlock :lines="agentTwoLines" prompt label="agent-2 is refused" />
+    </template>
+  </PynFeatureSection>
+  <PynFeatureSection
     eyebrow="Policy"
     heading="Shared or exclusive, path by path"
     lede="One versioned file, .pyn/pyn.toml, says which paths are merged and which are locked. The server checks it on every push, so the rule holds for every client."
@@ -133,7 +178,7 @@ const installPoints = [
   </PynSection>
   <PynSection
     heading="Lock, edit, push"
-    lede="The commands are familiar, and pyn lock comes first. pyn is built from the ground up with its own storage, diff, merge, locking and protocol; it never runs git or loads a git library."
+    lede="The commands are familiar, and pyn lock comes first. PYN is built from the ground up with its own storage, diff, merge, locking and protocol; it never runs git or loads a git library."
   >
     <PynWorkflowStrip :steps="workflowSteps" label="Working on a locked file" />
   </PynSection>
@@ -151,7 +196,7 @@ const installPoints = [
   </PynInstallBlock>
   <PynCallToAction
     heading="Keep your code and your art in one repository"
-    lede="pyn is open source under the Apache 2.0 licence. Run your own server and start with pyn lock."
+    lede="PYN is open source under the Apache 2.0 license. Run your own server and start with pyn lock."
   >
     <template #actions>
       <PynButton :href="SITE_LINKS.gettingStarted" size="lg" label="Get started" />

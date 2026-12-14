@@ -10,7 +10,7 @@ export const supportOptions: SupportOption[] = [
     label: 'Support us on Ko-fi',
     href: SUPPORT_URL,
     qrSrc: kofiQr,
-    qrAlt: 'QR code for the pyn Ko-fi page',
+    qrAlt: 'QR code for the PYN Ko-fi page',
     color: '#72a4f2',
     icon: 'coffee',
   },
