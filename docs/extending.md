@@ -105,7 +105,7 @@ setup and pending-deletion screens have no footer.
 | Signed out | Any page         | No `footer`: the stock one on `/platform` and `/about` only. |
 
 The bar is `PynSlimFooter`. It carries the Avalon Initiative copyright line, Documentation and Contact, the build's `footerLinks`, the
-"Support pyn" button and the web and server versions, flagged when they disagree. Contact points at the project's
+"Support PYN" button and the web and server versions, flagged when they disagree. Contact points at the project's
 getting-help page, or at `/contact` when the build registers a `contact` public page, so do not repeat it in
 `footerLinks`.
 
@@ -115,7 +115,7 @@ and the banner owns its own dismissal.
 
 ## Support button
 
-The signed-in bar carries a "Support pyn" button that opens a dialog with the project's Ko-fi page (a link and a
+The signed-in bar carries a "Support PYN" button that opens a dialog with the project's Ko-fi page (a link and a
 bundled QR code; no third-party script is loaded), and the stock signed-out footer links to the same page. It always
 points at the pyn project: a build can hide it with `support: false`, and a host with `PYN_SUPPORT=false`
 ([image.md](image.md)), but neither can change where it points. A build with its own `footer` has no support button.

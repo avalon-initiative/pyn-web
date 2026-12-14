@@ -93,7 +93,7 @@ describe('/platform', () => {
     el.querySelector<HTMLAnchorElement>(`footer a[href="${AGENTS_HREF}"]`)!.click()
     await flushPromises()
     await flushPromises()
-    expect(scroll).toHaveBeenCalled()
+    expect(scroll).toHaveBeenCalledWith({ block: 'start' })
   })
 
   it('needs no API call of its own', async () => {

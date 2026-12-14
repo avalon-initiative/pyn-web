@@ -195,6 +195,8 @@ describe('signed-out extension pages', () => {
       'mailto:a@b.c',
       '//example.com',
       'https://',
+      'https://\\evil.example',
+      'https://user@example.com',
       'ftp://x.y',
     ])
       expect(() => createPynApp({ signedOutNav: [{ id: 'x', label: 'X', href }] }), href).toThrow(

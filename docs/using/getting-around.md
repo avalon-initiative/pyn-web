@@ -57,7 +57,7 @@ lock and activity cards, with the announcements beside it.
 ## The footer
 
 Outside a repository, a one-line bar at the bottom of the page links to the documentation and the contact page, and
-shows the web app and server versions. It also has the **Support pyn** link, unless the host of the server has turned
+shows the web app and server versions. It also has the **Support PYN** link, unless the host of the server has turned
 it off.
 
 ## Command palette and shortcuts

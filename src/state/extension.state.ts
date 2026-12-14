@@ -145,6 +145,13 @@ const SIGNED_OUT_IDS = [
   ...SITE_NAV.map((l) => l.id),
 ]
 
+/** An absolute https address with a host and no credentials or backslashes. */
+function plainHttps(href: string): boolean {
+  if (!/^https:\/\/[^/\\\s]/i.test(href) || href.includes('\\')) return false
+  const url = URL.parse(href)
+  return !!url?.hostname && !url.username && !url.password
+}
+
 function checkEntries(
   items: { id: string; href?: string }[],
   taken: Set<string>,
@@ -152,7 +159,7 @@ function checkEntries(
 ): void {
   const ids = new Set(taken)
   for (const item of items) {
-    if (item.href && !internal(item.href) && !(allowHttps && /^https:\/\/[^/\s]/i.test(item.href)))
+    if (item.href && !internal(item.href) && !(allowHttps && plainHttps(item.href)))
       throw new Error(`entry "${item.id}" needs an internal${allowHttps ? ' or https' : ''} href`)
     if (ids.has(item.id)) throw new Error(`entry id "${item.id}" is already used`)
     ids.add(item.id)

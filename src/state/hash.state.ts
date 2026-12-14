@@ -18,7 +18,9 @@ export function scrollToHash(hash: string): boolean {
   if (!el) return false
   const r = el.getBoundingClientRect()
   const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0
-  if (r.top < margin || r.bottom > window.innerHeight) el.scrollIntoView({ block: 'center' })
+  // Centring something taller than the window would hide its heading.
+  const block = r.bottom - r.top > window.innerHeight - margin ? 'start' : 'center'
+  if (r.top < margin || r.bottom > window.innerHeight) el.scrollIntoView({ block })
   return true
 }
 
