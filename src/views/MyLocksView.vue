@@ -1,5 +1,4 @@
 <script setup lang="ts">
-/* eslint-disable pyn-texts/no-raw-text */
 import {
   PynEmptyState,
   PynLocksPage,
@@ -11,12 +10,13 @@ import { computed, inject, onMounted, ref } from 'vue'
 import { releaseLock, renewLocks, takeOver } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { sessionKey } from '../state/context.state'
-import { LOCKS_HINT } from '../state/empty.state'
+import { useT } from '../state/i18n.state'
 import { useMyLocks } from '../state/lock-list.state'
 import { releaseEach, sameLock, tryRenew } from '../state/my-locks.state'
 import { refreshLockCount, refreshTopBar } from '../state/top-bar.state'
 import type { ReleaseFailure } from '@avalon-initiative/pyn-common-ui'
 
+const { t } = useT()
 const me = inject(sessionKey)!.user
 const list = useMyLocks()
 const locks = list.items
@@ -48,7 +48,7 @@ const renew = (row: LockListItem) =>
     if (!lock) return
     failures.value = failures.value.filter((f) => !same(f.lock, lock))
     notice.value = ''
-    const message = await tryRenew(lock.path, () => renewLocks(lock, [lock.path]))
+    const message = await tryRenew(lock.path, () => renewLocks(lock, [lock.path]), t)
     await Promise.all([refresh(), refreshLockCount()])
     if (!message) return
     if (locks.value.some((l) => same(l, lock))) failures.value.push({ lock, message })
@@ -71,7 +71,7 @@ const releaseMany = (picked: LockListItem[]) =>
   attempt(async () => {
     const chosen = picked.flatMap(held)
     if (!chosen.length) return
-    failures.value = await releaseEach(chosen, (l) => releaseLock(l, l.path))
+    failures.value = await releaseEach(chosen, (l) => releaseLock(l, l.path), t)
     await refresh()
     void refreshTopBar()
   })
@@ -92,15 +92,15 @@ onMounted(list.load)
   </PynViewNotice>
   <PynEmptyState
     v-if="loaded && !locks.length && !error && !list.error.value"
-    title="You hold no locks"
-    :description="LOCKS_HINT"
-    primary-label="Browse repositories"
+    :title="t('myLocksView.empty.title')"
+    :description="t('myLocksView.empty.hint')"
+    :primary-label="t('myLocksView.empty.browse')"
     primary-href="/"
   />
   <PynLocksPage
     v-else
     v-model:query="query"
-    title="Your locks"
+    :title="t('myLocksView.title')"
     :locks="rows"
     :me="me"
     bulk

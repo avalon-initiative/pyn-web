@@ -18,6 +18,8 @@ import {
   translationFiles,
   useT,
 } from '../src/state/i18n.state'
+import { renewOne } from '../src/state/my-locks.state'
+import type { Translate } from '../src/types/i18n.types'
 import { I18nT } from '../src/state/i18n-text.state'
 import { useExtensionT } from '../src/state/extension-texts.state'
 import { LANGUAGE_KEY, pickLanguage } from '../src/state/language.state'
@@ -213,6 +215,15 @@ describe('what the library’s guide asks for', () => {
     )
     for (const f of sources)
       expect(readFileSync(f, 'utf8'), f).not.toMatch(/v-html|innerHTML|insertAdjacentHTML/)
+  })
+})
+
+describe('text made in src/state', () => {
+  it('takes t as its last argument and calls it with a literal key', async () => {
+    const fake = ((key: string) => `<${key}>`) as unknown as Translate
+    expect(await renewOne('a', async () => ({ at_limit: [{ path: 'a' }] }), fake)).toBe(
+      '<locks.leaseLimit>',
+    )
   })
 })
 

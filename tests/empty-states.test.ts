@@ -19,6 +19,7 @@ import * as reposApi from '../src/api/repos'
 import { makeRouter } from '../src/router'
 import { orgKey, repoKey, sessionKey } from '../src/state/context.state'
 import InvitationsView from '../src/views/InvitationsView.vue'
+import { addLanguage, language } from '../src/state/i18n.state'
 import MyLocksView from '../src/views/MyLocksView.vue'
 import NewOrgView from '../src/views/NewOrgView.vue'
 import NewRepoView from '../src/views/NewRepoView.vue'
@@ -194,6 +195,23 @@ describe('my locks', () => {
     expect(action(w).props('title')).toBe('You hold no locks')
     expect(action(w).props('description')).toContain('pyn lock <path>')
     expect(resolves(action(w).props('primaryHref')!)).toBe(true)
+  })
+
+  it('takes its texts from the message files, so another language shows in it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.mocked(reposApi.listMyLocks).mockResolvedValue({ locks: [], next_after: null })
+    addLanguage('xx', {
+      myLocksView: { empty: { title: 'Sin bloqueos', hint: 'Usa "pyn lock <path>"' } },
+    })
+    language().value = 'xx'
+    const w = mount(MyLocksView, options())
+    await flushPromises()
+    expect(action(w).props('title')).toBe('Sin bloqueos')
+    expect(action(w).props('description')).toBe('Usa "pyn lock <path>"')
+    expect(action(w).props('primaryLabel')).toBe('Browse repositories')
+    expect(warn).not.toHaveBeenCalled()
+    language().value = 'en'
+    warn.mockRestore()
   })
 
   it('lists held locks', async () => {

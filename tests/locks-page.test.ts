@@ -7,7 +7,6 @@ import { makeRouter } from '../src/router'
 import { repoKey, sessionKey } from '../src/state/context.state'
 import MyLocksView from '../src/views/MyLocksView.vue'
 import RepoLocksView from '../src/views/RepoLocksView.vue'
-import { LEASE_LIMIT_NOTE } from '../src/state/my-locks.state'
 import { jsonLater as json, stubFetch } from './helpers/http'
 
 const lock = (path: string, owner: string) => ({
@@ -20,6 +19,8 @@ const refused = (code: string, status = 409) =>
   Promise.resolve(new Response(JSON.stringify({ code, message: 'x' }), { status }))
 
 afterEach(() => vi.unstubAllGlobals())
+
+const LEASE_LIMIT_NOTE = 'Held as long as the policy allows; commit or unlock.'
 
 describe('repository locks page', () => {
   async function open(url = '/acme/game/locks') {

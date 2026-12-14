@@ -1,0 +1,8 @@
+{
+  "title": "Your locks",
+  "empty": {
+    "title": "You hold no locks",
+    "hint": "A file marked exclusive needs a lock before it can be published. Take one with \"pyn lock <path>\" in a workspace; \"pyn push\" releases it.",
+    "browse": "Browse repositories"
+  }
+}
