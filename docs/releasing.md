@@ -72,7 +72,6 @@ When the server release appears, nothing needs to change. The one failure it can
 1. From a clean, current `main`, start the release:
 
    ```bash
-   export NODE_AUTH_TOKEN=$(gh auth token)
    make release                                   # prompts for the version and an optional title
    make release VER=0.2.0 TITLE="Some title"      # tag v0.2.0-Some-title; TITLE is optional (tag v0.2.0)
    ```

@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 env:
   IMAGE: ghcr.io/avalon-initiative/pyn-web
@@ -58,8 +57,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
 
       # format, lint, typecheck, test, build, package build and smoke, api drift and the public boundary.
       - name: Checks
