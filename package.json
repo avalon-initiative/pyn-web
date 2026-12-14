@@ -32,7 +32,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:lib": "vite build --mode lib && vue-tsc -p tsconfig.build.json",
+    "build:lib": "vite build --mode lib && vue-tsc -p tsconfig.build.json && mkdir -p lib/types/src/locales && cp src/locales/en.json lib/types/src/locales/",
     "preview": "vite preview",
     "typecheck": "node scripts/locales.mjs && vue-tsc --noEmit",
     "lint": "node scripts/locales.mjs && eslint . --max-warnings 0",
