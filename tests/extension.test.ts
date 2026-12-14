@@ -327,6 +327,16 @@ describe('signed-out sign-up by registration mode', () => {
     expect(await signInPage('open', { inviteAction })).toEqual({ invite: null, home: null })
   })
 
+  it('puts the signed-out pages in the illustrated layout, with the links of the build', async () => {
+    const footerLinks = [{ label: 'Terms', href: '/terms' }]
+    const { el } = await open('/login', { footerLinks }, signedOutWith('open'))
+    const foot = [...el.querySelectorAll<HTMLAnchorElement>('[data-foot] a')]
+    expect(foot.map((a) => a.textContent)).toEqual(['Documentation', 'Terms'])
+    expect(el.querySelector('[data-picture]')?.getAttribute('data-picture')).not.toBe('none')
+    expect(el.querySelectorAll('main')).toHaveLength(1)
+    expect(el.querySelector('main [data-line]')?.textContent).toContain('Work together')
+  })
+
   it('offers nothing on a closed server', async () => {
     expect(await bar('closed', { inviteAction })).toEqual({ signUp: false, invite: null })
   })

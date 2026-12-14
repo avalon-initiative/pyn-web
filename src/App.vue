@@ -60,6 +60,7 @@ import { SITE_LINKS } from './state/site.state'
 import SiteFooterView from './views/SiteFooterView.vue'
 import type { AccountMenuItem, InviteAction, PublicPage } from './types/extension.types'
 import {
+  PynAuthLayout,
   PynAccessSessionBanner,
   PynAccessSessionEnded,
   PynActingAsBanner,
@@ -112,6 +113,11 @@ const contactHref = router.hasRoute('page-contact') ? '/contact' : SITE_LINKS.co
 const barLinks = computed(() =>
   acting.value ? props.footerLinks.filter((l) => !closedPath(l.href)) : props.footerLinks,
 )
+// Under the form on the signed-out pages.
+const authLinks = computed(() => [
+  { label: 'Documentation', href: SITE_LINKS.docs },
+  ...props.footerLinks,
+])
 const user = ref('')
 const admin = ref(false)
 const serverBuild = ref<ServerBuild | null>(null)
@@ -289,72 +295,78 @@ watch(
       />
     </main>
     <main v-else-if="ready && setup">
-      <PynSetup
-        :server-name="setup.server_name ?? undefined"
-        :public-url="setup.public_url"
-        :registration="setup.registration"
-        :done="setupDone"
-        :busy="busy"
-        :error="error"
-        :name-message="nameMessage"
-        suggest-second-admin
-        @name-input="checkName"
-        @finish="finishSetup"
-        @sign-in="leaveSetup()"
-        @manage-admins="leaveSetup('/_/admin/accounts')"
-      />
+      <PynAuthLayout :links="authLinks" :version="serverBuild?.version">
+        <PynSetup
+          :server-name="setup.server_name ?? undefined"
+          :public-url="setup.public_url"
+          :registration="setup.registration"
+          :done="setupDone"
+          :busy="busy"
+          :error="error"
+          :name-message="nameMessage"
+          suggest-second-admin
+          @name-input="checkName"
+          @finish="finishSetup"
+          @sign-in="leaveSetup()"
+          @manage-admins="leaveSetup('/_/admin/accounts')"
+        />
+      </PynAuthLayout>
     </main>
     <main v-else-if="ready && !user && route.name === 'verify-email'">
-      <RouterView />
+      <PynAuthLayout :links="authLinks" :version="serverBuild?.version">
+        <RouterView />
+      </PynAuthLayout>
     </main>
     <main v-else-if="signInPage" ref="signInMain">
-      <PynSecondFactor
-        v-if="challenge"
-        :recovery-hint="recoveryHint"
-        :help-hint="helpHint"
-        :methods="secondFactorMethods"
-        :passkeys="passkeysOffered"
-        :busy="busy"
-        :error="error"
-        @submit="submitChallenge"
-        @passkey="signInWithPasskey"
-        @cancel="((challenge = null), dismissNotice())"
-      />
-      <PynSignIn
-        v-else
-        :registration="registration?.registration ?? null"
-        :external="signInOptions?.external"
-        :password-sign-in="signInOptions?.password"
-        :passkeys="passkeysOffered"
-        :initial-view="signUpView ? 'register' : 'sign-in'"
-        :info-link="PLATFORM_LINK"
-        :home-href="home ? '/' : undefined"
-        :invite-link="inviteAction"
-        :return-to="returnTo"
-        :initial-invite="inviteCode"
-        :password-hint="PASSWORD_RULES[0]"
-        :initial-username="setupUsername || rememberedUser() || undefined"
-        :callback-error="callbackError"
-        :email-verification="registration?.email_verification"
-        :notice="notice"
-        :resent="resent"
-        :busy="busy"
-        :error="error"
-        v-model:remember="remember"
-        v-model:stay-signed-in="staySignedIn"
-        remember-option
-        :stay-signed-in-option="STAY_SIGNED_IN"
-        :name-message="nameMessage"
-        :name-canonical="nameCanonical"
-        @dismiss-error="error = ''"
-        @name-input="checkName"
-        @sign-in="submitSignIn"
-        @register="join"
-        @resend="resend"
-        @dismiss="dismissNotice"
-        @passkey="signInWithPasskey"
-        @update:view="syncView"
-      />
+      <PynAuthLayout :links="authLinks" :version="serverBuild?.version">
+        <PynSecondFactor
+          v-if="challenge"
+          :recovery-hint="recoveryHint"
+          :help-hint="helpHint"
+          :methods="secondFactorMethods"
+          :passkeys="passkeysOffered"
+          :busy="busy"
+          :error="error"
+          @submit="submitChallenge"
+          @passkey="signInWithPasskey"
+          @cancel="((challenge = null), dismissNotice())"
+        />
+        <PynSignIn
+          v-else
+          :registration="registration?.registration ?? null"
+          :external="signInOptions?.external"
+          :password-sign-in="signInOptions?.password"
+          :passkeys="passkeysOffered"
+          :initial-view="signUpView ? 'register' : 'sign-in'"
+          :info-link="PLATFORM_LINK"
+          :home-href="home ? '/' : undefined"
+          :invite-link="inviteAction"
+          :return-to="returnTo"
+          :initial-invite="inviteCode"
+          :password-hint="PASSWORD_RULES[0]"
+          :initial-username="setupUsername || rememberedUser() || undefined"
+          :callback-error="callbackError"
+          :email-verification="registration?.email_verification"
+          :notice="notice"
+          :resent="resent"
+          :busy="busy"
+          :error="error"
+          v-model:remember="remember"
+          v-model:stay-signed-in="staySignedIn"
+          remember-option
+          :stay-signed-in-option="STAY_SIGNED_IN"
+          :name-message="nameMessage"
+          :name-canonical="nameCanonical"
+          @dismiss-error="error = ''"
+          @name-input="checkName"
+          @sign-in="submitSignIn"
+          @register="join"
+          @resend="resend"
+          @dismiss="dismissNotice"
+          @passkey="signInWithPasskey"
+          @update:view="syncView"
+        />
+      </PynAuthLayout>
     </main>
     <PynShell
       v-else-if="ready && !user && shownSignedOut"
