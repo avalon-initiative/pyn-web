@@ -50,6 +50,7 @@ import {
   signInHref,
 } from './state/sign-in.state'
 import { linkFailureRedirect } from './state/identity-link.state'
+import { useAuthPictures } from './state/sign-in-pictures.state'
 import { hostSupportKey, supportOptions } from './state/support.state'
 import { useAppSession } from './state/app-session.state'
 import { useAppShell } from './state/app-shell.state'
@@ -272,6 +273,14 @@ onMounted(async () => {
   ready.value = true
 })
 
+const authShown = computed(
+  () =>
+    ready.value &&
+    !accessEnded.value &&
+    (!!setup.value || signInPage.value || (!user.value && route.name === 'verify-email')),
+)
+const { pictures: authPictures, picture: authPicture } = useAuthPictures(authShown)
+
 watch(
   [ready, setup, sessionView, () => route.fullPath],
   () => {
@@ -296,7 +305,12 @@ watch(
       />
     </main>
     <main v-else-if="ready && setup">
-      <PynAuthLayout :links="authLinks" :version="serverBuild?.version">
+      <PynAuthLayout
+        :links="authLinks"
+        :version="serverBuild?.version"
+        :pictures="authPictures"
+        :picture="authPicture"
+      >
         <PynSetup
           :server-name="setup.server_name ?? undefined"
           :public-url="setup.public_url"
@@ -314,12 +328,22 @@ watch(
       </PynAuthLayout>
     </main>
     <main v-else-if="ready && !user && route.name === 'verify-email'">
-      <PynAuthLayout :links="authLinks" :version="serverBuild?.version">
+      <PynAuthLayout
+        :links="authLinks"
+        :version="serverBuild?.version"
+        :pictures="authPictures"
+        :picture="authPicture"
+      >
         <RouterView />
       </PynAuthLayout>
     </main>
     <main v-else-if="signInPage" ref="signInMain">
-      <PynAuthLayout :links="authLinks" :version="serverBuild?.version">
+      <PynAuthLayout
+        :links="authLinks"
+        :version="serverBuild?.version"
+        :pictures="authPictures"
+        :picture="authPicture"
+      >
         <PynSecondFactor
           v-if="challenge"
           :recovery-hint="recoveryHint"

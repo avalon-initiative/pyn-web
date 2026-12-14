@@ -3,14 +3,20 @@ import type { IconPack } from '@avalon-initiative/pyn-common-ui'
 import type { App } from 'vue'
 import { fetchHostConfig } from '../api/host-config'
 import type { HostConfig } from '../types/host-config.types'
+import { hostBuiltInPicturesKey } from './sign-in-pictures.state'
 import { hostSupportKey } from './support.state'
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** Validates the raw file: an unknown font set, a malformed pack or a non-boolean support is dropped with a warning. */
+/** Validates the raw file: an unknown font set, a malformed pack or a non-boolean flag is dropped with a warning. */
 export function parseHostConfig(raw: unknown): HostConfig {
-  const config: HostConfig = { fontSet: 'default', iconPack: null, support: true }
+  const config: HostConfig = {
+    fontSet: 'default',
+    iconPack: null,
+    support: true,
+    builtInPictures: true,
+  }
   if (!isObject(raw)) return config
   const set = fontSets.find((s) => s.id === raw.font_set)
   if (set) config.fontSet = set.id
@@ -22,6 +28,9 @@ export function parseHostConfig(raw: unknown): HostConfig {
   if (typeof raw.support === 'boolean') config.support = raw.support
   else if (raw.support !== undefined)
     console.warn('pyn-web: support must be true or false, showing the support button')
+  if (typeof raw.built_in_pictures === 'boolean') config.builtInPictures = raw.built_in_pictures
+  else if (raw.built_in_pictures !== undefined)
+    console.warn('pyn-web: built_in_pictures must be true or false, using the built-in pictures')
   return config
 }
 
@@ -30,6 +39,7 @@ export function applyHostConfig(app: App, config: HostConfig, root: HTMLElement)
   root.setAttribute('data-pyn-font-set', config.fontSet)
   if (config.iconPack) app.provide(PYN_ICON_PACK, config.iconPack)
   app.provide(hostSupportKey, config.support)
+  app.provide(hostBuiltInPicturesKey, config.builtInPictures)
 }
 
 export async function configureHost(app: App) {

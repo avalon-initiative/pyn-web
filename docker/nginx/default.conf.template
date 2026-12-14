@@ -75,6 +75,35 @@ server {
         include snippets/security-headers.conf;
     }
 
+    # Pictures the host added (docs/sign-in-pictures.md), mounted into an empty folder. nginx cannot filter a listing: it names
+    # every visible entry of this one folder (no paths), and the app keeps the images. Dot files are never listed.
+    location = /sign-in-pictures/ {
+        alias /usr/share/pyn/sign-in-pictures/;
+        autoindex on;
+        autoindex_format json;
+        autoindex_exact_size on;
+        add_header Cache-Control "no-cache" always;
+        include snippets/security-headers.conf;
+    }
+
+    # Only the four image types, never a dot file; a link is followed only when its owner is the owner of its target.
+    # The policy keeps an SVG opened by its address from running anything.
+    location ~* "^/sign-in-pictures/[^/.][^/]*\.(svg|png|webp|jpe?g)$" {
+        root /usr/share/pyn;
+        disable_symlinks if_not_owner;
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=60" always;
+        add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; sandbox" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "same-origin" always;
+        add_header Strict-Transport-Security $pyn_hsts always;
+    }
+
+    location /sign-in-pictures/ {
+        return 404;
+    }
+
     # Vite names these files by content hash. No "always": a missing file must not be cached for a year.
     location /assets/ {
         try_files $uri =404;

@@ -23,6 +23,15 @@ case "$support" in
     support=true ;;
 esac
 
+builtin=$(printf '%s' "${PYN_BUILT_IN_PICTURES:-}" | tr 'A-Z' 'a-z')
+case "$builtin" in
+  ''|true|on|yes|1) builtin=true ;;
+  false|off|no|0) builtin=false ;;
+  *)
+    echo "pyn-web: PYN_BUILT_IN_PICTURES '$builtin' is not true or false, using the built-in sign-in pictures" >&2
+    builtin=true ;;
+esac
+
 if [ -n "${PYN_ICON_PACK_FILE:-}" ]; then
   if [ ! -r "$PYN_ICON_PACK_FILE" ]; then
     echo "pyn-web: cannot read PYN_ICON_PACK_FILE '$PYN_ICON_PACK_FILE', using the built-in icons" >&2
@@ -33,4 +42,4 @@ if [ -n "${PYN_ICON_PACK_FILE:-}" ]; then
   fi
 fi
 
-printf '{"font_set":"%s","icon_pack":%s,"support":%s}\n' "$font" "$pack" "$support" > "$out"
+printf '{"font_set":"%s","icon_pack":%s,"support":%s,"built_in_pictures":%s}\n' "$font" "$pack" "$support" "$builtin" > "$out"

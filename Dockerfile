@@ -13,6 +13,7 @@ LABEL org.opencontainers.image.title="pyn-web" \
       org.opencontainers.image.revision="${REVISION}"
 # The base entrypoint renders templates/*.template with these variables only, so nginx's own $variables are untouched
 ENV PYN_API_URL=http://pyn-core:7878 \
+    PYN_BUILT_IN_PICTURES=true \
     PYN_FONT_SET=default \
     PYN_SUPPORT=true \
     PYN_BEHIND_PROXY=false \
@@ -25,6 +26,8 @@ COPY --chmod=0755 docker/entrypoint/23-pyn-web-upstream-tls.sh /docker-entrypoin
 COPY --chmod=0755 docker/entrypoint/24-pyn-web-forwarded.sh /docker-entrypoint.d/24-pyn-web-forwarded.sh
 COPY --chmod=0755 docker/entrypoint/25-pyn-web-config.sh /docker-entrypoint.d/25-pyn-web-config.sh
 COPY docker/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
+# Empty by default: mount a folder of pictures here (docs/sign-in-pictures.md)
+COPY docker/sign-in-pictures/ /usr/share/pyn/sign-in-pictures/
 COPY dist /usr/share/nginx/html
 EXPOSE 8080 8443
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \

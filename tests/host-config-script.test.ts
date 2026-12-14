@@ -32,7 +32,12 @@ describe('25-pyn-web-config.sh', () => {
       const r = run(env)
       expect(r.status).toBe(0)
       expect(r.stderr).toBe('')
-      expect(r.config).toEqual({ font_set: 'default', icon_pack: null, support: true })
+      expect(r.config).toEqual({
+        font_set: 'default',
+        icon_pack: null,
+        support: true,
+        built_in_pictures: true,
+      })
     }
   })
 
@@ -55,6 +60,16 @@ describe('25-pyn-web-config.sh', () => {
     expect(r.status).toBe(0)
     expect(r.stderr).toContain('PYN_SUPPORT')
     expect(r.config.support).toBe(true)
+  })
+
+  it('turns the built-in sign-in pictures off and keeps them on for an unknown value', () => {
+    for (const v of ['false', 'OFF', 'no', '0'])
+      expect(run({ PYN_BUILT_IN_PICTURES: v }).config.built_in_pictures).toBe(false)
+    expect(run({ PYN_BUILT_IN_PICTURES: 'True' }).config.built_in_pictures).toBe(true)
+    const r = run({ PYN_BUILT_IN_PICTURES: 'maybe' })
+    expect(r.status).toBe(0)
+    expect(r.stderr).toContain('PYN_BUILT_IN_PICTURES')
+    expect(r.config.built_in_pictures).toBe(true)
   })
 
   it('embeds a JSON object icon pack', () => {

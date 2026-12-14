@@ -159,3 +159,7 @@ jobs:
       # A mounted certificate: TLS 1.3 on 8443, plain 8080 unchanged.
       - name: Listen TLS smoke test
         run: bash tests/docker/smoke-listen-tls.sh pyn-web:ci smoke
+
+      # A mounted folder of sign-in pictures: listed, served as images with their own policy, nothing else.
+      - name: Sign-in pictures smoke test
+        run: bash tests/docker/smoke-pictures.sh pyn-web:ci smoke
