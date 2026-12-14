@@ -1,6 +1,7 @@
 // Puts the one-file-per-component messages (`src/locales/en/<name>.json`) together into `src/locales/en.json`.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const NAME = /^[a-z][A-Za-z0-9]*$/
 
@@ -35,4 +36,4 @@ export function writeLocales(root = '.') {
   return target
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) writeLocales()
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) writeLocales()

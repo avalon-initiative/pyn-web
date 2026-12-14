@@ -30,16 +30,16 @@
     "registry": "https://npm.pkg.github.com"
   },
   "scripts": {
-    "dev": "node scripts/locales.mjs && vite",
-    "build": "node scripts/locales.mjs && vite build",
-    "build:lib": "node scripts/locales.mjs && vite build --mode lib && vue-tsc -p tsconfig.build.json",
+    "dev": "vite",
+    "build": "vite build",
+    "build:lib": "vite build --mode lib && vue-tsc -p tsconfig.build.json",
     "preview": "vite preview",
     "typecheck": "node scripts/locales.mjs && vue-tsc --noEmit",
     "lint": "node scripts/locales.mjs && eslint . --max-warnings 0",
     "locales": "node scripts/locales.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node scripts/locales.mjs && vitest run",
+    "test": "vitest run",
     "api:generate": "node scripts/gen-api.mjs",
     "api:check": "node scripts/gen-api.mjs --check"
   },
