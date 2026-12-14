@@ -42,7 +42,7 @@ grep -qi "^content-security-policy: default-src 'none'.*sandbox" <<<"$svg"
 grep -qi '^cache-control: public, max-age=60' <<<"$svg"
 curl -fsS -D - -o /dev/null "$base/b.png" | grep -qi '^content-type: image/png'
 
-for path in notes.txt .hidden.png link.png missing.png ../index.html '%2e%2e/index.html'; do
+for path in notes.txt .hidden.png link.png missing.png a.svg/../notes.txt '%2e%2e/%2e%2e/%2e%2e/etc/hostname.png'; do
   code=$(curl -s --path-as-is -o /dev/null -w '%{http_code}' "$base/$path")
   test "$code" = 404 -o "$code" = 403 || { echo "$path answered $code" >&2; exit 1; }
 done
