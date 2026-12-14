@@ -70,31 +70,31 @@ export function resetPictures() {
 }
 
 /**
- * The pictures for the sign-in layouts. The listing is asked for once `wanted` turns true, never before the form can be
- * used; until it answers (or `wait` runs out) the picture side stays plain, and after that the list never changes, so a
- * shown picture is not replaced. A late or failed answer is kept for the next time the page opens.
+ * The pictures for the sign-in layouts. The listing is asked for each time `wanted` turns true, never before the form can
+ * be used. Until the first answer (or `wait`) the picture side stays plain; after that the list never changes, so a shown
+ * picture is not replaced. Later answers are kept for the next time the page opens.
  */
 export function useAuthPictures(wanted: Ref<boolean>, wait = LISTING_WAIT_MS) {
   const builtIn = inject(hostBuiltInPicturesKey, true)
   const added = ref<AuthPictureFile[]>(known ?? [])
   const settled = ref(known !== undefined)
-  let started = settled.value
+  let loading = false
 
   async function load() {
+    loading = true
     const timer = setTimeout(() => (settled.value = true), wait)
     const mapped = mapPictures(await fetchPictureListing())
     known = mapped
     if (!settled.value) added.value = mapped
     clearTimeout(timer)
     settled.value = true
+    loading = false
   }
 
   watch(
     wanted,
     (on) => {
-      if (!on || started) return
-      started = true
-      void load()
+      if (on && !loading) void load()
     },
     { immediate: true },
   )

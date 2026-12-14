@@ -185,7 +185,7 @@ describe('the pictures of the sign-in layouts', () => {
     expect(ids(p.pictures.value)).toEqual(ids(AUTH_PICTURES))
   })
 
-  it('uses a late answer the next time the page opens, without asking again', async () => {
+  it('uses a late answer the next time the page opens', async () => {
     vi.useFakeTimers()
     let answer!: (r: Response) => void
     const f = stubFetch(() => new Promise<Response>((r) => (answer = r)))
@@ -197,6 +197,20 @@ describe('the pictures of the sign-in layouts', () => {
     const next = mountPictures(true)
     expect(next.picture.value).toBeUndefined()
     expect(ids(next.pictures.value)).toContain('late.png')
+    expect(f).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks again each time the page opens and keeps what is shown', async () => {
+    const f = listing([file('a.png')])
+    const wanted = ref(true)
+    const p = mountPictures(true, wanted)
+    await vi.waitFor(() => expect(p.picture.value).toBeUndefined())
+    const shown = p.pictures.value
+    listing([file('a.png'), file('new.png')])
+    wanted.value = false
+    wanted.value = true
+    await vi.waitFor(() => expect(mountPictures(true).pictures.value.length).toBe(shown.length + 1))
+    expect(p.pictures.value).toBe(shown)
     expect(f).toHaveBeenCalledTimes(1)
   })
 })

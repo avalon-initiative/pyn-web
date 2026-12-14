@@ -45,8 +45,10 @@ void configureHost(app).then(() => app.mount('#app'))
 ```
 
 `createPynApp(extension?, history?)` returns the Vue app, not yet mounted. `src/main.ts` calls it with nothing.
-`configureHost(app)` applies the host's font set, icon pack and support setting from `/config.json` ([image.md](image.md)),
-as the standard app does; skip it when the build is not served by the image.
+`configureHost(app)` applies the host's font set, icon pack, support setting and built-in pictures setting from `/config.json` ([image.md](image.md)),
+as the standard app does; skip it when the build is not served by the image. The sign-in pictures of the image's folder
+([sign-in-pictures.md](sign-in-pictures.md)) are read by the app itself, and the setting only decides whether the built-in ones
+join them.
 
 ## Entry shapes
 

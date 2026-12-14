@@ -39,20 +39,22 @@ what it writes to: `/tmp` for nginx's temporary files, and `/etc/nginx/conf.d` (
 | `PYN_FONT_SET`             | `default`              | Optional. Font set of the app: `default` (Geist), `arcade` (Pixelify Sans headings) or `system` (no font download). Blank means the default; case is ignored. A malformed value falls back to the default with a start-up warning, an unknown id with a console warning in the browser.                                                                                                         |
 | `PYN_ICON_PACK_FILE`       | none                   | Optional. Path to a JSON file inside the container (mount it read-only) mapping icon names to SVG inner markup, Lucide-style element nodes or a Lucide icon object. Blank means the built-in icons, as does a file that is unreadable or not a JSON object (a start-up warning is printed). A name missing from the pack falls back to the bundled icons. Trusted input: it is drawn as markup. |
 | `PYN_SUPPORT`              | `true`                 | Optional. `false` (or `off`, `no`, `0`) hides the footer's support button, which opens the pyn project's Ko-fi page. Blank means `true`; case is ignored; any other value keeps it shown with a start-up warning. The target is fixed.                                                                                                                                                          |
+| `PYN_BUILT_IN_PICTURES`    | `true`                 | Optional. `false` (or `off`, `no`, `0`) leaves the built-in sign-in pictures out, so only the ones in the picture folder are chosen from ([Your own sign-in pictures](sign-in-pictures.md)). Blank means `true`; case is ignored; any other value keeps them with a start-up warning.                                                                                                           |
 | `PYN_BEHIND_PROXY`         | `false`                | Optional. `true` (or `on`, `yes`, `1`) only when a trusted proxy sits in front of the container: its `X-Forwarded-Proto` and `X-Forwarded-Host` are then passed to the API. Otherwise the container is the edge and replaces both with the request's own scheme and `Host`. Blank means `false`; case is ignored; any other value keeps edge mode with a start-up warning.                      |
 | `PYN_HSTS_MAX_AGE`         | `31536000`             | Optional. Seconds in the `Strict-Transport-Security` header, sent only when the request came over HTTPS, which the container learns only from a trusted proxy (`PYN_BEHIND_PROXY=true`). `0` tells browsers to drop an earlier policy. A value that is not a number falls back to the default with a start-up warning.                                                                          |
 
-The font set, icon pack and support setting are read once when the container starts: change the variable or the file and restart the container, there is no server API for them. They reach the browser through `/config.json`, a small file the start-up script renders next to the configuration, and the app reads it before it mounts. A static host that serves `dist/` itself can place its own `config.json` at the web root:
+The font set, icon pack, support setting and built-in pictures setting are read once when the container starts: change the variable or the file and restart the container, there is no server API for them. They reach the browser through `/config.json`, a small file the start-up script renders next to the configuration, and the app reads it before it mounts. A static host that serves `dist/` itself can place its own `config.json` at the web root:
 
 ```json
 {
   "font_set": "arcade",
   "icon_pack": { "repo": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"3\" />" },
-  "support": false
+  "support": false,
+  "built_in_pictures": true
 }
 ```
 
-Every key is optional (`support` is a boolean), and a missing, unreadable or invalid file leaves the defaults in place. The faces ship inside the app and are served from its own origin.
+Every key is optional (`support` and `built_in_pictures` are booleans), and a missing, unreadable or invalid file leaves the defaults in place. The faces ship inside the app and are served from its own origin.
 
 There is nothing else to set. Several servers are a load balancer's job, not this container's.
 
@@ -112,14 +114,15 @@ docker run ... \
 
 ## Paths
 
-| Path                  | Answered by                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `/v1/...`             | The API, streamed (no request or response buffering).                                                                    |
-| `/healthz`, `/readyz` | The API, unchanged status and body, `Cache-Control: no-store`, not buffered. The app's fallback page never answers them. |
-| `/openapi.json`       | The API's description, which `pyn clone https://host/owner/name` reads to tell a pyn server from a git host.             |
-| `/config.json`        | The host configuration rendered at start (`font_set`, `icon_pack`, `support`), never cached.                             |
-| `/nginx-health`       | The container itself (`ok`), for its `HEALTHCHECK`. It does not depend on the API.                                       |
-| anything else         | The app; unknown paths get `index.html` so client routes work.                                                           |
+| Path                  | Answered by                                                                                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/v1/...`             | The API, streamed (no request or response buffering).                                                                                                      |
+| `/healthz`, `/readyz` | The API, unchanged status and body, `Cache-Control: no-store`, not buffered. The app's fallback page never answers them.                                   |
+| `/openapi.json`       | The API's description, which `pyn clone https://host/owner/name` reads to tell a pyn server from a git host.                                               |
+| `/config.json`        | The host configuration rendered at start (`font_set`, `icon_pack`, `support`, `built_in_pictures`), never cached.                                          |
+| `/sign-in-pictures/`  | The folder of the host's own sign-in pictures: a JSON list at the folder, the four image types by name ([Your own sign-in pictures](sign-in-pictures.md)). |
+| `/nginx-health`       | The container itself (`ok`), for its `HEALTHCHECK`. It does not depend on the API.                                                                         |
+| anything else         | The app; unknown paths get `index.html` so client routes work.                                                                                             |
 
 A load balancer or orchestrator that should take a container out of rotation when the server is not ready checks `/readyz`
 through this container; `/nginx-health` only says the container is up.
@@ -159,5 +162,5 @@ a stub API (`tests/docker/stub-api.py`): the app and its fallback, the headers, 
 (replaced at the edge, passed through with `PYN_BEHIND_PROXY=true`), the required security headers
 (`scripts/check-headers.sh`), and HSTS sent only for a request a trusted proxy reports as HTTPS. The same job then runs
 `tests/docker/smoke-upstream-tls.sh` against TLS stubs: an unknown authority, a wrong name and TLS 1.2 are refused, the CA
-file and the opt-outs work, and the name is sent as SNI. `tests/docker/smoke-listen-tls.sh` mounts a certificate and checks TLS 1.3 on 8443
+file and the opt-outs work, and the name is sent as SNI. `tests/docker/smoke-pictures.sh` mounts a folder of pictures and checks the listing (no dot files, no paths), the type, `nosniff` and policy of a picture, and that other files and links out of the folder are not served. `tests/docker/smoke-listen-tls.sh` mounts a certificate and checks TLS 1.3 on 8443
 (TLS 1.2 refused), plain 8080 unchanged, no listener without a certificate, and a stop on an unreadable key.

@@ -10,6 +10,7 @@
 - section: Self-hosting
   pages:
     - image.md
+    - sign-in-pictures.md
     - headers.md
     - trust-boundary.md
 - section: Reference
