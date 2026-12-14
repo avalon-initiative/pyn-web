@@ -1,6 +1,6 @@
 import { ref, watch } from 'vue'
 import type { Ref, WatchSource } from 'vue'
-import { describeError } from '../api/client'
+import { describeError } from './error.state'
 
 /** Every file of a ref for Go to file, read on the first search and forgotten when a source changes. */
 export function useFileSearch(read: () => Promise<string[]>, sources: WatchSource[]) {

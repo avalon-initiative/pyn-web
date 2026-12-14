@@ -1,6 +1,8 @@
 import { ref } from 'vue'
 import { ApiError } from '../api/client'
+import type { Translate } from '../types/i18n.types'
 import { useAction } from './action.state'
+import { translate } from './i18n.state'
 
 export interface RestoreHead {
   id: number
@@ -23,14 +25,17 @@ export interface RestoreApi {
 }
 
 /** Restores an earlier revision; an exclusive path is locked first when free, and that lock is given back if the restore fails. */
-export function useRestore(api: RestoreApi, done: (r: RestoreRequest) => unknown) {
+export function useRestore(
+  api: RestoreApi,
+  done: (r: RestoreRequest) => unknown,
+  t: Translate = translate,
+) {
   const { busy, error, attempt } = useAction()
   const failedFor = ref<number | undefined>()
   const stale = ref(false)
 
   async function run(r: RestoreRequest) {
-    if (r.head.id === r.revision)
-      throw new ApiError(409, 'stale_base', 'This is already the current version.')
+    if (r.head.id === r.revision) throw new ApiError(409, 'stale_base', t('errors.alreadyCurrent'))
     try {
       await api.restore(r)
       return
@@ -38,7 +43,8 @@ export function useRestore(api: RestoreApi, done: (r: RestoreRequest) => unknown
       if (!(e instanceof ApiError && e.code === 'lock_required')) throw e
     }
     const held = await api.lockOn(r.path)
-    if (held) throw new ApiError(409, 'lock_held', `${held.owner} holds the lock on this file.`)
+    if (held)
+      throw new ApiError(409, 'lock_held', t('errors.lockHeldBy', { owner: held.owner ?? '' }))
     await api.checkout(r)
     try {
       await api.restore(r)

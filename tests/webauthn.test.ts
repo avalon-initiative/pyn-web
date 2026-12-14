@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, describeError } from '../src/api/client'
+import { ApiError } from '../src/api/client'
+import { describeError } from '../src/state/error.state'
 import {
   createPasskey,
   fromBase64Url,

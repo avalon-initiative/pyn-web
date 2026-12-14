@@ -1,5 +1,6 @@
 import { repoPath, type RepoRef } from '@avalon-initiative/pyn-common-ui'
-import { ApiError, describeError } from '../api/client'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
 
 /** The app route of one commit; a unique abbreviation of the id works too. */
 export const commitPath = (r: RepoRef, commit: string) =>

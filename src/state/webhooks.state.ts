@@ -4,7 +4,8 @@ import type {
 } from '@avalon-initiative/pyn-common-ui'
 import { ref } from 'vue'
 import type { MultiSelectOption } from '@avalon-initiative/pyn-common-ui'
-import { ApiError, describeError } from '../api/client'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
 import type { WebhookDelivery, WebhookEventTypeInfo } from '../types/webhook.types'
 
 /** The library types the event id as text; the wire sends a number. */

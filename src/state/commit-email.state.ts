@@ -1,4 +1,5 @@
-import { ApiError, describeError } from '../api/client'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
 
 const REFUSED: Record<string, string> = {
   invalid_request: 'Pick one of your verified addresses, or keep your email address private.',

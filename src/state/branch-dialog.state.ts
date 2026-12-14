@@ -1,5 +1,6 @@
 import { ref } from 'vue'
-import { ApiError, describeError } from '../api/client'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
 import { createBranch } from '../api/repos'
 import type { RepoContext } from './context.state'
 

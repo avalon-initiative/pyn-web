@@ -10,6 +10,7 @@ import type {
 import { SITE_NAV } from './site.state'
 import { isLanguageTag } from './language.state'
 import en from '../locales/en.json'
+import { checkMessages } from './extension-texts.state'
 
 /** Neither "_" nor "-" can be a user, organization or repository name, so nothing here can shadow `/:owner/:name`. */
 export const EXTENSION_PREFIX = '/_/x'
@@ -149,6 +150,7 @@ function checkTexts(texts: PynExtension['texts']): void {
     throw new Error(`texts.namespace "${texts.namespace}" is already used by the app`)
   for (const lang of Object.keys(texts.languages ?? {}))
     if (!isLanguageTag(lang)) throw new Error(`texts language "${lang}" is not a language tag`)
+  checkMessages(texts)
 }
 
 const INVITE_ID = 'request-invite'

@@ -6,7 +6,8 @@ import type {
   PullReviewSubmit,
   RepoRef,
 } from '@avalon-initiative/pyn-common-ui'
-import { ApiError, describeError } from '../api/client'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
 import type * as pullsApi from '../api/pulls'
 import type * as reposApi from '../api/repos'
 import type { ServerPull } from '../types/pull.types'

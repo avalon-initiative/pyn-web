@@ -67,5 +67,10 @@
   "unreachable": "Could not reach pyn-server: {reason}",
   "passkeyGeneric": "The passkey could not be verified. Try again, or use another passkey.",
   "passkeyNotRegistered": "This passkey is not registered here, or it was registered before a fix; remove it and add it again.",
-  "passkeyAddress": "The address in the browser does not match the server's public address."
+  "passkeyAddress": "The address in the browser does not match the server's public address.",
+  "reservedNamed": "\"{name}\" is reserved. Account and organization names are also the first part of a repository address, so names the web app uses for its own pages, such as admin, login, logout, api, new, explore, help and orgs, cannot be taken. Names are 2 to 39 letters, digits, spaces, \"-\" or \"_\", shown in lowercase with \"-\" for spaces, and cannot be a reserved word.",
+  "reservedGeneric": "That name is reserved. Account and organization names are also the first part of a repository address, so names the web app uses for its own pages, such as admin, login, logout, api, new, explore, help and orgs, cannot be taken. Names are 2 to 39 letters, digits, spaces, \"-\" or \"_\", shown in lowercase with \"-\" for spaces, and cannot be a reserved word.",
+  "invalidName": "\"{name}\" is not a valid name. Names are 2 to 39 letters, digits, spaces, \"-\" or \"_\", shown in lowercase with \"-\" for spaces, and cannot be a reserved word.",
+  "alreadyCurrent": "This is already the current version.",
+  "lockHeldBy": "{owner} holds the lock on this file."
 }

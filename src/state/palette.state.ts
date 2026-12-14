@@ -19,7 +19,7 @@ import type {
 } from '@avalon-initiative/pyn-common-ui'
 import { closedPath, isActing } from './acting.state'
 import { POLICY_PATH } from './policy.state'
-import { describeError } from '../api/client'
+import { describeError } from './error.state'
 import { listPeople } from '../api/people'
 import { PEOPLE_SEARCH_MAX } from './people.state'
 

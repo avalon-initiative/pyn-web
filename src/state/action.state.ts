@@ -1,5 +1,6 @@
 import { inject, ref } from 'vue'
-import { ApiError, describeError } from '../api/client'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
 import { sessionKey } from './context.state'
 import { withFreshCheck } from './fresh.state'
 

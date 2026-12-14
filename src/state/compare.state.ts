@@ -2,7 +2,7 @@ import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { BranchChange, RepoRef } from '@avalon-initiative/pyn-common-ui'
 import type { BranchComparison } from '../types/repo.types'
-import { describeError } from '../api/client'
+import { describeError } from './error.state'
 import { useRefresh } from './refresh.state'
 
 /** Compares a non-default branch with the default: on a branch change and on throttled window focus, never on a timer. */

@@ -1,5 +1,6 @@
 import type { LockInfo, LockUsage } from '@avalon-initiative/pyn-common-ui'
-import { ApiError, describeError } from '../api/client'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
 
 export const LEASE_LIMIT_NOTE = 'Held as long as the policy allows; commit or unlock.'
 

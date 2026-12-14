@@ -27,7 +27,10 @@ put(
   'eslint.config.mjs',
   `export { default } from ${JSON.stringify(resolve('eslint.config.mjs'))}\n`,
 )
-put('src/locales/en/page.json', JSON.stringify({ title: 'Title', unused: 'Never shown' }))
+put(
+  'src/locales/en/page.json',
+  JSON.stringify({ title: 'Title', unused: 'Never shown', account: 'Account {user}.' }),
+)
 writeLocales(root)
 
 component(
@@ -47,6 +50,12 @@ component(
 component(
   'Stale',
   `<script setup lang="ts">\n/* eslint-disable ${RULE} */\n</script>\n<template><i /></template>\n`,
+)
+put('src/locales/es.json', JSON.stringify({ page: { title: 'Título' } }))
+put('src/locales/pt.json', JSON.stringify({ page: { title: 'T', typo: 'Erro' } }))
+component(
+  'Slots',
+  `${script('')}<template><I18nT keypath="page.account"><template #user><b>x</b></template></I18nT></template>\n`,
 )
 component('Missing', `${script("const x = t('page.nope')")}<template><p>{{ x }}</p></template>\n`)
 
@@ -77,12 +86,31 @@ describe('the text check', () => {
   })
 })
 
+describe('a translation file of the app', () => {
+  it('is read by the check beside en.json: its keys count as used and need not be complete', async () => {
+    expect(await rules('src/views/Clean.vue')).toEqual([])
+    const [result] = await new ESLint({ cwd: root }).lintFiles(['src/locales/es.json'])
+    expect(result.messages.map((m) => m.message)).toEqual([])
+  })
+
+  it('refuses a key that en.json does not have', async () => {
+    const [result] = await new ESLint({ cwd: root }).lintFiles(['src/locales/pt.json'])
+    expect(result.messages.map((m) => m.message).join()).toContain('page.typo')
+  })
+
+  it('counts the key of a sentence with markup as used', async () => {
+    expect((await rules('src/views/Slots.vue')).filter((r) => r?.startsWith('@intlify'))).toEqual(
+      [],
+    )
+  })
+})
+
 describe('the message files', () => {
   it('puts each file under its name', () => {
     put('src/locales/en/other.json', JSON.stringify({ a: { b: 'B' } }))
     expect(mergeLocales(root)).toEqual({
       other: { a: { b: 'B' } },
-      page: { title: 'Title', unused: 'Never shown' },
+      page: { title: 'Title', unused: 'Never shown', account: 'Account {user}.' },
     })
     expect(JSON.parse(readFileSync(writeLocales(root), 'utf8')).other.a.b).toBe('B')
   })

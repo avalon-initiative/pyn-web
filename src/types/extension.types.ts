@@ -50,6 +50,6 @@ export interface PynExtension {
   banner?: Component
   /** Shown to signed-out visitors when the server takes sign-ups by invitation only. */
   inviteAction?: InviteAction
-  /** Texts of the extension's own pages, read with `useExtensionT`. */
+  /** Texts of the extension's own pages, read with `useExtensionT`: one name space, `en` required. */
   texts?: ExtensionTexts
 }

@@ -6,7 +6,7 @@ import {
   type TagItem,
   type TagOption,
 } from '@avalon-initiative/pyn-common-ui'
-import { describeError } from '../api/client'
+import { describeError } from './error.state'
 import type { Tag } from '../types/repo.types'
 
 /** The server's `Tag` in the library's camelCase. */

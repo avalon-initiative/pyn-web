@@ -4,7 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
 import type { BranchOption, RefKind, RepoRef } from '@avalon-initiative/pyn-common-ui'
 import type { Branch, ReadRef } from '../types/repo.types'
-import { ApiError, describeError } from '../api/client'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
 import { REFRESH_MS, useRefresh } from './refresh.state'
 
 const first = (v: LocationQuery[string] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined

@@ -6,11 +6,16 @@ export function pickLanguage(
   kept: string | null,
   browser: readonly string[],
 ): string {
-  const exact = (tag: string) => available.find((a) => a.toLowerCase() === tag.toLowerCase())
-  const base = (tag: string) => exact(tag.split('-')[0])
-  if (kept && exact(kept)) return exact(kept) as string
+  const lower = (tag: string) => tag.toLowerCase()
+  const baseOf = (tag: string) => lower(tag).split('-')[0]
+  const exact = (tag: string) => available.find((a) => lower(a) === lower(tag))
+  // `es-MX` finds `es`, and `pt` finds `pt-BR`.
+  const near = (tag: string) =>
+    exact(tag) ?? exact(baseOf(tag)) ?? available.find((a) => baseOf(a) === baseOf(tag))
+  const fromKept = kept ? near(kept) : undefined
+  if (fromKept) return fromKept
   for (const tag of browser) {
-    const found = exact(tag) ?? base(tag)
+    const found = near(tag)
     if (found) return found
   }
   return 'en'

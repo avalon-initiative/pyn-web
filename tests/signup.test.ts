@@ -2,7 +2,8 @@ import { PynSignIn, externalSignInUrl, signInErrorMessage } from '@avalon-initia
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { register, resendVerification, signIn, verifyEmail } from '../src/api/auth'
-import { ApiError, describeError } from '../src/api/client'
+import { ApiError } from '../src/api/client'
+import { describeError } from '../src/state/error.state'
 import { blockedStatus } from '../src/state/account.state'
 import {
   canonicalName,

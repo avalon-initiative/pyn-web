@@ -1,6 +1,8 @@
 import { computed, ref } from 'vue'
-import { ApiError, describeError } from '../api/client'
-import { NAME_RULES } from '../types/name.types'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
+import type { Translate } from '../types/i18n.types'
+import { translate } from './i18n.state'
 
 const TYPED = /^[A-Za-z0-9 _-]+$/
 const CANONICAL = /^[a-z0-9_-]{2,39}$/
@@ -13,9 +15,9 @@ export const canonicalName = (name: string): string =>
     .replace(/[A-Z]/g, (c) => c.toLowerCase())
 
 /** The format problem with a typed owner name, or '' when it passes (reserved words are the server's call). */
-export function nameProblem(name: string): string {
+export function nameProblem(name: string, t: Translate = translate): string {
   const ok = TYPED.test(name.trim()) && CANONICAL.test(canonicalName(name))
-  return ok ? '' : `"${name}" is not a valid name. ${NAME_RULES}`
+  return ok ? '' : t('errors.invalidName', { name })
 }
 
 /** The live name check for a form's `nameInput` event; blank shows nothing until submitted. */

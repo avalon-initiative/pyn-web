@@ -8,7 +8,8 @@ import type {
   TokenLevel,
   TokenPermission,
 } from '@avalon-initiative/pyn-common-ui'
-import { ApiError, describeError } from '../api/client'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
 import type { Schemas } from '../api/schema'
 
 const READ: TokenPermission[] = [

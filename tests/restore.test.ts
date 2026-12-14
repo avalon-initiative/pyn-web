@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { ApiError } from '../src/api/client'
+import type { Translate } from '../src/types/i18n.types'
 import {
   useRestore,
   withFrom,
@@ -9,7 +10,7 @@ import {
   type RestoreRequest,
 } from '../src/state/restore.state'
 
-function setup(over: Partial<RestoreApi> = {}) {
+function setup(over: Partial<RestoreApi> = {}, t?: Translate) {
   const api: RestoreApi = {
     restore: vi.fn(async () => undefined),
     lockOn: vi.fn(async () => null),
@@ -22,7 +23,7 @@ function setup(over: Partial<RestoreApi> = {}) {
   mount(
     defineComponent({
       setup() {
-        r = useRestore(api, done)
+        r = useRestore(api, done, t)
         return () => null
       },
     }),
@@ -96,6 +97,23 @@ describe('restore', () => {
     await flushPromises()
     expect(held.api.checkout).not.toHaveBeenCalled()
     expect(held.r.error.value).toBe('carol holds the lock on this file.')
+  })
+
+  it('words its own errors from the message files', async () => {
+    const fake = ((key: string, named?: { owner?: string }) =>
+      `<${key} ${named?.owner ?? ''}>`) as unknown as Translate
+    const current = setup({}, fake)
+    await current.r.restore({ ...req(), revision: 3, head: { id: 3 } })
+    expect(current.r.error.value).toBe('<errors.alreadyCurrent >')
+    const held = setup(
+      {
+        restore: vi.fn().mockRejectedValue(lockRequired),
+        lockOn: vi.fn(async () => ({ owner: 'carol' })),
+      },
+      fake,
+    )
+    await held.r.restore(req())
+    expect(held.r.error.value).toBe('<errors.lockHeldBy carol>')
   })
 
   it('links a commit view back to the branch it came from', () => {

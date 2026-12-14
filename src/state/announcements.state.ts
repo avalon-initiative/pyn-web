@@ -1,5 +1,6 @@
 import type { Announcement } from '@avalon-initiative/pyn-common-ui'
-import { ApiError, describeError } from '../api/client'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
 
 export const ANNOUNCEMENT_PAGE = 25
 

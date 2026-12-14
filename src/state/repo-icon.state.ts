@@ -1,4 +1,5 @@
-import { ApiError, describeError } from '../api/client'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
 
 const ICON_ERRORS: Record<string, string> = {
   object_too_large: 'That image is over 1 MiB. Pick a smaller one.',

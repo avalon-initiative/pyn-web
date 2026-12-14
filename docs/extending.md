@@ -70,7 +70,7 @@ column and padding (`PynShell`'s `flush`) so the page can lay out full-width sec
 
 `createPynApp` throws, naming the entry, when a route is outside the prefix, declares an alias or reuses a built-in
 route name, when an entry id is already taken, when an `href` is not an internal path, when a public page's name is
-not in `PUBLIC_PAGE_NAMES`, when `inviteAction` has a blank label, or when `texts` has an unknown field, a name space that is not camelCase or is already used by the app, or a language that is not a language tag.
+not in `PUBLIC_PAGE_NAMES`, when `inviteAction` has a blank label, or when `texts` has an unknown field, a name space that is not camelCase or is already used by the app, a language that is not a language tag, a tree without `en`, or a message that is wrong (see below).
 
 ## Texts of an extension
 
@@ -88,12 +88,22 @@ createPynApp({
 })
 ```
 
-A page reads them with `useExtensionT()`, which returns `{ text, language }`: `text('cloud.reports.title')`. A text left
-out of a language shows in English. The language is the one kept on the device, then the browser's, then English, worked
-out once when the app is created; a language only counts when some texts exist for it, so the extension's `es` makes
-Spanish available. The check of this repository's keys does not run in the extension, which is why the function is not
-called `t`; the extension keeps its keys in order the way the [guide](texts-and-translations.md) describes. The package
-depends on `vue-i18n`, so a consumer installs it and keeps the message compiler.
+A page reads them with `useExtensionT()`, which returns `{ text, n, locale }`: `text('cloud.reports.title')`. A text left
+out of a language shows in English, so `en` is required. `texts` takes one name space, so an extension that wants two
+groups of texts nests them inside it (`cloud.reports.title`, `cloud.billing.title`).
+
+`createPynApp` checks every message when the app starts and names the one that is wrong (`texts "cloud.mail.note" (en)`):
+a message that does not compile (`hi@pynlab.cloud`: write `hi{'@'}pynlab.cloud`), a `|` (it starts a plural form: write
+`{'|'}`), and a value that is neither a text nor a group of texts. A placeholder such as `{user}` is filled from the
+second argument of `text`; one left without a value shows as `{user}`. The characters `{ } @ | $` are written as in the
+[library's guide](https://github.com/avalon-initiative/pyn-common-ui/blob/main/docs/development.md#placeholders-escapes-and-plurals).
+
+The language is the one kept on the device, then the browser's, then English, worked out once when the app is created. Only
+a language the app itself has messages for counts, so an extension's `es` is used when the app has Spanish
+([how a language is added](texts-and-translations.md#adding-a-language)) and is otherwise never shown, with no effect on
+the page's `lang` or dates. The check of this repository's keys does not run in the extension, which is why the function is
+not called `t`; the extension keeps its keys in order the way the guide describes. The package depends on `vue-i18n`, so a
+consumer installs it and keeps the message compiler.
 
 ## Sign-in and signed-out pages
 

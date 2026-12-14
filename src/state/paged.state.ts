@@ -1,6 +1,7 @@
 import { getCurrentInstance, inject, ref, watch } from 'vue'
 import type { Ref, WatchSource } from 'vue'
-import { ApiError, describeError } from '../api/client'
+import { ApiError } from '../api/client'
+import { describeError } from './error.state'
 import { sessionKey } from './context.state'
 
 export type PageOf<T, C = string> = { items: T[]; next: C | null }
