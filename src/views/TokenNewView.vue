@@ -75,7 +75,6 @@ onMounted(async () => {
         @submit="create"
         @cancel="router.push(TOKENS)"
         @owner-change="changeOwner"
-        @search-repos="repos.search"
         @more-repos="repos.more"
       />
     </div>

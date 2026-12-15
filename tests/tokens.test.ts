@@ -72,12 +72,10 @@ describe('TokensView', () => {
   })
 
   it('lists the tokens and opens the page of its own for a new one', async () => {
-    const { w, router } = await open(TokensView, '/_/settings/tokens')
+    const { w } = await open(TokensView, '/_/settings/tokens')
     const t = w.getComponent(PynTokens)
     expect(t.props('tokens')).toHaveLength(1)
-    t.vm.$emit('update:adding', true)
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/_/settings/tokens/new')
+    expect(t.props('newHref')).toBe('/_/settings/tokens/new')
   })
 
   it('shows the secret of a new token once and clears it on dismiss', async () => {

@@ -159,10 +159,8 @@ describe('Agents settings', () => {
 
   it('opens the page of its own for a new agent', async () => {
     serve()
-    const { w, router } = await open()
-    w.getComponent(PynAgents).vm.$emit('update:adding', true)
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/_/settings/agents/new')
+    const { w } = await open()
+    expect(w.getComponent(PynAgents).props('addHref')).toBe('/_/settings/agents/new')
   })
 
   it('shows the secret of a new agent once', async () => {

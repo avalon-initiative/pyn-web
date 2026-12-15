@@ -70,7 +70,6 @@ onMounted(repos.reset)
         :error="error"
         @submit="create"
         @cancel="router.push(AGENTS)"
-        @search-repos="repos.search"
         @more-repos="repos.more"
       />
     </div>

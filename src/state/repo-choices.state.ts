@@ -3,7 +3,7 @@ import type { Schemas } from '../api/schema'
 
 type RepoPage = Schemas['RepoPage']
 
-/** Repositories for a picker, one page at a time; a search loads the rest so the picker filters all of them. */
+/** Repositories for a picker, one page at a time; a search filters the loaded pages. */
 export function useRepoChoices<T>(
   fetch: (after?: string) => Promise<RepoPage>,
   map: (r: RepoPage['repos'][number]) => T,
@@ -34,9 +34,5 @@ export function useRepoChoices<T>(
     return attempt(page)
   }
   const more = () => (loading.value || !cursor.value ? undefined : attempt(page))
-  const search = async (query: string) => {
-    while (query && cursor.value && !loading.value) if (!(await attempt(page))) return
-  }
-
-  return { items, hasMore: computed(() => !!cursor.value), loading, reset, more, search }
+  return { items, hasMore: computed(() => !!cursor.value), loading, reset, more }
 }

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { PynAgents } from '@avalon-initiative/pyn-common-ui'
 import type { AgentCreated, AgentInfo, MyLock } from '@avalon-initiative/pyn-common-ui'
-import { onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { onMounted, ref } from 'vue'
 import { agentLocks, listAgents } from '../api/agents'
 import { releaseLock, takeOver } from '../api/repos'
 import { revokeToken } from '../api/tokens'
@@ -13,19 +12,12 @@ import { newAgent } from '../state/new-secret.state'
 import { releaseEach } from '../state/my-locks.state'
 
 const { supported } = useAgentTokens()
-const router = useRouter()
 const agents = ref<AgentInfo[]>([])
 // The secret shows once, whatever the reload does.
 const created = ref<AgentCreated | undefined>(newAgent.value)
-const adding = ref(false)
 const { busy, error, attempt } = useAction()
 
 newAgent.value = undefined
-watch(adding, (open) => {
-  if (!open) return
-  adding.value = false
-  void router.push('/_/settings/agents/new')
-})
 
 async function reload() {
   const [tokens, locks] = await Promise.all([listAgents(), agentLocks()])
@@ -65,9 +57,8 @@ onMounted(load)
 <template>
   <PynAgents
     v-if="supported"
-    v-model:adding="adding"
     :agents="agents"
-    :repos="[]"
+    add-href="/_/settings/agents/new"
     :created="created"
     :busy="busy"
     takeable
