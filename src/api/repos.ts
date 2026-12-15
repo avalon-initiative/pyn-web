@@ -9,6 +9,7 @@ import type {
   HistoryPage,
   HistoryQuery,
   ServerCommit,
+  TreeListing,
 } from '../types/repo.types'
 import {
   type AuditFilter,
@@ -20,6 +21,7 @@ import type { ActivePolicy, Branch, RepoDetails, UpdateRepoRequest } from '../ty
 import type { Registered } from '../types/auth.types'
 import { entryAt, parentOf } from '@avalon-initiative/pyn-common-ui'
 import { ApiError } from './client'
+import { shown, shownAll, shownCommit } from './commit-subjects'
 import { api, binaryBody, call, postOnUnload } from './http'
 import { agentNames, callNamed } from './lock-agents'
 import { everyPage } from './paging'
@@ -147,14 +149,22 @@ export const fetchFiles = (r: RepoRef, on?: string): Promise<FileRow[]> =>
     (p) => p.entries,
   )
 
-export const fetchTree = async (r: RepoRef, path = '', on?: string) =>
-  agentNames(
+export const fetchTree = async (r: RepoRef, path = '', on?: string): Promise<TreeListing> => {
+  const listing = agentNames(
     await call<Schemas['TreeListing']>(
       api.GET('/v1/repos/{owner}/{name}/tree', {
         params: { path: r, query: { path: blank(path), ref: blank(on) } },
       }),
     ),
   )
+  return {
+    ...listing,
+    entries: listing.entries.map((e) => ({
+      ...e,
+      last_change: e.last_change ? shown(e.last_change, listing.commits) : e.last_change,
+    })),
+  }
+}
 
 export const fetchSummary = async (r: RepoRef, activity = 6, on?: string) =>
   agentNames(
@@ -320,8 +330,8 @@ export const forceUnlock = async (r: RepoRef, path: string, reason: string) =>
     ),
   )
 
-export const fetchHistory = (r: RepoRef, q: HistoryQuery = {}) =>
-  call<HistoryPage>(
+export const fetchHistory = async (r: RepoRef, q: HistoryQuery = {}): Promise<HistoryPage> => {
+  const page = await call<Schemas['HistoryPage']>(
     api.GET('/v1/repos/{owner}/{name}/history', {
       params: {
         path: r,
@@ -338,6 +348,23 @@ export const fetchHistory = (r: RepoRef, q: HistoryQuery = {}) =>
       },
     }),
   )
+  return { ...page, revisions: shownAll(page.revisions, page.commits) }
+}
+
+/** Whole messages of commits (the listings carry subjects only), 100 ids to a request. */
+export const fetchCommitMessages = async (r: RepoRef, ids: string[]) => {
+  const unique = [...new Set(ids)]
+  const out = new Map<string, string>()
+  for (let at = 0; at < unique.length; at += 100) {
+    const rows = await call<Schemas['CommitMessage'][]>(
+      api.GET('/v1/repos/{owner}/{name}/commits/messages', {
+        params: { path: r, query: { ids: unique.slice(at, at + 100).join(',') } },
+      }),
+    )
+    for (const row of rows) out.set(row.id, row.message)
+  }
+  return out
+}
 
 export const historyAuthors = (r: RepoRef, on?: string) =>
   call<Schemas['HistoryAuthors']>(
@@ -347,13 +374,24 @@ export const historyAuthors = (r: RepoRef, on?: string) =>
   )
 
 /** The default branch's commits, newest first. */
-export const listCommits = (r: RepoRef, query: Before & { since?: string } = {}) =>
-  call<CommitPage>(api.GET('/v1/repos/{owner}/{name}/commits', { params: { path: r, query } }))
+export const listCommits = async (
+  r: RepoRef,
+  query: Before & { since?: string } = {},
+): Promise<CommitPage> => {
+  const page = await call<Schemas['CommitPage']>(
+    api.GET('/v1/repos/{owner}/{name}/commits', { params: { path: r, query } }),
+  )
+  return { ...page, commits: page.commits.map(shownCommit) }
+}
 
 const atCommit = (r: RepoRef, commit: string) => ({ params: { path: { ...r, commit } } })
 
-export const getCommit = (r: RepoRef, commit: string) =>
-  call<ServerCommit>(api.GET('/v1/repos/{owner}/{name}/commits/{commit}', atCommit(r, commit)))
+export const getCommit = async (r: RepoRef, commit: string): Promise<ServerCommit> =>
+  shownCommit(
+    await call<Schemas['Commit']>(
+      api.GET('/v1/repos/{owner}/{name}/commits/{commit}', atCommit(r, commit)),
+    ),
+  )
 
 export const commitDiff = (r: RepoRef, commit: string) =>
   callNamed<Schemas['CommitDiff']>(

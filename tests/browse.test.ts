@@ -74,7 +74,7 @@ describe('tree api', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('passes the folder and activity count as query parameters', async () => {
-    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }))
+    const fetchMock = vi.fn(async () => new Response('{"entries":[]}', { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
     await fetchTree(r, 'Content/Levels')
     await fetchTree(r)

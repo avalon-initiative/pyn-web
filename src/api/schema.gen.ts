@@ -2557,6 +2557,27 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/repos/{owner}/{name}/commits/messages': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get whole commit messages
+     * @description The message of each commit `ids` names that the repository holds, in the order first named; other ids are left
+     *     out. Readable without credentials when the repository is public; otherwise 404 unless the caller has a role.
+     */
+    get: operations['commit_messages']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/repos/{owner}/{name}/commits/{commit}': {
     parameters: {
       query?: never
@@ -3485,7 +3506,11 @@ export interface paths {
     put?: never
     /**
      * Push commits to a branch
-     * @description Append client-built commits to a branch, all or none. A branch the server lacks is created by the push.
+     * @description Append client-built commits to a branch, all or none. A branch the server lacks is created by the push. The first push
+     *     to a repository with no commits is an import: merges, unrelated roots and policy changes on side branches are
+     *     accepted, no lock is asked for, and the limits are higher. Its answer lists no revisions (with `revisions=paths`, each
+     *     path at its newest revision on the branch): the client reads the branch afterwards. The server takes one import at a
+     *     time.
      */
     post: operations['push']
     delete?: never
@@ -5026,11 +5051,33 @@ export interface components {
       /** @description `<account id>+<name>@users.noreply.<host>`; it follows a rename. */
       private_address: string
     }
+    /** @description A commit's whole message, from `GET /commits/messages`. */
+    CommitMessage: {
+      id: string
+      /** @description The message as stored, without its final newline. */
+      message: string
+    }
     CommitPage: {
       /** @description Newest first. */
       commits: components['schemas']['Commit'][]
       /** @description Pass as `before` to fetch the next, older page; null on the last page. */
       next_before: string | null
+    }
+    /**
+     * @description What an answer that lists revisions shows of each commit they name, once per commit however many revisions it
+     *     made. Only the subject is listed; whole messages come from `GET /commits/messages` or `GET /commits/{commit}`.
+     */
+    CommitSubject: {
+      author: components['schemas']['Person']
+      /** Format: date-time */
+      created_at: string
+      /** @description Set when the message goes on after its first paragraph. */
+      has_body: boolean
+      id: string
+      /** @description Git's subject: the message's first paragraph joined on single spaces, cut to 1024 bytes on a character boundary. */
+      subject: string
+      /** @description Set when the subject is longer than `subject`. */
+      subject_truncated: boolean
     }
     /** @description A path the head changes relative to the merge base. */
     CompareChange: {
@@ -5601,6 +5648,8 @@ export interface components {
       ref: components['schemas']['ReadRef']
     }
     HistoryPage: {
+      /** @description The commits the revisions name, each once. */
+      commits?: components['schemas']['CommitSubject'][]
       /** @description Pass as `before` to fetch the next page (the next newer one with `path`, the next older one without); null on the last page. */
       next_cursor: string | null
       /** @description What the read was made at: the `ref` or `branch` asked for, resolved. */
@@ -6952,7 +7001,10 @@ export interface components {
       paths?: components['schemas']['PushedPath'][]
       /** @description Live locks that a policy file in the push released because their paths became shared; omitted when there are none. */
       released_locks?: components['schemas']['Lock'][]
-      /** @description The revisions the commits made, in commit order, each commit's by path. */
+      /**
+       * @description The revisions the commits made, in commit order, each commit's by path. Empty for the first push to a repository
+       *     with no commits: the client reads the branch afterwards.
+       */
       revisions: components['schemas']['Revision'][]
       /** @description Shared versions on other branches that a policy file in the push stranded; omitted when there are none. */
       stranded?: components['schemas']['StrandedVersion'][]
@@ -7545,11 +7597,14 @@ export interface components {
       commit: string
       /** @description The content's git blob id (SHA-256 hex of `blob <len>\0` followed by the content). */
       content: string
-      /** Format: date-time */
-      created_at: string
+      /**
+       * Format: date-time
+       * @description The time a version 1 to 3 hash covers; from version 4 it is absent and the commit's is used.
+       */
+      created_at?: string | null
       /**
        * @description The revision removes the path from its branch; `content` and `file_mode` are those of the version removed.
-       *     Its `hash_version` is 3.
+       *     Its `hash_version` is 3 or 5.
        */
       deleted?: boolean
       /** @description The git file mode of the content. */
@@ -7558,7 +7613,7 @@ export interface components {
       hash: string
       /**
        * Format: int32
-       * @description The encoding `hash` uses: 1 or 2. Version 2 requires `author_identity`, version 1 forbids it.
+       * @description The encoding `hash` uses, 1 to 5 (docs/concepts/integrity.md). Versions 2 and 3 require `author_identity`.
        */
       hash_version: number
       /** Format: int64 */
@@ -7568,7 +7623,11 @@ export interface components {
        *     ids, whose hash covers the SHA-256 hex of the bare content.
        */
       legacy_content?: string | null
-      message: string
+      /**
+       * @description The message a version 1 to 3 hash covers, which those revisions carry. From version 4 it is absent: the
+       *     commit's subject is listed once in the `commits` of a listing, its whole message by `GET /commits/{commit}`.
+       */
+      message?: string | null
       mode?: components['schemas']['Mode'] | null
       path: string
       /** @description The hash of the path's previous revision by number; absent for the first. */
@@ -7628,6 +7687,11 @@ export interface components {
        *     https, or localhost). Without it, only authenticator apps are offered.
        */
       passkeys?: boolean
+      /**
+       * @description The first push to a repository with no commits is accepted whole, as an import: merges, unrelated roots and
+       *     policy changes on side branches included, with no lock asked for. An older server refuses such a push.
+       */
+      push_import?: boolean
       /** @description A pushed commit's `pyn-restored-from` header records a restore; an older server records an ordinary revision. */
       push_restores?: boolean
       /**
@@ -8095,6 +8159,8 @@ export interface components {
     /** @enum {string} */
     TreeEntryKind: 'file' | 'folder'
     TreeListing: {
+      /** @description The commits the `last_change` of the entries name, each once. */
+      commits?: components['schemas']['CommitSubject'][]
       /** @description Folders first, then files, each by name. */
       entries: components['schemas']['TreeEntry'][]
       /** @description The listed folder; empty for the root. */
@@ -16377,6 +16443,8 @@ export interface operations {
         owner?: string
         /** @description `public`, which needs `owner`: also list that owner's public repositories, with a null `role` where the caller has none */
         include?: 'public'
+        /** @description only repositories whose `owner/name` contains this text, case-insensitively (at most 64 characters); not with `include` */
+        q?: string
         /** @description return repositories after this `owner/name` */
         after?: string
         /** @description page size, default 50, max 200 */
@@ -16397,7 +16465,7 @@ export interface operations {
           'application/json': components['schemas']['RepoPage']
         }
       }
-      /** @description invalid_request: a malformed `after`, an unknown `include`, or `include` without `owner` */
+      /** @description invalid_request: a malformed `after`, an unknown `include`, `include` without `owner` or with `q`, or a `q` over 64 characters */
       400: {
         headers: {
           [name: string]: unknown
@@ -17238,7 +17306,7 @@ export interface operations {
           'application/json': components['schemas']['Lock']
         }
       }
-      /** @description not_exclusive (under the branch's effective policy), invalid_path, ambiguous_commit, or invalid_request for an empty or non-hex base_commit */
+      /** @description not_exclusive (under the branch's effective policy), path_is_folder (the path is a folder on the branch), invalid_path, ambiguous_commit, or invalid_request for an empty or non-hex base_commit */
       400: {
         headers: {
           [name: string]: unknown
@@ -17390,6 +17458,42 @@ export interface operations {
       }
       /** @description branch_not_found */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  commit_messages: {
+    parameters: {
+      query: {
+        /** @description full commit ids separated by commas, at most 100 */
+        ids: string
+      }
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CommitMessage'][]
+        }
+      }
+      /** @description invalid_request: a malformed id or more than 100 */
+      400: {
         headers: {
           [name: string]: unknown
         }
@@ -20555,7 +20659,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description path_collision when the write adds another spelling of a path the branch has; branch_exists when a new branch name clashes with an existing branch; not_fast_forward when the pushed history does not contain the branch's head, or its first commit is not on the branch (or a racing push won); merge_conflict when a merge commit leaves a diverged exclusive path unresolved; lock_required for an existing exclusive file the push changes without the pusher's live lock; lock_held for an exclusive path someone else holds a live lock on, or that a merge commit or a move onto known commits takes while someone else holds it; stale_base; storage_limit_reached; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
+      /** @description path_collision when the write adds another spelling of a path the branch has; branch_exists when a new branch name clashes with an existing branch; not_fast_forward when the pushed history does not contain the branch's head, or its first commit is not on the branch (or a racing push won, or a commit landed while a first push to an empty repository was checked); merge_conflict when a merge commit leaves a diverged exclusive path unresolved; lock_required for an existing exclusive file the push changes without the pusher's live lock; lock_held for an exclusive path someone else holds a live lock on, or that a merge commit or a move onto known commits takes while someone else holds it; stale_base; storage_limit_reached; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
       409: {
         headers: {
           [name: string]: unknown
@@ -20564,7 +20668,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description push_too_large: a commit changes more than 10000 files, or the commits of the push change more than 50000 in all; object_too_large for a body over 64 MiB */
+      /** @description push_too_large: a commit changes more than 10000 files, or the commits of the push change more than 50000 in all, or it holds more than 50 merge commits (250000 files, 500 merge commits and 256 MiB of paths, messages and authors counted for each file change for the first push to a repository with no commits, which also holds at most 20000 commits); object_too_large for a body over 64 MiB */
       413: {
         headers: {
           [name: string]: unknown
@@ -20573,7 +20677,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description push_unsupported: a commit with more than two parents or the same parent twice, a submodule, an empty commit, the removal of the policy file from the default branch, or a policy change on a merged branch */
+      /** @description push_unsupported: a commit with more than two parents or the same parent twice, a submodule, an empty commit, the removal of the policy file from the default branch, or a policy change on a merged branch (not in the first push to a repository with no commits) */
       422: {
         headers: {
           [name: string]: unknown
@@ -20591,7 +20695,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_busy: no slot for a costly request freed in time; Retry-After says how many seconds to wait */
+      /** @description server_busy: no slot for a costly request freed in time, or another first push to a repository with no commits was still running; Retry-After says how many seconds to wait */
       503: {
         headers: {
           [name: string]: unknown
@@ -20697,7 +20801,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description server_busy: no slot for a costly request freed in time; Retry-After says how many seconds to wait */
+      /** @description server_busy: no slot for a costly request freed in time, or another first push to a repository with no commits was still running; Retry-After says how many seconds to wait */
       503: {
         headers: {
           [name: string]: unknown

@@ -4,16 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { createMemoryHistory } from 'vue-router'
 import * as reposApi from '../src/api/repos'
-import type { AgentNamed } from '../src/api/lock-agents'
-import type { Schemas } from '../src/api/schema'
+import type { TreeEntry } from '../src/types/repo.types'
 import { makeRouter } from '../src/router'
 import { repoKey, sessionKey } from '../src/state/context.state'
 import RepoFilesView from '../src/views/RepoFilesView.vue'
 import { lock, now, onMain, repo, summary } from './fixtures/landing-data'
 
 vi.mock('../src/api/repos')
-
-type TreeEntry = AgentNamed<Schemas['TreeEntry']>
 
 const changed = (path: string, hours: number) => ({
   id: 7,

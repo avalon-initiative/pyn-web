@@ -1,10 +1,8 @@
 import type { AgentNamed } from '../../src/api/lock-agents'
 import type { Schemas } from '../../src/api/schema'
-import type { RepoDetails } from '../../src/types/repo.types'
+import type { RepoDetails, TreeEntry, TreeListing } from '../../src/types/repo.types'
 import { repoExtras } from './shell-data'
 
-type TreeEntry = AgentNamed<Schemas['TreeEntry']>
-type TreeListing = AgentNamed<Schemas['TreeListing']>
 type RepoSummary = AgentNamed<Schemas['RepoSummary']>
 
 export const now = new Date('2026-10-08T12:00:00Z')
