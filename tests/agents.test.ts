@@ -156,7 +156,7 @@ describe('Agents settings', () => {
     expect(w.findComponent(PynAgentForm).exists()).toBe(false)
   })
 
-  it('asks before a form changed by a click is left, and not before an untouched one', async () => {
+  it('asks before a form reporting changes is left, not before an untouched one, and cancel leaves silently', async () => {
     serve()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const router = createRouter({
@@ -173,10 +173,14 @@ describe('Agents settings', () => {
     expect(confirm).not.toHaveBeenCalled()
     await router.push('/new')
     await flushPromises()
-    w.findComponent(PynAgentForm).element.parentElement!.dispatchEvent(new Event('click'))
+    w.getComponent(PynAgentForm).vm.$emit('dirty', true)
     await router.push('/list')
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.path).toBe('/new')
+    w.getComponent(PynAgentForm).vm.$emit('cancel')
+    await flushPromises()
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.path).toBe('/_/settings/agents')
     confirm.mockRestore()
     w.unmount()
   })

@@ -134,9 +134,8 @@ describe('TokensView', () => {
       expect(router.currentRoute.value.path).toBe('/_/settings/tokens')
     })
 
-    it.each(['input', 'click'])(
-      'asks before a form changed by %s is left, not an untouched one',
-      async (kind) => {
+    it('asks before a form reporting changes is left, not an untouched one, and cancel leaves silently', async () => {
+      {
         stub()
         const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
         const router = createRouter({
@@ -160,12 +159,16 @@ describe('TokensView', () => {
         expect(confirm).not.toHaveBeenCalled()
         await router.push('/new')
         await flushPromises()
-        w.findComponent(PynTokenForm).element.parentElement!.dispatchEvent(new Event(kind))
+        w.getComponent(PynTokenForm).vm.$emit('dirty', true)
         await router.push('/list')
         expect(confirm).toHaveBeenCalledTimes(1)
         expect(router.currentRoute.value.path).toBe('/new')
+        w.getComponent(PynTokenForm).vm.$emit('cancel')
+        await flushPromises()
+        expect(confirm).toHaveBeenCalledTimes(1)
+        expect(router.currentRoute.value.path).toBe('/_/settings/tokens')
         confirm.mockRestore()
-      },
-    )
+      }
+    })
   })
 })

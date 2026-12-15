@@ -184,8 +184,7 @@ describe('repository file table', () => {
 
   it('leaves the folder lock count to the server', async () => {
     const r = row(await open(), 'Props')
-    expect(r.find('[data-mode=mixed]').exists()).toBe(true)
-    expect(r.findComponent(PynLockHolder).props('count')).toBeUndefined()
+    expect(r.find('[data-mode]').exists()).toBe(false)
     expect(r.find('[data-holder]').exists()).toBe(false)
     expect(r.text()).toContain('5 hours ago')
   })

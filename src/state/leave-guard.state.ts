@@ -8,5 +8,9 @@ export function useLeaveGuard(message: string) {
   window.addEventListener('beforeunload', warn)
   onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
   onBeforeRouteLeave(() => !dirty.value || window.confirm(message))
-  return { dirty, touch: () => (dirty.value = true), settle: () => (dirty.value = false) }
+  return {
+    dirty,
+    mark: (value: boolean) => (dirty.value = value),
+    settle: () => (dirty.value = false),
+  }
 }

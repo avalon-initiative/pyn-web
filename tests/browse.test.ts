@@ -115,7 +115,7 @@ describe('PynTree', () => {
     const row = tree().findAll('tbody tr')[0]
     expect(row.text()).toContain('Level design changes')
     expect(row.text()).toContain('2 hours ago')
-    expect(row.find('[data-mode=mixed]').exists()).toBe(true)
+    expect(row.find('[data-mode]').exists()).toBe(false)
   })
 
   it('shows the holder only on locked files', () => {

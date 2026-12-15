@@ -24,9 +24,8 @@ const { t } = useT()
 const router = useRouter()
 const errors = ref<AgentFormErrors>({})
 const { busy, error, attempt } = useAction()
-const { touch, settle } = useLeaveGuard(t('tokenPages.leave'))
+const { mark, settle } = useLeaveGuard(t('tokenPages.leave'))
 
-// Cancel is a deliberate leave; the capture-phase click has already marked the form dirty.
 const leave = () => {
   settle()
   return router.push(AGENTS)
@@ -68,18 +67,17 @@ onMounted(repos.reset)
     <PynViewHeader :title="t('tokenPages.newAgent')">
       <PynViewAction :href="AGENTS">{{ t('tokenPages.backAgents') }}</PynViewAction>
     </PynViewHeader>
-    <div role="presentation" @input="touch" @change="touch" @click.capture="touch">
-      <PynAgentForm
-        :repos="repos.items.value"
-        :has-more-repos="repos.hasMore.value"
-        :loading-repos="repos.loading.value"
-        :busy="busy"
-        :errors="errors"
-        :error="error"
-        @submit="create"
-        @cancel="leave"
-        @more-repos="repos.more"
-      />
-    </div>
+    <PynAgentForm
+      :repos="repos.items.value"
+      :has-more-repos="repos.hasMore.value"
+      :loading-repos="repos.loading.value"
+      :busy="busy"
+      :errors="errors"
+      :error="error"
+      @submit="create"
+      @cancel="leave"
+      @dirty="mark"
+      @more-repos="repos.more"
+    />
   </PynViewStack>
 </template>

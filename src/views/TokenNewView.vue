@@ -25,9 +25,8 @@ const router = useRouter()
 const user = inject(sessionKey)!.user
 const orgs = ref<OrgInfo[]>([])
 const { busy, error, attempt } = useAction()
-const { touch, settle } = useLeaveGuard(t('tokenPages.leave'))
+const { mark, settle } = useLeaveGuard(t('tokenPages.leave'))
 
-// Cancel is a deliberate leave; the capture-phase click has already marked the form dirty.
 const leave = () => {
   settle()
   return router.push(TOKENS)
@@ -70,19 +69,18 @@ onMounted(async () => {
     <PynViewHeader :title="t('tokenPages.newToken')">
       <PynViewAction :href="TOKENS">{{ t('tokenPages.backTokens') }}</PynViewAction>
     </PynViewHeader>
-    <div role="presentation" @input="touch" @change="touch" @click.capture="touch">
-      <PynTokenForm
-        :owners="owners"
-        :repos="repos.items.value"
-        :has-more-repos="repos.hasMore.value"
-        :loading-repos="repos.loading.value"
-        :busy="busy"
-        :error="error"
-        @submit="create"
-        @cancel="leave"
-        @owner-change="changeOwner"
-        @more-repos="repos.more"
-      />
-    </div>
+    <PynTokenForm
+      :owners="owners"
+      :repos="repos.items.value"
+      :has-more-repos="repos.hasMore.value"
+      :loading-repos="repos.loading.value"
+      :busy="busy"
+      :error="error"
+      @submit="create"
+      @cancel="leave"
+      @dirty="mark"
+      @owner-change="changeOwner"
+      @more-repos="repos.more"
+    />
   </PynViewStack>
 </template>
