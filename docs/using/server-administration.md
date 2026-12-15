@@ -1,6 +1,6 @@
 ---
 title: 'Server administration'
-description: 'The pages for server administrators: accounts, invitations, server access and registration, the audit log, webhooks, two-factor, access sessions and announcements.'
+description: 'The pages for server administrators: accounts, invitations, server access and registration, the audit log, webhooks, two-factor, access sessions, announcements and owners.'
 audience: user
 ---
 
@@ -127,8 +127,16 @@ expiry (7 days unless you change it, or never). The newest ones appear on the da
 instance**. An expired announcement leaves the dashboard but stays in this list, where **Edit** can give it a new
 expiry. **Remove** deletes one at once, without asking.
 
+## Owners
+
+Search for a user or organization by name to see its limits and whether it is frozen. A limit shows the value in force and
+whether it is the owner's own or the server default; **Edit** sets a new value and **Use the default** returns it to the
+default. Lowering a limit below current use deletes nothing, it only stops growth. **Freeze** takes a reason that the
+owner's members see: while frozen, the owner can be viewed but not changed. **Unfreeze** lifts it. Every change is read
+back from the server.
+
 ## What is not in the web app
 
-Freezing an owner, restricting a repository, setting limits and managing service credentials are done with `pyn admin`
+Restricting a repository and managing service credentials are done with `pyn admin`
 on the command line. See
 [the server administrator guide](https://docs.pynlab.cloud/server/latest/guides/administer-a-server).

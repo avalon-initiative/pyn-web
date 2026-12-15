@@ -10,6 +10,7 @@ import AdminAccessView from './views/AdminAccessView.vue'
 import AdminAnnouncementsView from './views/AdminAnnouncementsView.vue'
 import AdminAccessSessionsView from './views/AdminAccessSessionsView.vue'
 import AdminAuditView from './views/AdminAuditView.vue'
+import AdminOwnersView from './views/AdminOwnersView.vue'
 import AdminInvitationsView from './views/AdminInvitationsView.vue'
 import AdminAccountsView from './views/AdminAccountsView.vue'
 import AdminWebhooksView from './views/AdminWebhooksView.vue'
@@ -143,6 +144,7 @@ export const routes: RouteRecordRaw[] = [
         name: 'admin-announcements',
         component: AdminAnnouncementsView,
       },
+      { path: 'owners', name: 'admin-owners', component: AdminOwnersView },
       { path: 'audit', name: 'admin-audit', component: AdminAuditView },
       { path: 'webhooks', name: 'admin-webhooks', component: AdminWebhooksView },
     ],

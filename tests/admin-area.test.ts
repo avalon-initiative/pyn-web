@@ -87,6 +87,7 @@ describe('admin area', () => {
       'webhooks',
       'two-factor',
       'access-sessions',
+      'owners',
       'announcements',
     ])
   })

@@ -36,6 +36,7 @@ const table: [string, string, ...(string | undefined)[]][] = [
     'Access sessions',
   ],
   ['/_/admin/announcements', 'admin-announcements', 'Home', 'Administration', 'Announcements'],
+  ['/_/admin/owners', 'admin-owners', 'Home', 'Administration', 'Owners'],
   ['/_/admin/audit', 'admin-audit', 'Home', 'Administration', 'Audit log'],
   ['/_/admin/invitations', 'admin-invitations', 'Home', 'Administration', 'Invitations'],
   ['/_/admin/webhooks', 'admin-webhooks', 'Home', 'Administration', 'Webhooks'],
