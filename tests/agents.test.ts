@@ -2,7 +2,7 @@ import { PynAccountSettings, PynAgentForm, PynAgents } from '@avalon-initiative/
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { createMemoryHistory } from 'vue-router'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { agentNames } from '../src/api/lock-agents'
 import { makeRouter } from '../src/router'
 import { agentInfo, agentRequest } from '../src/state/agents.state'
@@ -145,8 +145,40 @@ describe('Agents settings', () => {
     await flushPromises()
     return { w, router }
   }
+  beforeEach(resetCapabilities)
   afterEach(() => {
     newAgent.value = undefined
+  })
+
+  it('shows no form on a server without agent tokens', async () => {
+    serve({ agentTokens: false })
+    const { w } = await open(AgentNewView)
+    expect(w.findComponent(PynAgentForm).exists()).toBe(false)
+  })
+
+  it('asks before a form changed by a click is left, and not before an untouched one', async () => {
+    serve()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/new', component: AgentNewView },
+        { path: '/list', component: { render: () => null } },
+      ],
+    })
+    await router.push('/new')
+    const w = mount(RouterView, { global: { plugins: [router], provide: session } })
+    await flushPromises()
+    await router.push('/list')
+    expect(confirm).not.toHaveBeenCalled()
+    await router.push('/new')
+    await flushPromises()
+    w.findComponent(PynAgentForm).element.parentElement!.dispatchEvent(new Event('click'))
+    await router.push('/list')
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.path).toBe('/new')
+    confirm.mockRestore()
+    w.unmount()
   })
 
   it('lists only agent tokens', async () => {

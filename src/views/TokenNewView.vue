@@ -27,6 +27,12 @@ const orgs = ref<OrgInfo[]>([])
 const { busy, error, attempt } = useAction()
 const { touch, settle } = useLeaveGuard(t('tokenPages.leave'))
 
+// Cancel is a deliberate leave; the capture-phase click has already marked the form dirty.
+const leave = () => {
+  settle()
+  return router.push(TOKENS)
+}
+
 const owners = computed(() =>
   ownerChoices(user.value, orgs.value).map((name) => ({
     name,
@@ -64,7 +70,7 @@ onMounted(async () => {
     <PynViewHeader :title="t('tokenPages.newToken')">
       <PynViewAction :href="TOKENS">{{ t('tokenPages.backTokens') }}</PynViewAction>
     </PynViewHeader>
-    <div @input="touch" @change="touch">
+    <div role="presentation" @input="touch" @change="touch" @click.capture="touch">
       <PynTokenForm
         :owners="owners"
         :repos="repos.items.value"
@@ -73,7 +79,7 @@ onMounted(async () => {
         :busy="busy"
         :error="error"
         @submit="create"
-        @cancel="router.push(TOKENS)"
+        @cancel="leave"
         @owner-change="changeOwner"
         @more-repos="repos.more"
       />

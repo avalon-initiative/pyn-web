@@ -10,6 +10,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { createAgent } from '../api/agents'
 import { listRepos } from '../api/repos'
+import { useAgentTokens } from '../state/capabilities.state'
 import { useAction } from '../state/action.state'
 import { agentProblem, agentRepos, agentRequest } from '../state/agents.state'
 import { useT } from '../state/i18n.state'
@@ -18,11 +19,18 @@ import { newAgent } from '../state/new-secret.state'
 import { useRepoChoices } from '../state/repo-choices.state'
 
 const AGENTS = '/_/settings/agents'
+const { supported } = useAgentTokens()
 const { t } = useT()
 const router = useRouter()
 const errors = ref<AgentFormErrors>({})
 const { busy, error, attempt } = useAction()
 const { touch, settle } = useLeaveGuard(t('tokenPages.leave'))
+
+// Cancel is a deliberate leave; the capture-phase click has already marked the form dirty.
+const leave = () => {
+  settle()
+  return router.push(AGENTS)
+}
 
 const repos = useRepoChoices(
   (after) => listRepos(undefined, { after }),
@@ -56,11 +64,11 @@ onMounted(repos.reset)
 </script>
 
 <template>
-  <PynViewStack>
+  <PynViewStack v-if="supported">
     <PynViewHeader :title="t('tokenPages.newAgent')">
       <PynViewAction :href="AGENTS">{{ t('tokenPages.backAgents') }}</PynViewAction>
     </PynViewHeader>
-    <div @input="touch" @change="touch">
+    <div role="presentation" @input="touch" @change="touch" @click.capture="touch">
       <PynAgentForm
         :repos="repos.items.value"
         :has-more-repos="repos.hasMore.value"
@@ -69,7 +77,7 @@ onMounted(repos.reset)
         :errors="errors"
         :error="error"
         @submit="create"
-        @cancel="router.push(AGENTS)"
+        @cancel="leave"
         @more-repos="repos.more"
       />
     </div>

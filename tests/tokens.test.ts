@@ -134,35 +134,38 @@ describe('TokensView', () => {
       expect(router.currentRoute.value.path).toBe('/_/settings/tokens')
     })
 
-    it('asks before a half-filled form is left, and not before an untouched one', async () => {
-      stub()
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-      const router = createRouter({
-        history: createMemoryHistory(),
-        routes: [
-          { path: '/new', component: TokenNewView },
-          { path: '/list', component: { render: () => null } },
-        ],
-      })
-      await router.push('/new')
-      const w = mount(RouterView, {
-        global: {
-          plugins: [router],
-          provide: {
-            [sessionKey as symbol]: { user: ref('ann'), admin: ref(false), expire: vi.fn() },
+    it.each(['input', 'click'])(
+      'asks before a form changed by %s is left, not an untouched one',
+      async (kind) => {
+        stub()
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+        const router = createRouter({
+          history: createMemoryHistory(),
+          routes: [
+            { path: '/new', component: TokenNewView },
+            { path: '/list', component: { render: () => null } },
+          ],
+        })
+        await router.push('/new')
+        const w = mount(RouterView, {
+          global: {
+            plugins: [router],
+            provide: {
+              [sessionKey as symbol]: { user: ref('ann'), admin: ref(false), expire: vi.fn() },
+            },
           },
-        },
-      })
-      await flushPromises()
-      await router.push('/list')
-      expect(confirm).not.toHaveBeenCalled()
-      await router.push('/new')
-      await flushPromises()
-      w.findComponent(PynTokenForm).element.parentElement!.dispatchEvent(new Event('input'))
-      await router.push('/list')
-      expect(confirm).toHaveBeenCalledTimes(1)
-      expect(router.currentRoute.value.path).toBe('/new')
-      confirm.mockRestore()
-    })
+        })
+        await flushPromises()
+        await router.push('/list')
+        expect(confirm).not.toHaveBeenCalled()
+        await router.push('/new')
+        await flushPromises()
+        w.findComponent(PynTokenForm).element.parentElement!.dispatchEvent(new Event(kind))
+        await router.push('/list')
+        expect(confirm).toHaveBeenCalledTimes(1)
+        expect(router.currentRoute.value.path).toBe('/new')
+        confirm.mockRestore()
+      },
+    )
   })
 })
