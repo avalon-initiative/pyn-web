@@ -21,7 +21,7 @@ import type { ActivePolicy, Branch, RepoDetails, UpdateRepoRequest } from '../ty
 import type { Registered } from '../types/auth.types'
 import { entryAt, parentOf } from '@avalon-initiative/pyn-common-ui'
 import { ApiError } from './client'
-import { shown, shownAll, shownCommit } from './commit-subjects'
+import { shown, shownAll, shownCommit, subjectsById } from './commit-subjects'
 import { api, binaryBody, call, postOnUnload } from './http'
 import { agentNames, callNamed } from './lock-agents'
 import { everyPage } from './paging'
@@ -157,11 +157,12 @@ export const fetchTree = async (r: RepoRef, path = '', on?: string): Promise<Tre
       }),
     ),
   )
+  const byId = subjectsById(listing.commits)
   return {
     ...listing,
     entries: listing.entries.map((e) => ({
       ...e,
-      last_change: e.last_change ? shown(e.last_change, listing.commits) : e.last_change,
+      last_change: e.last_change ? shown(e.last_change, byId) : e.last_change,
     })),
   }
 }
@@ -349,21 +350,6 @@ export const fetchHistory = async (r: RepoRef, q: HistoryQuery = {}): Promise<Hi
     }),
   )
   return { ...page, revisions: shownAll(page.revisions, page.commits) }
-}
-
-/** Whole messages of commits (the listings carry subjects only), 100 ids to a request. */
-export const fetchCommitMessages = async (r: RepoRef, ids: string[]) => {
-  const unique = [...new Set(ids)]
-  const out = new Map<string, string>()
-  for (let at = 0; at < unique.length; at += 100) {
-    const rows = await call<Schemas['CommitMessage'][]>(
-      api.GET('/v1/repos/{owner}/{name}/commits/messages', {
-        params: { path: r, query: { ids: unique.slice(at, at + 100).join(',') } },
-      }),
-    )
-    for (const row of rows) out.set(row.id, row.message)
-  }
-  return out
 }
 
 export const historyAuthors = (r: RepoRef, on?: string) =>

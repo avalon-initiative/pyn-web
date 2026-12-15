@@ -10,8 +10,8 @@ export type ShownRevision = Omit<Revision, 'message' | 'created_at'> & {
 }
 
 /** Version 4 revisions carry no message or time: read them from the listed commit; older ones keep their own. */
-export function shown(rev: Revision, commits: Subject[] | undefined): ShownRevision {
-  const commit = commits?.find((c) => c.id === rev.commit)
+export function shown(rev: Revision, commits: Map<string, Subject>): ShownRevision {
+  const commit = commits.get(rev.commit)
   return {
     ...rev,
     message: rev.message ?? commit?.subject ?? '',
@@ -19,8 +19,13 @@ export function shown(rev: Revision, commits: Subject[] | undefined): ShownRevis
   }
 }
 
-export const shownAll = (revs: Revision[], commits: Subject[] | undefined) =>
-  revs.map((r) => shown(r, commits))
+export const subjectsById = (commits: Subject[] | undefined) =>
+  new Map((commits ?? []).map((c) => [c.id, c]))
+
+export const shownAll = (revs: Revision[], commits: Subject[] | undefined) => {
+  const byId = subjectsById(commits)
+  return revs.map((r) => shown(r, byId))
+}
 
 /** A commit with its revisions' message and time read from the commit itself. */
 export const shownCommit = (c: Schemas['Commit']) => ({

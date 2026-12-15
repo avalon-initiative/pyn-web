@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchCommitMessages, fetchHistory, fetchTree, getCommit } from '../src/api/repos'
+import { fetchHistory, fetchTree, getCommit } from '../src/api/repos'
 import { json, stubFetch } from './helpers/http'
 
 const r = { owner: 'acme', name: 'game' }
@@ -92,21 +92,5 @@ describe('revisions read their commit', () => {
     const c = await getCommit(r, B)
     expect(c.revisions[0].message).toBe('Whole message\n\nBody')
     expect(c.revisions[0].created_at).toBe('2026-12-01T10:00:00Z')
-  })
-})
-
-describe('fetchCommitMessages', () => {
-  it('asks 100 ids at a time, each once', async () => {
-    const calls: string[] = []
-    stubFetch((url: string) => {
-      calls.push(url)
-      const ids = new URL(url, 'http://x').searchParams.get('ids')!.split(',')
-      return json(ids.map((id) => ({ id, message: `m ${id}` })))
-    })
-    const ids = Array.from({ length: 150 }, (_, i) => String(i).padStart(40, '0'))
-    const out = await fetchCommitMessages(r, [...ids, ids[0]])
-    expect(calls).toHaveLength(2)
-    expect(out.size).toBe(150)
-    expect(out.get(ids[149])).toBe(`m ${ids[149]}`)
   })
 })
