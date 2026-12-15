@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { mergeLocales, writeLocales } from '../scripts/locales.mjs'
+import { mergeLocales, writeLocales } from '@avalon-initiative/pyn-common-ui/tools/locales.mjs'
 
 const root = mkdtempSync(join(tmpdir(), 'pyn-texts-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))

@@ -367,7 +367,7 @@ describe('settings areas keep every section', () => {
       { id: 'webhooks', href: '/_/admin/webhooks' },
     ])
     expect(w.findComponent(PynAdminLayout).props('current')).toBe('webhooks')
-    expect(w.find('h2').text()).toBe('Server administration')
+    expect(w.find('h2').text()).toBe('Server Administration')
     expect(w.find('[aria-current="page"]').text()).toBe('Webhooks')
   })
 

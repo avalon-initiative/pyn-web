@@ -76,7 +76,7 @@ export function useSignInPage(opts: {
   const baseTitle = document.title
   const signUpView = computed(() => route.name === 'signup')
   watch([signInPage, signUpView], ([on, up]) => {
-    document.title = on ? `${up ? 'Create an account' : 'Sign in'} · ${baseTitle}` : baseTitle
+    document.title = on ? `${up ? 'Create an Account' : 'Sign In'} · ${baseTitle}` : baseTitle
   })
   watch(
     [signInPage, () => !!challenge.value],

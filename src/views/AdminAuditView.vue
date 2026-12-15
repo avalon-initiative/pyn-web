@@ -12,7 +12,7 @@ onMounted(load)
 
 <template>
   <PynViewStack>
-    <PynViewHeader title="Audit log" />
+    <PynViewHeader title="Audit Log" />
     <PynAudit
       plain
       :entries="entries"

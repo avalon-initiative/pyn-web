@@ -56,7 +56,6 @@ export function useAppShell(opts: {
     current: 'home',
     repos: rail.value,
     orgs: sessionOrgs.value,
-    createOrgHref: '/_/new-org',
   }))
 
   const exploreLinks = [{ id: 'explore', label: 'Explore', href: '/_/explore' }]

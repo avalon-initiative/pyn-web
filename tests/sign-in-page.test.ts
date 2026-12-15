@@ -146,7 +146,7 @@ describe('sign-in page', () => {
     expect(router.currentRoute.value.path).toBe('/login')
     expect(w.findComponent(PynSignIn).exists()).toBe(true)
     expect(w.findComponent(PynSignIn).findComponent(PynLogo).exists()).toBe(true)
-    expect(document.title).toBe('Sign in · PYN')
+    expect(document.title).toBe('Sign In · PYN')
     expect(document.activeElement?.getAttribute('autocomplete')).toBe('username')
   })
 
@@ -164,7 +164,7 @@ describe('sign-in page', () => {
   it('goes home after sign-in when return_to points elsewhere', async () => {
     const { w, router } = await open('/login?return_to=%2F%2Fevil.example')
     expect(w.findComponent(PynSignIn).props('returnTo')).toBe('/')
-    expect(document.title).toBe('Sign in · PYN')
+    expect(document.title).toBe('Sign In · PYN')
     w.findComponent(PynSignIn).vm.$emit('signIn', { username: 'wendy', password: 'pw' })
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/')
@@ -188,13 +188,13 @@ describe('sign-in page', () => {
     const { w, router } = await open('/signup?return_to=%2Fann%2Fa', { registration: 'open' })
     const page = w.findComponent(PynSignIn)
     expect(page.props('initialView')).toBe('register')
-    expect(w.find('h1').text()).toBe('Create an account')
-    expect(document.title).toBe('Create an account · PYN')
+    expect(w.find('h1').text()).toBe('Create an Account')
+    expect(document.title).toBe('Create an Account · PYN')
     page.vm.$emit('update:view', 'sign-in')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.return_to).toBe('/ann/a')
-    expect(document.title).toBe('Sign in · PYN')
+    expect(document.title).toBe('Sign In · PYN')
     w.findComponent(PynSignIn).vm.$emit('update:view', 'register')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('signup')
@@ -203,7 +203,7 @@ describe('sign-in page', () => {
 
   it('titles /login with an h1', async () => {
     const { w } = await open('/login')
-    expect(w.find('h1').text()).toBe('Sign in')
+    expect(w.find('h1').text()).toBe('Sign In')
   })
 
   it('links the signed-out top bar to sign-in for the current page', async () => {

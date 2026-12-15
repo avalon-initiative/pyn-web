@@ -34,9 +34,9 @@
     "build": "vite build",
     "build:lib": "vite build --mode lib && vue-tsc -p tsconfig.build.json && mkdir -p lib/types/src/locales && cp src/locales/en.json lib/types/src/locales/",
     "preview": "vite preview",
-    "typecheck": "node scripts/locales.mjs && vue-tsc --noEmit",
-    "lint": "node scripts/locales.mjs && eslint . --max-warnings 0",
-    "locales": "node scripts/locales.mjs",
+    "typecheck": "node node_modules/@avalon-initiative/pyn-common-ui/scripts/locales.mjs && vue-tsc --noEmit",
+    "lint": "node node_modules/@avalon-initiative/pyn-common-ui/scripts/locales.mjs && eslint . --max-warnings 0",
+    "locales": "node node_modules/@avalon-initiative/pyn-common-ui/scripts/locales.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
@@ -44,8 +44,8 @@
     "api:check": "node scripts/gen-api.mjs --check"
   },
   "peerDependencies": {
-    "@avalon-initiative/pyn-common-ui": "^0.3.11",
-    "vue": "^3.5.0",
+    "@avalon-initiative/pyn-common-ui": "^0.3.12",
+    "vue": "^3.5.2",
     "vue-router": "^5.0.0"
   },
   "dependencies": {
@@ -53,7 +53,7 @@
     "vue-i18n": "^11.5.0"
   },
   "devDependencies": {
-    "@avalon-initiative/pyn-common-ui": "^0.3.11",
+    "@avalon-initiative/pyn-common-ui": "^0.3.12",
     "@eslint/js": "^10.0.1",
     "@intlify/eslint-plugin-vue-i18n": "^4.5.1",
     "@types/node": "^26.6.6",

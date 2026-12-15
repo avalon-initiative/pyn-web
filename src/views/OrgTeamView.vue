@@ -124,7 +124,7 @@ watch(
         :error="edit.error.value"
         @submit="save"
       />
-      <PynSettingsSection title="Danger zone" danger plain>
+      <PynSettingsSection title="Danger Zone" danger plain>
         <PynTeamDelete
           :key="team.id"
           :slug="team.slug"

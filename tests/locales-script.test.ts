@@ -1,16 +1,7 @@
 // The script that merges message files and the plugin that runs it, on throwaway projects.
-import { spawnSync } from 'node:child_process'
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
 import { afterAll, describe, expect, it } from 'vitest'
 import config, { locales } from '../vite.config'
@@ -24,19 +15,6 @@ function project(name: string): string {
   writeFileSync(join(dir, 'src/locales/en/page.json'), '{"title":"Title"}')
   return dir
 }
-
-describe('the merge script run from a command line', () => {
-  it('works from a folder whose name has a space', () => {
-    const dir = project('a folder with spaces')
-    mkdirSync(join(dir, 'scripts'))
-    cpSync(resolve('scripts/locales.mjs'), join(dir, 'scripts/locales.mjs'))
-    const run = spawnSync('node', [join(dir, 'scripts/locales.mjs')], { cwd: dir })
-    expect(run.status).toBe(0)
-    expect(JSON.parse(readFileSync(join(dir, 'src/locales/en.json'), 'utf8'))).toEqual({
-      page: { title: 'Title' },
-    })
-  })
-})
 
 describe('the plugin of the build, the tests and the dev server', () => {
   it('is part of the configuration', () => {

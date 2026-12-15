@@ -28,7 +28,7 @@ const create = (name: string) =>
 </script>
 
 <template>
-  <PynViewHeader title="New organization">
+  <PynViewHeader title="New Organization">
     <PynViewAction href="/_/orgs">Cancel</PynViewAction>
   </PynViewHeader>
   <PynOrgForm

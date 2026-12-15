@@ -4,7 +4,7 @@ import vue from 'eslint-plugin-vue'
 import vueA11y from 'eslint-plugin-vuejs-accessibility'
 import globals from 'globals'
 import vueI18n from '@intlify/eslint-plugin-vue-i18n'
-import { RAW_TEXT_RULE, pynTexts } from './scripts/texts-rule.mjs'
+import { RAW_TEXT_RULE, pynTexts } from '@avalon-initiative/pyn-common-ui/tools/texts-rule.mjs'
 
 export default tseslint.config(
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },

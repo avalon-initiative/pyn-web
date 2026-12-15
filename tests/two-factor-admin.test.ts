@@ -128,7 +128,7 @@ describe('organization settings', () => {
     const w = mount(OrgSettingsView, { global: { provide } })
     await flushPromises()
     expect(w.findComponent(PynTwoFactorRequirement).props('title')).toBe(
-      'Two-factor authentication',
+      'Two-Factor Authentication',
     )
     w.findComponent(PynOrgSettings).vm.$emit('save', {
       exclusive_read_only: true,

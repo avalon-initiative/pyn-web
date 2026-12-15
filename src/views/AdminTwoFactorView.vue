@@ -29,7 +29,7 @@ const change = (c: TwoFactorRequirementChange) =>
 
 <template>
   <PynViewStack>
-    <PynViewHeader title="Two-factor authentication" />
+    <PynViewHeader title="Two-Factor Authentication" />
     <PynViewError v-if="load.error.value">{{ load.error.value }}</PynViewError>
     <PynTwoFactorRequirement
       v-else-if="setting"

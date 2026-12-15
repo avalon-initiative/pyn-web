@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
 import type { Plugin } from 'vite'
-import { writeLocales } from './scripts/locales.mjs'
+import { writeLocales } from '@avalon-initiative/pyn-common-ui/tools/locales.mjs'
 
 const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, 'package.json'), 'utf8'))
 

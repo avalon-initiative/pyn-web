@@ -198,7 +198,7 @@ onMounted(async () => {
     />
     <PynDrawer
       :open="creating || selected !== null"
-      :title="creating ? 'New webhook' : (selected?.name ?? 'Webhook')"
+      :title="creating ? 'New Webhook' : (selected?.name ?? 'Webhook')"
       @close="close"
     >
       <PynWebhookForm

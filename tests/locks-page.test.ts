@@ -365,7 +365,7 @@ describe('personal locks page', () => {
     })
     await flushPromises()
     const page = w.findComponent(PynLocksPage)
-    expect(page.props('title')).toBe('Your locks')
+    expect(page.props('title')).toBe('Your Locks')
     expect(page.props('me')).toBe('alice')
     expect(page.props('locks')).toEqual([
       expect.objectContaining({

@@ -242,7 +242,7 @@ const remove = () =>
         @update:model-value="setPrivateForks"
       />
     </PynSettingsSection>
-    <PynSettingsSection title="Danger zone" danger plain>
+    <PynSettingsSection title="Danger Zone" danger plain>
       <PynRepoVisibility
         v-if="repo"
         :slug="repoSlug(repo)"

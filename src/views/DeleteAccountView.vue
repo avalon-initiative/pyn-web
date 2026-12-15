@@ -31,7 +31,7 @@ const remove = (password?: string) =>
 </script>
 
 <template>
-  <PynSettingsSection title="Danger zone" danger plain>
+  <PynSettingsSection title="Danger Zone" danger plain>
     <PynAccountDelete
       :external="external"
       :blockers="blockers"

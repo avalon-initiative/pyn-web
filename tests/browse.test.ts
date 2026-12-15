@@ -141,7 +141,7 @@ describe('PynRepoLanding', () => {
   it('composes the table and branch bar, with locks beside them', () => {
     const w = landing()
     expect(w.findAll('tbody tr')).toHaveLength(rootEntries.length)
-    expect(w.text()).toContain('Locked files')
+    expect(w.text()).toContain('Locked Files')
     for (const heading of ['Repository details', 'Recent activity'])
       expect(w.text()).not.toContain(heading)
     expect(w.text()).toContain('main')

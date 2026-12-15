@@ -54,7 +54,7 @@ const create = (settings: RepoSettings) => {
 <template>
   <PynRepoForm
     steps
-    title="Create a new repository"
+    title="Create a New Repository"
     intro="Repositories contain a project's files and version history."
     :suggestion="suggestion"
     describable

@@ -20,7 +20,7 @@ s.load()
 
 <template>
   <PynViewStack>
-    <PynViewHeader title="Access sessions" />
+    <PynViewHeader title="Access Sessions" />
     <PynPeopleSearch placeholder="Account name to act as" @search="(q) => s.choose(q.trim())" />
     <PynAccessSessionStartDialog
       :open="!!target"

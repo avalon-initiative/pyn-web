@@ -20,9 +20,8 @@ and the `eslint-disable` line at the top of a view that is not moved yet are the
   refused by lint and a test).
 - **Files.** `src/locales/en/<name>.json`, one per view or part, put together into `src/locales/en.json` (not committed) by
   the `pyn-locales` plugin in `vite.config.ts` (at the start of vitest, build and the dev server, and again when a file
-  changes, so a new file is seen during `npm run dev`) and by `npm run locales` (run by lint and typecheck). The script
-  `scripts/locales.mjs` and the rule `scripts/texts-rule.mjs` are copies of the library's. Sharing them would need the
-  library to publish them in its package (they are not exported today); until then a change to one is made in both.
+  changes, so a new file is seen during `npm run dev`) and by `npm run locales` (run by lint and typecheck). The merge
+  script (`tools/locales.mjs`) and the rule (`tools/texts-rule.mjs`) come from the library's package.
 - **Markup in a sentence.** `import { I18nT } from '../state/i18n-text.state'` and use it as the library's `PynI18nT`
   (`<I18nT keypath="x.y"><template #user>...</template></I18nT>`): it is bound to the app's own instance, which the library's
   and vue-i18n's `<i18n-t>` are not.
