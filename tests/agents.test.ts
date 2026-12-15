@@ -1,4 +1,4 @@
-import { PynAccountSettings, PynAgents } from '@avalon-initiative/pyn-common-ui'
+import { PynAccountSettings, PynAgentForm, PynAgents } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -8,8 +8,10 @@ import { makeRouter } from '../src/router'
 import { agentInfo, agentRequest } from '../src/state/agents.state'
 import { resetCapabilities, useAgentTokens } from '../src/state/capabilities.state'
 import { sessionKey } from '../src/state/context.state'
+import { newAgent } from '../src/state/new-secret.state'
 import { heldByViewer } from '../src/state/my-locks.state'
 import AccountView from '../src/views/AccountView.vue'
+import AgentNewView from '../src/views/AgentNewView.vue'
 import AgentsView from '../src/views/AgentsView.vue'
 import TokensView from '../src/views/TokensView.vue'
 import { jsonLater as json, stubFetch } from './helpers/http'
@@ -57,7 +59,10 @@ function serve(opts: { agentTokens?: boolean; create?: () => Promise<Response> }
       )
     if (url.startsWith('/v1/me/locks')) return json({ locks: [held], next_after: null })
     if (url === '/v1/repos' || url.startsWith('/v1/repos?'))
-      return json({ repos: [{ owner: 'acme', name: 'game', role: 'writer' }], next_after: null })
+      return json({
+        repos: [{ owner: 'acme', name: 'game', role: 'writer', visibility: 'private' }],
+        next_after: null,
+      })
     if (url.startsWith('/v1/repos/acme/game/tree'))
       return json({
         path: '',
@@ -132,25 +137,58 @@ describe('agent requests', () => {
 })
 
 describe('Agents settings', () => {
-  const open = async () => {
-    const w = mount(AgentsView, { global: { provide: session } })
+  const open = async (view: typeof AgentsView | typeof AgentNewView = AgentsView) => {
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/_/settings/agents')
+    await router.isReady()
+    const w = mount(view, { global: { provide: session, plugins: [router] } })
     await flushPromises()
-    return w
+    return { w, router }
   }
+  afterEach(() => {
+    newAgent.value = undefined
+  })
 
-  it('lists only agent tokens, with the repositories the person can use', async () => {
+  it('lists only agent tokens', async () => {
     serve()
-    const w = await open()
+    const { w } = await open()
     const page = w.getComponent(PynAgents)
     expect(page.props('agents').map((a: { id: string }) => a.id)).toEqual(['ag1'])
     expect(page.props('agents')[0].locks).toHaveLength(1)
-    expect(page.props('repos')).toEqual([{ name: 'acme/game', you: 'write' }])
   })
 
-  it('creates an agent token with the agent flag and no owner, and shows its secret once', async () => {
+  it('opens the page of its own for a new agent', async () => {
+    serve()
+    const { w, router } = await open()
+    w.getComponent(PynAgents).vm.$emit('update:adding', true)
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/_/settings/agents/new')
+  })
+
+  it('shows the secret of a new agent once', async () => {
+    serve()
+    newAgent.value = { secret: 'pyn_secret', server: 'https://x', repo: 'acme/game' }
+    const { w } = await open()
+    const page = w.getComponent(PynAgents)
+    expect(page.props('created')).toMatchObject({ secret: 'pyn_secret' })
+    expect(newAgent.value).toBeUndefined()
+    page.vm.$emit('dismiss')
+    await flushPromises()
+    expect(page.props('created')).toBeUndefined()
+  })
+
+  it('offers the repositories the person can use, with their level and visibility', async () => {
+    serve()
+    const { w } = await open(AgentNewView)
+    expect(w.getComponent(PynAgentForm).props('repos')).toEqual([
+      { name: 'acme/game', you: 'write', visibility: 'private' },
+    ])
+  })
+
+  it('creates an agent token with the agent flag and no owner, then returns to the list', async () => {
     const calls = serve()
-    const w = await open()
-    w.getComponent(PynAgents).vm.$emit('create', {
+    const { w, router } = await open(AgentNewView)
+    w.getComponent(PynAgentForm).vm.$emit('submit', {
       name: 'builder',
       repositories: { mode: 'selected', repos: ['acme/game'] },
       access: 'write',
@@ -160,32 +198,32 @@ describe('Agents settings', () => {
     const post = calls.find((c) => c.method === 'POST')!
     expect(post.body).toMatchObject({ agent: true, name: 'builder' })
     expect(post.body).not.toHaveProperty('owner')
-    expect(w.getComponent(PynAgents).props('created')).toMatchObject({
-      secret: 'pyn_secret',
-      repo: 'acme/game',
-    })
+    expect(newAgent.value).toMatchObject({ secret: 'pyn_secret', repo: 'acme/game' })
+    expect(router.currentRoute.value.path).toBe('/_/settings/agents')
   })
 
-  it('shows a name already in use beside the name field', async () => {
+  it('shows a name already in use beside the name field and stays on the page', async () => {
     serve({
       create: () => json({ code: 'agent_token_exists', message: 'taken' }, 409),
     })
-    const w = await open()
-    w.getComponent(PynAgents).vm.$emit('create', {
+    const { w, router } = await open(AgentNewView)
+    w.getComponent(PynAgentForm).vm.$emit('submit', {
       name: 'builder',
       repositories: { mode: 'all' },
       access: 'read',
       permissions: [],
     })
     await flushPromises()
-    const page = w.getComponent(PynAgents)
+    const page = w.getComponent(PynAgentForm)
     expect(page.props('errors')?.name).toMatch(/already/)
     expect(page.props('error')).toBe('')
+    expect(newAgent.value).toBeUndefined()
+    expect(router.currentRoute.value.path).toBe('/_/settings/agents')
   })
 
   it('releases an agent lock through the repository release route', async () => {
     const calls = serve()
-    const w = await open()
+    const { w } = await open()
     w.getComponent(PynAgents).vm.$emit('releaseLock', 'ag1', {
       owner: 'acme',
       name: 'game',
@@ -198,7 +236,7 @@ describe('Agents settings', () => {
 
   it('takes a lock over from the agent with a checkout that says so', async () => {
     const calls = serve()
-    const w = await open()
+    const { w } = await open()
     const page = w.getComponent(PynAgents)
     expect(page.props('takeable')).toBe(true)
     page.vm.$emit('takeOver', 'ag1', { owner: 'acme', name: 'game', path: 'a.umap' })
@@ -207,34 +245,11 @@ describe('Agents settings', () => {
     expect(taken.body).toEqual({ path: 'a.umap', take_over: true, base_commit: 'c'.repeat(40) })
   })
 
-  it('shows the secret and closes the form even when the list cannot be reloaded', async () => {
-    serve()
-    const w = await open()
-    const page = w.getComponent(PynAgents)
-    vi.mocked(globalThis.fetch).mockImplementation((url, init) =>
-      String(url) === '/v1/tokens' && (init?.method ?? 'GET') === 'POST'
-        ? json({ token: 'pyn_secret', info: token('ag2', { agent: true }) }, 201)
-        : json({ code: 'x', message: 'down' }, 500),
-    )
-    page.vm.$emit('create', {
-      name: 'ag2',
-      access: 'read',
-      repositories: { mode: 'selected', repos: ['acme/game'] },
-      permissions: [],
-      never: true,
-    })
-    await flushPromises()
-    expect(page.props('created')).toMatchObject({ secret: 'pyn_secret' })
-    expect(page.props('adding')).toBe(false)
-    expect(page.props('error')).toBe('down')
-  })
-
   it('links the tokens and agents pages to each other', async () => {
     serve()
-    const agents = await open()
+    const { w: agents } = await open()
     expect(agents.getComponent(PynAgents).props('tokensHref')).toBe('/_/settings/tokens')
-    const tokens = mount(TokensView, { global: { provide: session } })
-    await flushPromises()
+    const { w: tokens } = await open(TokensView as never)
     expect(tokens.getComponent({ name: 'PynTokens' }).props('agentsHref')).toBe(
       '/_/settings/agents',
     )
@@ -242,8 +257,7 @@ describe('Agents settings', () => {
 
   it('keeps agents out of the ordinary token list', async () => {
     serve()
-    const w = mount(TokensView, { global: { provide: session } })
-    await flushPromises()
+    const { w } = await open(TokensView as never)
     expect(
       w
         .getComponent({ name: 'PynTokens' })

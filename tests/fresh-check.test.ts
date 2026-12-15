@@ -3,6 +3,7 @@ import {
   PynIdentities,
   PynRegistrationMode,
   PynSecondFactor,
+  PynTokenForm,
   PynTokens,
   PynWebhookDetail,
 } from '@avalon-initiative/pyn-common-ui'
@@ -72,23 +73,23 @@ describe('fresh check over a page', () => {
 
   it('keeps the page mounted and shows the repeated action’s secret', async () => {
     const count = serve('POST /v1/tokens', created)
-    const { w } = await open('/_/settings/tokens')
-    const page = w.findComponent(PynTokens)
-    page.vm.$emit('create', form)
+    const { w } = await open('/_/settings/tokens/new')
+    const page = w.findComponent(PynTokenForm)
+    page.vm.$emit('submit', form)
     await flushPromises()
     expect(w.findComponent(PynDialog).find('[role=dialog]').exists()).toBe(true)
-    expect(w.findComponent(PynTokens).vm).toBe(page.vm)
+    expect(w.findComponent(PynTokenForm).vm).toBe(page.vm)
     await enterCode(w)
     expect(count()).toBe(2)
-    expect(page.props('secret')).toBe('pyn_secret')
+    expect(w.findComponent(PynTokens).props('secret')).toBe('pyn_secret')
     expect(w.findComponent(PynSecondFactor).exists()).toBe(false)
   })
 
   it('does not repeat when the dialog is closed, and says why', async () => {
     const count = serve('POST /v1/tokens', created)
-    const { w } = await open('/_/settings/tokens')
-    const page = w.findComponent(PynTokens)
-    page.vm.$emit('create', form)
+    const { w } = await open('/_/settings/tokens/new')
+    const page = w.findComponent(PynTokenForm)
+    page.vm.$emit('submit', form)
     await flushPromises()
     w.findComponent(PynDialog).vm.$emit('close')
     await flushPromises()

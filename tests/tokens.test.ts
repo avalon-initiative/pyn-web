@@ -1,8 +1,12 @@
-import { PynTokens } from '@avalon-initiative/pyn-common-ui'
+import { PynTokenForm, PynTokens } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
+import { makeRouter } from '../src/router'
+import { newTokenSecret } from '../src/state/new-secret.state'
 import { sessionKey } from '../src/state/context.state'
+import TokenNewView from '../src/views/TokenNewView.vue'
 import TokensView from '../src/views/TokensView.vue'
 import { jsonLater as json, stubFetch } from './helpers/http'
 
@@ -17,7 +21,7 @@ const info = (id: string, owner = 'ann') => ({
   permissions: [{ resource: 'contents', level: 'write' }],
 })
 
-const repo = (owner: string, name: string) => ({ owner, name })
+const repo = (owner: string, name: string) => ({ owner, name, visibility: 'private' })
 
 describe('TokensView', () => {
   const calls: { url: string; method: string; body?: unknown }[] = []
@@ -45,72 +49,122 @@ describe('TokensView', () => {
     })
   }
 
-  const open = async () => {
+  const open = async (view: typeof TokensView | typeof TokenNewView, path: string) => {
     stub()
-    const w = mount(TokensView, {
+    const router = makeRouter(createMemoryHistory())
+    await router.push(path)
+    await router.isReady()
+    const w = mount(view, {
       global: {
+        plugins: [router],
         provide: {
           [sessionKey as symbol]: { user: ref('ann'), admin: ref(false), expire: vi.fn() },
         },
       },
     })
     await flushPromises()
-    return w
+    return { w, router }
   }
 
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    newTokenSecret.value = ''
+  })
 
-  it('lists the tokens, the account and its orgs as owners, and the account repos', async () => {
-    const w = await open()
+  it('lists the tokens and opens the page of its own for a new one', async () => {
+    const { w, router } = await open(TokensView, '/_/settings/tokens')
     const t = w.getComponent(PynTokens)
     expect(t.props('tokens')).toHaveLength(1)
-    expect(t.props('owners')).toEqual([
-      { name: 'ann', kind: 'account' },
-      { name: 'acme', kind: 'org' },
-    ])
-    expect(t.props('repos')).toEqual(['ann/game'])
+    t.vm.$emit('update:adding', true)
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/_/settings/tokens/new')
   })
 
-  it('loads the chosen owner repositories on owner-change', async () => {
-    const w = await open()
+  it('shows the secret of a new token once and clears it on dismiss', async () => {
+    newTokenSecret.value = 'pyn_secret'
+    const { w } = await open(TokensView, '/_/settings/tokens')
     const t = w.getComponent(PynTokens)
-    t.vm.$emit('owner-change', 'acme')
-    await flushPromises()
-    expect(t.props('repos')).toEqual(['acme/tools'])
-  })
-
-  it('posts the form as the request body, shows the secret and reloads', async () => {
-    const w = await open()
-    const form = {
-      name: 'ci',
-      owner: 'acme',
-      repository_access: { mode: 'selected', repos: ['acme/tools'] },
-      permissions: [{ resource: 'contents', level: 'write' }],
-    }
-    w.getComponent(PynTokens).vm.$emit('create', form)
-    await flushPromises()
-    const post = calls.find((c) => c.method === 'POST')!
-    expect(post.url).toBe('/v1/tokens')
-    expect(post.body).toEqual(form)
-    expect(w.getComponent(PynTokens).props('secret')).toBe('pyn_secret')
-    expect(calls.filter((c) => c.method === 'GET' && c.url === '/v1/tokens')).toHaveLength(2)
-  })
-
-  it('revokes by id and clears the secret on dismiss', async () => {
-    const w = await open()
-    const t = w.getComponent(PynTokens)
-    t.vm.$emit('revoke', 't1')
-    await flushPromises()
-    expect(calls.some((c) => c.method === 'DELETE' && c.url === '/v1/tokens/t1')).toBe(true)
-    t.vm.$emit('create', {
-      name: 'x',
-      owner: 'ann',
-      repository_access: { mode: 'public' },
-      permissions: [],
-    })
-    await flushPromises()
+    expect(t.props('secret')).toBe('pyn_secret')
+    expect(newTokenSecret.value).toBe('')
     t.vm.$emit('dismiss')
     await flushPromises()
     expect(t.props('secret')).toBe('')
+  })
+
+  it('revokes by id and reloads', async () => {
+    const { w } = await open(TokensView, '/_/settings/tokens')
+    w.getComponent(PynTokens).vm.$emit('revoke', 't1')
+    await flushPromises()
+    expect(calls.some((c) => c.method === 'DELETE' && c.url === '/v1/tokens/t1')).toBe(true)
+    expect(calls.filter((c) => c.method === 'GET' && c.url === '/v1/tokens')).toHaveLength(2)
+  })
+
+  describe('new token page', () => {
+    it('offers the account and its orgs as owners and the account repos with their marks', async () => {
+      const { w } = await open(TokenNewView, '/_/settings/tokens/new')
+      const f = w.getComponent(PynTokenForm)
+      expect(f.props('owners')).toEqual([
+        { name: 'ann', kind: 'account' },
+        { name: 'acme', kind: 'org' },
+      ])
+      expect(f.props('repos')).toEqual([{ name: 'ann/game', visibility: 'private' }])
+      expect(f.props('hasMoreRepos')).toBe(false)
+    })
+
+    it('loads the chosen owner repositories on owner-change', async () => {
+      const { w } = await open(TokenNewView, '/_/settings/tokens/new')
+      const f = w.getComponent(PynTokenForm)
+      f.vm.$emit('owner-change', 'acme')
+      await flushPromises()
+      expect(f.props('repos')).toEqual([{ name: 'acme/tools', visibility: 'private' }])
+    })
+
+    it('posts the form, then returns to the list with the secret', async () => {
+      const { w, router } = await open(TokenNewView, '/_/settings/tokens/new')
+      const form = {
+        name: 'ci',
+        owner: 'acme',
+        repository_access: { mode: 'selected', repos: ['acme/tools'] },
+        permissions: [{ resource: 'contents', level: 'write' }],
+      }
+      w.getComponent(PynTokenForm).vm.$emit('submit', form)
+      await flushPromises()
+      const post = calls.find((c) => c.method === 'POST')!
+      expect(post.url).toBe('/v1/tokens')
+      expect(post.body).toEqual(form)
+      expect(newTokenSecret.value).toBe('pyn_secret')
+      expect(router.currentRoute.value.path).toBe('/_/settings/tokens')
+    })
+
+    it('asks before a half-filled form is left, and not before an untouched one', async () => {
+      stub()
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/new', component: TokenNewView },
+          { path: '/list', component: { render: () => null } },
+        ],
+      })
+      await router.push('/new')
+      const w = mount(RouterView, {
+        global: {
+          plugins: [router],
+          provide: {
+            [sessionKey as symbol]: { user: ref('ann'), admin: ref(false), expire: vi.fn() },
+          },
+        },
+      })
+      await flushPromises()
+      await router.push('/list')
+      expect(confirm).not.toHaveBeenCalled()
+      await router.push('/new')
+      await flushPromises()
+      w.findComponent(PynTokenForm).element.parentElement!.dispatchEvent(new Event('input'))
+      await router.push('/list')
+      expect(confirm).toHaveBeenCalledTimes(1)
+      expect(router.currentRoute.value.path).toBe('/new')
+      confirm.mockRestore()
+    })
   })
 })

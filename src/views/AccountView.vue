@@ -23,7 +23,8 @@ const items = computed(() => [
   { id: 'security', label: 'Security', href: '/_/settings/security' },
   { id: 'delete-account', label: 'Delete account', href: '/_/settings/delete' },
 ])
-const current = computed(() => String(route.name ?? ''))
+const LIST_OF: Record<string, string> = { 'token-new': 'tokens', 'agent-new': 'agents' }
+const current = computed(() => LIST_OF[String(route.name)] ?? String(route.name ?? ''))
 </script>
 
 <template>

@@ -22,11 +22,13 @@ side:
 - **SSH keys**: add and remove public keys. A linked key does not sign you in yet; the command line uses `pyn login` or
   a token.
 - **Access tokens**: tokens for scripts and automation. Each acts for one owner (you or an organization), on all or
-  some of its repositories, with only the permissions you pick, and can expire. The secret is shown once, right after
-  you create the token.
+  some of its repositories (picked from a searchable list), with only the permissions you pick, and can expire.
+  Generate new token opens a page of its own, with a link back to the list; leaving it half filled asks first. The
+  secret is shown once, at the top of the list, right after you create the token.
 - **Agents**: one coding agent each, with a token and locks of its own, so agents never overwrite one another's
   locks. Choose any repository you can use, read only, read and write, custom permissions or full access, and an
-  expiry; an agent never has more than you have. The secret is shown once, with the commands that set the agent up.
+  expiry; an agent never has more than you have. Add agent opens a page of its own, as for tokens. The secret is shown
+  once at the top of the list, with the commands that set the agent up.
   You can revoke an agent, release its locks or take them over. The page and Access tokens link to each other. Agents are not listed under Access tokens. The section appears only
   when the server supports agent tokens.
 - **Linked sign-in**: the outside accounts you sign in with. Shown only when the server offers one. If linking

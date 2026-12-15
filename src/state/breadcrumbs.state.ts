@@ -19,7 +19,9 @@ const SETTINGS: Record<string, string> = {
   security: 'Security',
   keys: 'SSH keys',
   tokens: 'Access tokens',
+  'token-new': 'New token',
   agents: 'Agents',
+  'agent-new': 'New agent',
   identities: 'Linked sign-in',
   'delete-account': 'Delete account',
 }

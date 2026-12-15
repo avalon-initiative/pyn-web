@@ -42,6 +42,8 @@ const table: [string, string, ...(string | undefined)[]][] = [
   ['/_/settings/profile', 'profile-settings', 'Home', 'Settings', 'Profile'],
   ['/_/settings/emails', 'emails', 'Home', 'Settings', 'Email addresses'],
   ['/_/settings/username', 'username', 'Home', 'Settings', 'Username'],
+  ['/_/settings/tokens/new', 'token-new', 'Home', 'Settings', 'New token'],
+  ['/_/settings/agents/new', 'agent-new', 'Home', 'Settings', 'New agent'],
   ['/_/settings/password', 'password', 'Home', 'Settings', 'Password'],
   ['/_/settings/security', 'security', 'Home', 'Settings', 'Security'],
   ['/_/settings/keys', 'keys', 'Home', 'Settings', 'SSH keys'],
