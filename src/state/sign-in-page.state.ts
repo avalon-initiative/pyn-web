@@ -107,25 +107,31 @@ export function useSignInPage(opts: {
   )
 
   const submitSignIn = (credentials: SignInForm) =>
-    attempt(async () => {
-      pendingUser.value = credentials.username
-      try {
-        await signedIn(await api.signIn(credentials))
-        rememberUser(credentials.username, remember.value)
-      } catch (e) {
-        if (!needsSecondFactor(e)) throw e
-        challengeMethods.value = e.methods
-        challenge.value = credentials
-      }
-    }, describeSignInError)
+    attempt(
+      async () => {
+        pendingUser.value = credentials.username
+        try {
+          await signedIn(await api.signIn(credentials))
+          rememberUser(credentials.username, remember.value)
+        } catch (e) {
+          if (!needsSecondFactor(e)) throw e
+          challengeMethods.value = e.methods
+          challenge.value = credentials
+        }
+      },
+      (e) => describeSignInError(e),
+    )
 
   const submitChallenge = (second: SecondFactorForm) =>
-    attempt(async () => {
-      if (!challenge.value) return
-      await signedIn(await api.signIn(challenge.value, second.code.trim()))
-      rememberUser(challenge.value.username, remember.value)
-      challenge.value = null
-    }, describeSignInError)
+    attempt(
+      async () => {
+        if (!challenge.value) return
+        await signedIn(await api.signIn(challenge.value, second.code.trim()))
+        rememberUser(challenge.value.username, remember.value)
+        challenge.value = null
+      },
+      (e) => describeSignInError(e),
+    )
 
   const signInWithPasskey = () =>
     attempt(() =>
