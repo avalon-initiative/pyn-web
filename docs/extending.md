@@ -199,8 +199,8 @@ make pack    # writes avalon-initiative-pyn-web-<version>.tgz in the checkout ro
 
 Install that file in the composing application (`npm install <path>.tgz`, without committing the changed manifest or lock
 file). `<version>` is still the one in `package.json`, the last release or the next, so it does not identify the build:
-record the commit. The app's footer shows it, taken from the checkout. For a base image, use the
-[dev image](ci.md#dev-images) of that commit if there is one, else run `npm ci`, `npm run build` and
+record the commit. The app's footer shows it, taken from the checkout. For a base image, use a
+[release image](image.md) or, for unreleased work, run `npm ci`, `npm run build` and
 `docker build .` in the same checkout.
 
 Presentation still belongs in `pyn-common-ui`: extra pages use its components and tokens.
