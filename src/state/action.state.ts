@@ -10,15 +10,19 @@ export function useAction(expiring = true, describe: (e: unknown) => string = de
   const session = inject(sessionKey)
   const busy = ref(false)
   const error = ref('')
+  // The server answered 404: nothing there, or nothing the viewer may see.
+  const missing = ref(false)
 
   async function attempt(action: () => Promise<void>): Promise<boolean> {
     busy.value = true
     error.value = ''
+    missing.value = false
     try {
       await withFreshCheck(action)
       return true
     } catch (e) {
       if (e instanceof ApiError && e.status === 401 && expiring) session?.expire()
+      missing.value = e instanceof ApiError && e.status === 404
       error.value = describe(e)
       return false
     } finally {
@@ -26,5 +30,5 @@ export function useAction(expiring = true, describe: (e: unknown) => string = de
     }
   }
 
-  return { busy, error, attempt }
+  return { busy, error, missing, attempt }
 }

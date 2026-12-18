@@ -50,6 +50,7 @@ import { POLICY_PATH } from '../state/policy.state'
 import { useHashScroll } from '../state/hash.state'
 import { useUnloadGuard } from '../state/unload-guard.state'
 import { commentOrder } from '../state/preferences.state'
+import NotFoundView from './NotFoundView.vue'
 import { usePullPage } from '../state/pull-page.state'
 import { useBranchDialog } from '../state/branch-dialog.state'
 import { usePullUnsent } from '../state/pull-unsent.state'
@@ -243,7 +244,8 @@ onBeforeRouteUpdate(mayLeave)
 </script>
 
 <template>
-  <PynViewError v-if="!pull && pageError">{{ pageError }}</PynViewError>
+  <NotFoundView v-if="!pull && page.missing.value" />
+  <PynViewError v-else-if="!pull && pageError">{{ pageError }}</PynViewError>
   <PynLoading v-else-if="!pull" variant="block" />
   <template v-else>
     <PynViewError v-if="pageError">{{ pageError }}</PynViewError>

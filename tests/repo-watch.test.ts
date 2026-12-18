@@ -61,7 +61,8 @@ async function show(user: string, requestSignIn = vi.fn()) {
 type Wrapper = Awaited<ReturnType<typeof show>>['w']
 const shell = (w: Wrapper) => w.findComponent(PynRepoShell)
 const watchProps = (w: Wrapper) => shell(w).props('social')?.watch
-const watchButton = (w: Wrapper) => w.findAll('button').find((b) => /watch|locks only|ignoring/i.test(b.text()))!
+const watchButton = (w: Wrapper) =>
+  w.findAll('button').find((b) => /watch|locks only|ignoring/i.test(b.text()))!
 const calls = (m: ReturnType<typeof stub>) =>
   m.mock.calls.filter(([u]) => u === '/v1/repos/acme/game/watch')
 

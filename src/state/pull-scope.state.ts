@@ -34,7 +34,10 @@ export function usePullScope() {
 
   const supersede = () => void seq++
   const clearErrors = () => {
-    for (const a of actions) a.error.value = ''
+    for (const a of actions) {
+      a.error.value = ''
+      a.missing.value = false
+    }
   }
 
   return { action, watcher, forPull, supersede, clearErrors }
