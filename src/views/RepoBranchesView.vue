@@ -58,8 +58,9 @@ async function reload() {
 }
 
 const dialog = useBranchDialog({
-  create: async (name, from) => {
+  create: async (name, from, created) => {
     await createBranch(target.value, name, from)
+    created()
     await reload()
   },
   remove: async (name, force) => {
