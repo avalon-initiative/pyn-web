@@ -7,17 +7,19 @@ import type { RepoContext } from './context.state'
 type Mode = 'create' | 'delete'
 
 interface Operations {
-  create: (name: string, from: string) => Promise<void>
+  create: (name: string, from: string, created: () => void) => Promise<void>
   remove?: (name: string, force: boolean) => Promise<void>
 }
 
-/** Creates a branch from `from` and switches the repository page to it. */
+/** Creates a branch from `from` and switches the repository page to it; `created` runs once it exists. */
 export async function createAndSelect(
   repo: Pick<RepoContext, 'target' | 'reloadBranches' | 'selectBranch'>,
   name: string,
   from?: string,
+  created?: () => void,
 ) {
   await createBranch(repo.target.value, name, from)
+  created?.()
   await repo.reloadBranches?.()
   await repo.selectBranch?.(name)
 }
@@ -54,6 +56,8 @@ export function useBranchDialog(ops: Operations) {
     }
   }
 
+  const close = () => (open.value = false)
+
   return {
     open,
     mode,
@@ -68,8 +72,8 @@ export function useBranchDialog(ops: Operations) {
       show('delete', branch)
       unmerged.value = true
     },
-    close: () => (open.value = false),
-    create: (p: { name: string; from: string }) => run(() => ops.create(p.name, p.from)),
+    close,
+    create: (p: { name: string; from: string }) => run(() => ops.create(p.name, p.from, close)),
     remove: (p: { name: string; force: boolean }) =>
       run(
         async () => ops.remove?.(p.name, p.force),

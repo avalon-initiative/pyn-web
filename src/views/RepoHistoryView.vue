@@ -113,7 +113,7 @@ async function loadModes(rows: HistoryPage['revisions']) {
   }
 }
 const dialog = useBranchDialog({
-  create: (name, from) => createAndSelect(context, name, from),
+  create: (name, from, created) => createAndSelect(context, name, from, created),
 })
 const path = ref(String(route.query.path ?? ''))
 const filter = ref(path.value ? '' : String(route.query.filter ?? ''))
