@@ -66,17 +66,14 @@ afterEach(() => vi.unstubAllGlobals())
 describe('repository routes', () => {
   const resolve = (path: string) => makeRouter(createMemoryHistory()).resolve(path)
 
-  it('marks only code and diff pages wide', () => {
+  it('marks only the files changed view of a pull request wide', () => {
     const wide = (p: string) => resolve(p).matched.some((r) => r.meta.wide === true)
+    expect(wide('/acme/game/pulls/3/files')).toBe(true)
     for (const p of [
       '/acme/game/blob/a.txt',
       '/acme/game/edit/a.txt',
       '/acme/game/commit/abc1234',
-      '/acme/game/pulls/3/files',
       '/acme/game/pulls/new',
-    ])
-      expect(wide(p), p).toBe(true)
-    for (const p of [
       '/',
       '/acme/game',
       '/acme/game/tree/src',
