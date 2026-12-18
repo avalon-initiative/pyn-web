@@ -7,6 +7,7 @@ FROM ${NGINX_IMAGE}
 ARG VERSION=dev
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="pyn-web" \
+      org.opencontainers.image.description="Releases are tagged vX.Y.Z; tags ending -dev are developer builds, not for use." \
       org.opencontainers.image.source="https://github.com/avalon-initiative/pyn-web" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.version="${VERSION}" \
