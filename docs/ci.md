@@ -8,7 +8,7 @@ audience: maintainer
 
 ## Dev images
 
-[`dev-image.yml`](https://github.com/avalon-initiative/pyn-web/blob/main/.github/workflows/dev-image.yml) publishes a web image for trying a change before it is released: `ghcr.io/avalon-initiative/pyn-web:<contributor>-dev` (linux/amd64 only), for example `ann-dev`. The contributor is the GitHub login of whoever started the run, in lowercase; there is no name input, and the tag is overwritten by each build. Images carry a description label saying that tags ending `-dev` are developer builds, not for use; the registry holds only releases (`vX.Y.Z`) and these. It runs like the [release image](image.md).
+[`dev-image.yml`](https://github.com/avalon-initiative/pyn-web/blob/main/.github/workflows/dev-image.yml) publishes a web image for trying a change before it is released: `ghcr.io/avalon-initiative/pyn-web:<contributor>-dev` (linux/amd64 only), for example `ann-dev`. The contributor is the GitHub login of whoever started the run, in lowercase; there is no name input, and the tag is overwritten by each build. Images carry a description label saying that tags ending `-dev` are developer builds, not for use; the registry holds only releases (`vX.Y.Z`) and these. It runs like the [release image](image.md). Every dev image is described on its registry page as "Development image for <login>. Not for hosting; use a vX.Y.Z release." (an image label and a manifest annotation set by the dev-image workflow).
 
 It runs only by hand, on any branch (Actions, "Dev image", "Run workflow", or `gh workflow run dev-image.yml --ref <branch>`). Opening or pushing to a pull request builds nothing.
 
