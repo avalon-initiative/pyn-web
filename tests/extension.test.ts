@@ -76,7 +76,7 @@ describe('createPynApp', () => {
         { id: 'help', label: 'Get help', onSelect },
       ],
     })
-    el.querySelector<HTMLElement>('[aria-label="Account menu"]')!.click()
+    el.querySelector<HTMLElement>('[aria-label^="Account menu"]')!.click()
     await flushPromises()
     expect(el.querySelector(`a[href="${EXTENSION_PREFIX}/reports"]`)?.textContent).toBe('Reports')
     expect(el.querySelector(`a[href="${EXTENSION_PREFIX}/usage"]`)?.textContent).toBe(
@@ -102,7 +102,7 @@ describe('signed-out extension pages', () => {
   it('keeps the dashboard at / for a signed-in visitor', async () => {
     const { el } = await open('/', { home: Home })
     expect(el.querySelector('#home')).toBeNull()
-    expect(el.querySelector('[aria-label="Account menu"]')).not.toBeNull()
+    expect(el.querySelector('[aria-label^="Account menu"]')).not.toBeNull()
   })
 
   it('sends signed-out / to sign-in without a home page', async () => {
@@ -121,7 +121,7 @@ describe('signed-out extension pages', () => {
     document.body.innerHTML = ''
     const inside = await open('/pricing', { publicPages: { pricing: Pricing } })
     expect(inside.el.querySelector('#pricing')).not.toBeNull()
-    expect(inside.el.querySelector('[aria-label="Account menu"]')).not.toBeNull()
+    expect(inside.el.querySelector('[aria-label^="Account menu"]')).not.toBeNull()
   })
 
   it('accepts only reserved names the app and server leave free', () => {

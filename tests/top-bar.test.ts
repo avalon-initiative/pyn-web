@@ -184,7 +184,7 @@ describe('top bar data', () => {
       expect(
         await router.push(p).then(() => w.findComponent(PynShell).vm.$slots.side),
       ).toBeUndefined()
-    await w.find('[aria-label="Account menu"]').trigger('click')
+    await w.find('[aria-label^="Account menu"]').trigger('click')
     const hrefs = w.findAll('[role=menu] a').map((a) => a.attributes('href'))
     expect(hrefs).toEqual(
       expect.arrayContaining(['/_/locks', '/_/orgs', '/_/people', '/_/settings']),
@@ -238,7 +238,7 @@ describe('signed-out bar', () => {
     expect(bar.find('a[aria-label="PYN home"] img').exists()).toBe(true)
     expect(bar.find('a[data-sign-in]').exists()).toBe(true)
     expect(bar.find('input').exists()).toBe(true)
-    expect(bar.find('[aria-label="Account menu"]').exists()).toBe(false)
+    expect(bar.find('[aria-label^="Account menu"]').exists()).toBe(false)
     expect(w.find('header ~ aside').exists()).toBe(false)
   })
 })
@@ -375,6 +375,28 @@ describe('count refresh', () => {
         bar.vm.$emit('input', '')
         await flushPromises()
         expect(bar.props('searchResults')).toEqual([])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('is busy from the keystroke until the people answer', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        found = []
+        const { w } = await openApp()
+        const bar = w.findComponent(PynTopBar)
+        bar.vm.$emit('input', 'sam')
+        await flushPromises()
+        expect(bar.props('searchBusy')).toBe(true)
+        await vi.advanceTimersByTimeAsync(300)
+        await flushPromises()
+        expect(bar.props('searchBusy')).toBe(false)
+        bar.vm.$emit('input', 'sa')
+        await flushPromises()
+        bar.vm.$emit('input', '')
+        await flushPromises()
+        expect(bar.props('searchBusy')).toBe(false)
       } finally {
         vi.useRealTimers()
       }

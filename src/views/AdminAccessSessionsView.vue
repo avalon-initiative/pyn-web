@@ -30,6 +30,6 @@ s.load()
       @submit="s.start"
       @close="s.choose('')"
     />
-    <PynAccessSessionList :sessions="sessions" :busy="busy" :error="error" @end="s.end" />
+    <PynAccessSessionList title="" :sessions="sessions" :busy="busy" :error="error" @end="s.end" />
   </PynViewStack>
 </template>

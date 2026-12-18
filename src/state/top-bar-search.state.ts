@@ -54,6 +54,7 @@ export function topBarSearchResults(
 /** Results for the top bar search: local ones at once, then people from the server. */
 export function useTopBarSearch(repos: Ref<RepoInfo[]>, orgs: Ref<OrgInfo[]>) {
   const results = ref<SearchResult[]>([])
+  const busy = ref(false)
   let timer: ReturnType<typeof setTimeout> | undefined
   let seq = 0
 
@@ -62,7 +63,9 @@ export function useTopBarSearch(repos: Ref<RepoInfo[]>, orgs: Ref<OrgInfo[]>) {
     const mine = ++seq
     const q = value.trim().slice(0, PEOPLE_SEARCH_MAX)
     results.value = topBarSearchResults(q, repos.value, orgs.value, [])
+    busy.value = false
     if (!q || isActing()) return
+    busy.value = true
     timer = setTimeout(async () => {
       try {
         const page = await listPeople({ q, limit: SEARCH_RESULTS_MAX })
@@ -79,10 +82,12 @@ export function useTopBarSearch(repos: Ref<RepoInfo[]>, orgs: Ref<OrgInfo[]>) {
         )
       } catch {
         // the local results stay
+      } finally {
+        if (mine === seq) busy.value = false
       }
     }, PEOPLE_DELAY_MS)
   }
 
   onUnmounted(() => clearTimeout(timer))
-  return { results, input }
+  return { results, busy, input }
 }

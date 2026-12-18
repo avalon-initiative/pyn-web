@@ -469,6 +469,7 @@ watch(
             :locks-expiring="locksExpiring"
             :notification-entries="bellEntries"
             :search-results="topSearch.results.value"
+            :search-busy="topSearch.busy.value"
             @dismiss-notification="bell.dismiss"
             @accept-notification="bell.accept"
             @decline-notification="bell.decline"
