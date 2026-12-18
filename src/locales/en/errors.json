@@ -63,6 +63,7 @@
   "tagExists": "A tag with that name already exists, or the name is a folder of another tag. Tags never move.",
   "notFastForward": "The head branch cannot be fast-forwarded onto the base. Pick another method.",
   "announcementNotFound": "That announcement was already removed.",
+  "wrongCredentials": "Wrong user name or password.",
   "tooManyAttempts": "Too many attempts. Try again in {wait}.",
   "unreachable": "Could not reach pyn-server: {reason}",
   "passkeyGeneric": "The passkey could not be verified. Try again, or use another passkey.",

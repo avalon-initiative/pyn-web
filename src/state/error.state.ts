@@ -86,6 +86,12 @@ function reservedName(e: ApiError, t: Translate): string {
   return name === undefined ? t('errors.reservedGeneric') : t('errors.reservedNamed', { name })
 }
 
+/** A refused password sign-in says the credentials are wrong without saying which one. */
+export function describeSignInError(e: unknown, t: Translate = translate): string {
+  if (e instanceof ApiError && e.code === 'unauthenticated') return t('errors.wrongCredentials')
+  return describeError(e, t)
+}
+
 /** The message for an error: by its code, else the server's own text. */
 export function describeError(e: unknown, t: Translate = translate): string {
   if (e instanceof ApiError && e.code === 'too_many_attempts')
