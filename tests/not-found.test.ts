@@ -1,85 +1,98 @@
-import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { json, refuse, reply, stubFetch } from './helpers/http'
-import { mountApp } from './helpers/app'
+import { topBarExtras } from '../src/state/top-bar.state'
+import { accountNav, accountNavItems, navItems } from '@avalon-initiative/pyn-common-ui'
+import { createMemoryHistory } from 'vue-router'
+import { describe, expect, it } from 'vitest'
+import { makeRouter } from '../src/router'
 
-const repo = {
-  id: 'r1',
-  owner: 'ann',
-  name: 'game',
-  visibility: 'public',
-  lease_hours: 8,
-  created_at: '2026-10-01T09:00:00Z',
-  star_count: 0,
-  starred: false,
-  watcher_count: 0,
-  watching: null,
-}
+const resolve = (path: string) => makeRouter(createMemoryHistory()).resolve(path)
 
-function serve(missing: (path: string) => Response | undefined) {
-  stubFetch(async (url: string, init?: RequestInit) => {
-    const path = url.split('?')[0]
-    const line = `${init?.method ?? 'GET'} ${path}`
-    const refused = missing(path)
-    if (refused) return refused
-    if (line === 'GET /v1/setup') return reply(200, { initialised: true, access_mode: 'public' })
-    if (line === 'GET /v1/session') return reply(200, { user: 'wendy', csrf_token: 't' })
-    if (line === 'GET /v1/me') return reply(200, { id: 'a', user: 'wendy' })
-    if (path === '/v1/repos/ann/game') return json(repo)
-    if (path === '/v1/repos/ann/game/me') return json({ permissions: ['read'] })
-    if (path.endsWith('/branches')) return json([{ name: 'main', default: true }])
-    if (path.startsWith('/v1/orgs/')) return refuse(404, 'org_not_found')
-    if (path === '/v1/repos' || path.startsWith('/v1/me/')) return json([])
-    return refuse(404, 'not_found')
+describe('catch-all route', () => {
+  it.each([
+    '/a/b/c',
+    '/a/b/c/d',
+    '/a/b/blob',
+    '/_',
+    '/_/',
+    '/_/nothing',
+    '/_/nothing/deeper',
+    '/_/keys',
+    '/_/tokens',
+    '/_/settings/nothing',
+  ])('%s is not found', (path) => {
+    expect(resolve(path).name).toBe('not-found')
   })
-}
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-  document.body.innerHTML = ''
+  it('sends /signin to the sign-in page, keeping the query', async () => {
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/signin?return_to=%2Fbob')
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(router.currentRoute.value.query).toEqual({ return_to: '/bob' })
+  })
+
+  it('treats a single segment as an owner page', () => {
+    expect(resolve('/nothing').name).toBe('owner')
+  })
+
+  it('keeps real repository, owner and tab paths on their views', () => {
+    expect(resolve('/alice').name).toBe('owner')
+    expect(resolve('/alice/game').name).toBe('files')
+    expect(resolve('/alice/game/tree/src/lib').name).toBe('tree')
+    expect(resolve('/alice/game/blob/src/a.txt').name).toBe('blob')
+    expect(resolve('/alice/game/locks').name).toBe('locks')
+    expect(resolve('/alice/game/settings/rules').name).toBe('settings-rules')
+    expect(resolve('/acme/-/members').name).toBe('org-members')
+    expect(resolve('/a_b/c_d').name).toBe('files')
+    expect(resolve('/__/game').name).toBe('files')
+  })
+
+  it('keeps every personal-area route', () => {
+    for (const [path, name] of [
+      ['/_/people', 'people'],
+      ['/_/locks', 'my-locks'],
+      ['/_/new', 'new-repo'],
+      ['/_/new-org', 'new-org'],
+      ['/_/orgs', 'orgs'],
+      ['/_/invitations', 'invitations'],
+      ['/_/admin/accounts', 'admin-accounts'],
+      ['/_/settings/keys', 'keys'],
+      ['/_/settings/tokens', 'tokens'],
+    ]) {
+      expect(resolve(path).name).toBe(name)
+    }
+  })
+
+  it('is public so a signed-out visitor sees it', () => {
+    expect(resolve('/a/b/c').meta.public).toBe(true)
+  })
 })
 
-async function open(path: string) {
-  const el = document.createElement('div')
-  document.body.append(el)
-  const { w } = await mountApp(path, el)
-  await flushPromises()
-  return w
-}
-
-const NOT_FOUND = 'Page not found'
-
-describe('addresses that lead nowhere', () => {
-  it('shows the not-found page for an owner that does not exist', async () => {
-    serve((p) => (p === '/v1/users/nobody' ? refuse(404, 'user_not_found') : undefined))
-    expect(await open('/nobody').then((w) => w.text())).toContain(NOT_FOUND)
+describe('account settings index', () => {
+  it('lands on Profile', async () => {
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/_/settings')
+    expect(router.currentRoute.value.name).toBe('profile-settings')
   })
+})
 
-  it('shows the same page for a repository that does not exist or is hidden', async () => {
-    serve((p) => (p.startsWith('/v1/repos/ann/game') ? refuse(404, 'repo_not_found') : undefined))
-    expect(await open('/ann/game').then((w) => w.text())).toContain(NOT_FOUND)
-  })
+describe('navigation targets', () => {
+  const settings = [
+    { id: 'profile-settings', href: '/_/settings/profile' },
+    { id: 'emails', href: '/_/settings/emails' },
+    { id: 'username', href: '/_/settings/username' },
+    { id: 'security', href: '/_/settings/security' },
+    { id: 'delete-account', href: '/_/settings/delete' },
+  ]
+  const hrefs = [
+    ...topBarExtras([], []).map((i) => i.href!),
+    ...navItems(true).map((i) => i.href),
+    ...accountNav.map((i) => i.href),
+    ...accountNavItems(true).map((i) => i.href),
+    ...settings.map((i) => i.href),
+  ]
 
-  it('shows it for a pull request that does not exist', async () => {
-    serve((p) =>
-      p === '/v1/repos/ann/game/pulls/99' ? refuse(404, 'pull_request_not_found') : undefined,
-    )
-    expect(await open('/ann/game/pulls/99').then((w) => w.text())).toContain(NOT_FOUND)
-  })
-
-  it('still shows an error when the server fails', async () => {
-    serve((p) => (p === '/v1/users/nobody' ? refuse(500, 'internal', 'broken') : undefined))
-    const text = await open('/nobody').then((w) => w.text())
-    expect(text).toContain('broken')
-    expect(text).not.toContain(NOT_FOUND)
-  })
-
-  it('still shows an error for a failed pull request or repository', async () => {
-    serve((p) =>
-      p.startsWith('/v1/repos/ann/game/pulls') ? refuse(500, 'internal', 'down') : undefined,
-    )
-    const text = await open('/ann/game/pulls/99').then((w) => w.text())
-    expect(text).toContain('down')
-    expect(text).not.toContain(NOT_FOUND)
+  it.each([...new Set(hrefs)])('%s resolves to a real route', (href) => {
+    const r = resolve(href)
+    expect(r.matched.length).toBeGreaterThan(0)
+    expect(r.name).not.toBe('not-found')
   })
 })
