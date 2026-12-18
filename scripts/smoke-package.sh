@@ -118,7 +118,7 @@ echo "smoke-package: build the composing app"
 bundle="$(cat "$app"/dist/assets/*.js)"
 qr="$(node -e 'process.stdout.write(require("fs").readFileSync(process.argv[1]).toString("base64").slice(-64))' "$repo/src/assets/support/kofi-qr.png")"
 # The extension page, pyn-web's extension check, a pyn-common-ui page and the inlined support QR code all land in the one bundle.
-for marker in smoke-extension-page 'must not declare an alias' 'Repository not found' 'https://ko-fi.com/pynlab' "$qr"; do
+for marker in smoke-extension-page 'must not declare an alias' 'Page not found' 'https://ko-fi.com/pynlab' "$qr"; do
   grep -qF "$marker" <<<"$bundle" || die "the composed bundle lacks '$marker'"
 done
 echo "smoke-package: $tarball composes and builds"
