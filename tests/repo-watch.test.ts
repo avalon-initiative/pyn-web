@@ -61,7 +61,7 @@ async function show(user: string, requestSignIn = vi.fn()) {
 type Wrapper = Awaited<ReturnType<typeof show>>['w']
 const shell = (w: Wrapper) => w.findComponent(PynRepoShell)
 const watchProps = (w: Wrapper) => shell(w).props('social')?.watch
-const watchButton = (w: Wrapper) => w.findAll('button').find((b) => /watch/i.test(b.text()))!
+const watchButton = (w: Wrapper) => w.findAll('button').find((b) => /watch|locks only|ignoring/i.test(b.text()))!
 const calls = (m: ReturnType<typeof stub>) =>
   m.mock.calls.filter(([u]) => u === '/v1/repos/acme/game/watch')
 
@@ -104,6 +104,14 @@ describe('repository watch', () => {
     expect(props?.menu?.find((m) => m.checked)?.id).toBe('locks')
     expect(props?.menu?.some((m) => m.id === 'unwatch')).toBe(true)
     expect(JSON.parse(String(calls(fetchMock)[0][1]?.body))).toEqual({ level: 'locks' })
+  })
+
+  it('names the chosen level on the button', async () => {
+    stub(() => json({ level: 'locks', watchers: 3 }))
+    const { w } = await show('bob')
+    shell(w).vm.$emit('socialMenu', 'watch', 'locks')
+    await flushPromises()
+    expect(watchProps(w)?.text).toBe('Locks only')
   })
 
   it('ignoring is not counted and is not shown as watching', async () => {

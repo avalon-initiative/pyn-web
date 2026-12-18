@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { UNWATCH, isWatchLevel, watchMenu } from '@avalon-initiative/pyn-common-ui'
+import { UNWATCH, WATCH_LEVELS, isWatchLevel, watchMenu } from '@avalon-initiative/pyn-common-ui'
 import type { WatchLevel } from '@avalon-initiative/pyn-common-ui'
 import { useAction } from './action.state'
 
@@ -54,6 +54,7 @@ export function useRepoWatch(
       ? {
           count: count.value,
           active: counted(level.value),
+          text: WATCH_LEVELS.find((l) => l.id === level.value)?.state,
           disabled: busy.value,
           menu: menu.value,
         }

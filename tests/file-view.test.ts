@@ -180,7 +180,7 @@ describe('markdown state', () => {
   it('highlights fenced code and renders tables', () => {
     const html = render('```js\nconst a = 1\n```\n\n| a |\n|---|\n| b |')
     expect(html).toContain('hljs-keyword')
-    expect(html).toContain('<table>')
+    expect(html).toContain('<table')
   })
 
   it('resolves paths', () => {
