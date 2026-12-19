@@ -31,9 +31,17 @@ describe('page title', () => {
     expect(title(path)).toBe(expected)
   })
 
-  it('keeps the plain base title on the dashboard and on a missing page', () => {
+  it.each([
+    ['/platform', 'Platform · PYN'],
+    ['/about', 'About · PYN'],
+    ['/verify-email', 'Verify email · PYN'],
+    ['/a/b/c', 'Page not found · PYN'],
+  ])('names %s, which has no trail, as %s', (path, expected) => {
+    expect(title(path)).toBe(expected)
+  })
+
+  it('keeps the plain base title on the dashboard', () => {
     expect(title('/')).toBe('PYN')
-    expect(title('/a/b/c')).toBe('PYN')
   })
 
   it('names the sign-in pages, and a page gets its own title back after them', async () => {
