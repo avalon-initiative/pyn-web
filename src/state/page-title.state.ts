@@ -6,13 +6,26 @@ type Where = Parameters<typeof breadcrumbs>[0]
 
 const text = (v: string | string[] | undefined) => (Array.isArray(v) ? v.join('/') : (v ?? ''))
 
-/** A page's name for the browser tab: its last crumb, or owner/repo on a repository's pages. */
+// Pages with neither a trail nor a repository: the name they go by.
+const OWN_NAMES: Record<string, string> = {
+  platform: 'Platform',
+  about: 'About',
+  'verify-email': 'Verify email',
+  'not-found': 'Page not found',
+}
+
+/**
+ * A page's name for the browser tab: its last crumb, its own name, or owner/repo on a
+ * repository's pages. The dashboard has none.
+ */
 export function pageName(to: Where): string | undefined {
   const last = breadcrumbs(to).at(-1)?.label
   if (last) return last
+  const own = OWN_NAMES[String(to.name ?? '')]
+  if (own) return own
   const owner = text(to.params.owner)
   const repo = text(to.params.name)
-  return owner && repo && to.name !== 'not-found' ? `${owner}/${repo}` : undefined
+  return owner && repo ? `${owner}/${repo}` : undefined
 }
 
 /** `<page> · <base>`, or the base title alone for a page without a name (the dashboard). */
