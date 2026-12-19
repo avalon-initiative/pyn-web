@@ -70,23 +70,37 @@ See [docs/trust-boundary.md](https://docs.pynlab.cloud/web/latest/trust-boundary
 
 ## Routes
 
-| Route                                                                         | Page                                                                                                     |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `/`                                                                           | dashboard: locks, recent repository activity and the instance's announcements                            |
-| `/verify-email`                                                               | email verification landing page                                                                          |
-| `/_/orgs`                                                                     | organizations you belong to                                                                              |
-| `/_/new`, `/_/new-org`                                                        | create a repository or an organization                                                                   |
-| `/_/locks`                                                                    | locks you hold, across repositories                                                                      |
-| `/_/announcements/:id`                                                        | one announcement with its whole body; missing or expired ones are not found                              |
-| `/_/settings/{keys,tokens,identities}`                                        | account settings (`/_/settings` opens Profile)                                                           |
-| `/_/admin/accounts`                                                           | server administration of accounts                                                                        |
-| `/_/admin/announcements`                                                      | publish, edit and remove announcements every signed-in user sees, expired ones included (administrators) |
-| `/_/admin/webhooks`                                                           | server webhook subscriptions: create, edit, secrets and deliveries in a drawer (administrators)          |
-| `/:owner`                                                                     | an owner's repositories; `/:owner/-/{members,teams,teams/:team,audit,settings}` for an organization      |
-| `/:owner/:name`                                                               | files and lock state; `tree/<path>` for a folder, `blob/<path>` for a file, `edit/<path>` to edit it     |
-| `/:owner/:name/{locks,history,insights,audit,members,roles,invites,settings}` | repository pages; tabs follow the caller's permissions from `GET /v1/repos/{owner}/{name}/me`            |
-| `/:owner/-/settings/webhooks`                                                 | an organization's webhooks (owners)                                                                      |
-| `/:owner/:name/settings/webhooks`                                             | the repository's webhooks, with a test ping (those who manage roles)                                     |
+| Route                                                                                  | Page                                                                                                     |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `/`                                                                                    | dashboard: locks, recent repository activity and the instance's announcements                            |
+| `/login`, `/signup`                                                                    | sign in and create an account; `/signin` redirects to `/login`                                           |
+| `/verify-email`                                                                        | email verification landing page                                                                          |
+| `/platform`, `/about`                                                                  | public pages about the platform and the project                                                          |
+| `/_/explore`, `/_/people`                                                              | repositories and people to discover, also for signed-out visitors                                        |
+| `/_/repos`, `/_/orgs`                                                                  | repositories and organizations you belong to                                                             |
+| `/_/invitations`                                                                       | invitations from organizations                                                                           |
+| `/_/new`, `/_/new-org`                                                                 | create a repository or an organization                                                                   |
+| `/_/locks`                                                                             | locks you hold, across repositories                                                                      |
+| `/_/watching`                                                                          | repositories you watch                                                                                   |
+| `/_/announcements/:id`                                                                 | one announcement with its whole body; missing or expired ones are not found                              |
+| `/_/settings/{profile,emails,username,password,security}`                              | account settings (`/_/settings` opens Profile)                                                           |
+| `/_/settings/{keys,tokens,tokens/new,agents,agents/new,identities,delete}`             | SSH keys, access tokens, agents, linked sign-in and account deletion                                     |
+| `/_/admin/{accounts,invitations,access,two-factor,access-sessions,owners,audit}`       | server administration (`/_/admin` opens Accounts)                                                        |
+| `/_/admin/announcements`                                                               | publish, edit and remove announcements every signed-in user sees, expired ones included (administrators) |
+| `/_/admin/webhooks`                                                                    | server webhook subscriptions: create, edit, secrets and deliveries in a drawer (administrators)          |
+| `/:owner`, `/:owner/-/{repositories,stars,usage}`                                      | an owner's repositories, stars and usage                                                                 |
+| `/:owner/-/{members,teams,teams/:team,audit}`                                          | an organization's people, teams and audit log                                                            |
+| `/:owner/-/settings`, `/:owner/-/settings/{members,teams,policy,usage,audit}`          | an organization's settings                                                                               |
+| `/:owner/-/settings/webhooks`                                                          | an organization's webhooks (owners)                                                                      |
+| `/:owner/:name`                                                                        | files and lock state; `tree/<path>` for a folder, `blob/<path>` for a file, `edit/<path>` to edit it     |
+| `/:owner/:name/{locks,history,insights,branches,tags,fork}`                            | repository pages; tabs follow the caller's permissions from `GET /v1/repos/{owner}/{name}/me`            |
+| `/:owner/:name/commit/:hash`                                                           | one commit                                                                                               |
+| `/:owner/:name/pulls`, `/:owner/:name/pulls/new`                                       | pull requests, and a new one                                                                             |
+| `/:owner/:name/pulls/:number`                                                          | one pull request; `/commits`, `/checks` and `/files` for its tabs                                        |
+| `/:owner/:name/settings`, `/:owner/:name/settings/{members,roles,rules,storage,audit}` | the repository's settings                                                                                |
+| `/:owner/:name/settings/webhooks`                                                      | the repository's webhooks, with a test ping (those who manage roles)                                     |
+| `/:owner/:name/{members,roles,audit,invites}`                                          | redirects to the matching `settings/` page (`invites` to `settings/members`)                             |
+| `/:owner/:name/policy`, `/:owner/:name/settings/policy`                                | redirect to the repository's policy file                                                                 |
 
 An account with no role in a repository, or any outsider to a private one, sees "Page not found".
 
