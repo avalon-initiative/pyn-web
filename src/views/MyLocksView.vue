@@ -5,8 +5,9 @@ import {
   PynViewNotice,
   lockRowFromMine,
 } from '@avalon-initiative/pyn-common-ui'
-import type { LockListItem, MyLock } from '@avalon-initiative/pyn-common-ui'
+import type { LockListItem, LockView, MyLock } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { releaseLock, renewLocks, takeOver } from '../api/repos'
 import { useAction } from '../state/action.state'
 import { sessionKey } from '../state/context.state'
@@ -16,6 +17,10 @@ import { releaseEach, sameLock, tryRenew } from '../state/my-locks.state'
 import { refreshLockCount, refreshTopBar } from '../state/top-bar.state'
 import type { ReleaseFailure } from '@avalon-initiative/pyn-common-ui'
 
+const VIEWS: LockView[] = ['all', 'mine', 'expiring', 'stale']
+const LOCKS_PATH = '/_/locks'
+const EXPLORE_PATH = '/_/explore'
+
 const { t } = useT()
 const me = inject(sessionKey)!.user
 const list = useMyLocks()
@@ -24,6 +29,12 @@ const failures = ref<ReleaseFailure[]>([])
 const notice = ref('')
 let noticeId = 0
 const query = ref('')
+// As on a repository's Locks tab: the view comes from ?view= and each view has its own address.
+const route = useRoute()
+const view = computed(() => VIEWS.find((v) => v === route.query.view) ?? 'all')
+const hrefs = Object.fromEntries(
+  VIEWS.map((v) => [v, v === 'all' ? LOCKS_PATH : `${LOCKS_PATH}?view=${v}`]),
+)
 const { busy, error, attempt } = useAction()
 
 const same = (a: MyLock, b: MyLock) => a.owner === b.owner && a.name === b.name && sameLock(a, b)
@@ -95,7 +106,7 @@ onMounted(list.load)
     :title="t('myLocksView.empty.title')"
     :description="t('myLocksView.empty.hint')"
     :primary-label="t('myLocksView.empty.browse')"
-    primary-href="/"
+    :primary-href="EXPLORE_PATH"
   />
   <PynLocksPage
     v-else
@@ -103,6 +114,8 @@ onMounted(list.load)
     :title="t('myLocksView.title')"
     :locks="rows"
     :me="me"
+    :view="view"
+    :hrefs="hrefs"
     bulk
     renewable
     takeable
