@@ -380,9 +380,7 @@ describe('personal locks page', () => {
   })
 
   it('falls back to all for an unknown view', async () => {
-    const { w } = await openMine('/_/locks?view=x', [
-      { ...lock('hero.png', 'acme'), name: 'game' },
-    ])
+    const { w } = await openMine('/_/locks?view=x', [{ ...lock('hero.png', 'acme'), name: 'game' }])
     expect(w.findComponent(PynLocksPage).props('view')).toBe('all')
   })
 
