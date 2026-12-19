@@ -158,7 +158,7 @@ describe('sign-in page', () => {
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/_/locks')
     expect(w.findComponent(PynSignIn).exists()).toBe(false)
-    expect(document.title).toBe('PYN')
+    expect(document.title).toBe('Your locks · PYN')
   })
 
   it('goes home after sign-in when return_to points elsewhere', async () => {
