@@ -29,7 +29,9 @@ import { signInHref } from '../state/sign-in.state'
 import { repoRows, sortRepos } from '../state/repo.state'
 import { useRepoList, useStarred } from '../state/repo-list.state'
 import { topLanguages, topTopics } from '../state/repo-about.state'
+import NotFoundView from './NotFoundView.vue'
 import OwnerUsagePanel from './OwnerUsagePanel.vue'
+import { ApiError } from '../api/client'
 import type { PersonEntry, ReadmeDoc } from '@avalon-initiative/pyn-common-ui'
 import type { RepoDetails } from '../types/repo.types'
 
@@ -63,6 +65,7 @@ const profile = ref<PublicProfile | null>(null)
 const loaded = ref(false)
 // A signed-out miss reads the same for a private, an organization and a missing name.
 const gated = ref(false)
+const missing = ref(false)
 const { error, attempt } = useAction()
 // Acting as an account, its pages are shown as anyone else's: nothing to create or edit.
 const own = computed(() => !isActing() && name.value === self.value)
@@ -87,6 +90,7 @@ watch(
   async () => {
     loaded.value = false
     gated.value = false
+    missing.value = false
     profile.value = null
     orgRepos.reset()
     starredList.reset()
@@ -123,6 +127,7 @@ watch(
         readme.value = await loadProfileReadme(name.value, profileRepo, readers)
       } catch (e) {
         if (!self.value && refusedSignedOut(e)) gated.value = true
+        else if (e instanceof ApiError && e.status === 404) missing.value = true
         else throw e
       }
     })
@@ -133,7 +138,8 @@ watch(
 </script>
 
 <template>
-  <PynViewError v-if="error">{{ error }}</PynViewError>
+  <NotFoundView v-if="missing" />
+  <PynViewError v-else-if="error">{{ error }}</PynViewError>
   <PynSignInPrompt
     v-else-if="gated"
     message="Sign in to see this page, or check the address."

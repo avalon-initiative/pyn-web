@@ -88,7 +88,7 @@ See [docs/trust-boundary.md](https://docs.pynlab.cloud/web/latest/trust-boundary
 | `/:owner/-/settings/webhooks`                                                 | an organization's webhooks (owners)                                                                      |
 | `/:owner/:name/settings/webhooks`                                             | the repository's webhooks, with a test ping (those who manage roles)                                     |
 
-An account with no role in a repository, or any outsider to a private one, sees "Repository not found".
+An account with no role in a repository, or any outsider to a private one, sees "Page not found".
 
 ## Extending
 

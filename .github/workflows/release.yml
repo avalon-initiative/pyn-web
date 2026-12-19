@@ -126,6 +126,8 @@ jobs:
             VERSION=${{ github.ref_name }}
             REVISION=${{ github.sha }}
           tags: ${{ needs.build.outputs.image_tags }}
+          provenance: false
+          sbom: false
           push: true
 
   # Publishes the tarball the checks composed against. A backport gets the `backport` dist-tag so `latest` never moves back.

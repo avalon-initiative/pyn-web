@@ -33,19 +33,26 @@ async function open(
     url?: string
     deleteReply?: Response[]
     postReply?: Promise<Response>[]
+    gateListAfterPost?: Promise<void>
     user?: string
     list?: unknown[]
     pulls?: unknown[]
   } = {},
 ) {
   const calls: { url: string; method: string; body?: string }[] = []
+  let posted = false
   const replies = [...(opts.deleteReply ?? [new Response(null, { status: 204 })])]
   stubFetch((url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     calls.push({ url, method, body: init?.body as string | undefined })
     if (method === 'PATCH') return json(branch('feature/y'))
     if (method === 'DELETE') return Promise.resolve(replies.shift()!)
+    if (method === 'POST') posted = true
     if (method === 'POST') return opts.postReply?.shift() ?? json(branch('new'))
+    if (posted && opts.gateListAfterPost && url.includes('/branches'))
+      return opts.gateListAfterPost.then(() =>
+        json({ branches: [branch('main', true), branch('topic')], next_after: null }),
+      )
     if (url.includes('/pulls'))
       return json({ pulls: opts.pulls ?? [], next_before: null, total: opts.pulls?.length ?? 0 })
     return json({
@@ -186,6 +193,25 @@ describe('branches page', () => {
     expect(JSON.parse(post.body!)).toEqual({ name: 'topic', start: 'feature/x' })
     expect(reloadBranches).toHaveBeenCalled()
     expect(dialog(w).props('open')).toBe(false)
+  })
+
+  it('closes the dialog once the branch exists, before the list holding its name arrives', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const { w } = await open({ gateListAfterPost: gate })
+    w.findComponent(PynBranchesPage).vm.$emit('newBranch')
+    await flushPromises()
+    dialog(w).vm.$emit('create', { name: 'topic', from: 'main' })
+    await flushPromises()
+    expect(dialog(w).props('open')).toBe(false)
+    expect(
+      dialog(w)
+        .props('branches')
+        .map((b: { name: string }) => b.name),
+    ).not.toContain('topic')
+    release()
+    await flushPromises()
+    expect(dialog(w).props('error')).toBeUndefined()
   })
 
   it('keeps the dialog open and shows the server message when create fails', async () => {

@@ -377,7 +377,7 @@ const open = (file: string) => router.push(blobPath(target.value, file, branch.v
 const create = (name: string) => attempt(() => createAndSelect(context, name, branch.value))
 
 const dialog = useBranchDialog({
-  create: (name, from) => createAndSelect(context, name, from),
+  create: (name, from, created) => createAndSelect(context, name, from, created),
 })
 
 const selectLines = (r: LineRange) => router.push({ hash: lineHash(r) })

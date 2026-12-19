@@ -3,7 +3,6 @@
 import {
   PynRepoShell,
   PynOwnerFrozenNotice,
-  PynRepoNotFound,
   PynSignInPrompt,
   orgPath,
   repoShellTabs,
@@ -56,6 +55,7 @@ import { isActing } from '../state/acting.state'
 import { lockHolders, railBranches } from '../state/repo-rail.state'
 import { useTags } from '../state/tags.state'
 import type { LockInfo, OrgInfo, RepoFact } from '@avalon-initiative/pyn-common-ui'
+import NotFoundView from './NotFoundView.vue'
 import type { RepoDetails } from '../types/repo.types'
 
 const STRIP_LOCKS = 50
@@ -207,7 +207,7 @@ async function load() {
       org.value = owningOrg
     } catch (e) {
       if (signedOut.value && refusedSignedOut(e)) gated.value = true
-      else if (e instanceof ApiError && e.code === 'repo_not_found') notFound.value = true
+      else if (e instanceof ApiError && e.status === 404) notFound.value = true
       else throw e
     }
   })
@@ -349,7 +349,7 @@ const ownerHref = computed(() => (org.value ? orgPath(owner.value) : `/${owner.v
     message="Sign in to see this repository, or check the address."
     :sign-in-href="signInHref(route.fullPath)"
   />
-  <PynRepoNotFound v-else-if="notFound" :slug="`${owner}/${name}`" />
+  <NotFoundView v-else-if="notFound" />
   <PynViewError v-else-if="error">{{ error }}</PynViewError>
   <template v-else-if="repo">
     <PynOwnerFrozenNotice v-if="freeze" :freeze="freeze" />

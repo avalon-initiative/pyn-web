@@ -12,6 +12,7 @@ import type * as authApi from '../api/auth'
 import type { RegistrationInfo, Session, SignInOptions } from '../types/auth.types'
 import { inviteFromAddress, withoutInvite } from './invite-link.state'
 import { canonicalName } from './name.state'
+import { describeSignInError } from './error.state'
 import { rememberedUser, rememberUser } from './remember.state'
 import { focusFirstField, isSignInRoute, openSignedOut, safeReturnTo } from './sign-in.state'
 import type { SessionView } from './sign-in.state'
@@ -106,25 +107,31 @@ export function useSignInPage(opts: {
   )
 
   const submitSignIn = (credentials: SignInForm) =>
-    attempt(async () => {
-      pendingUser.value = credentials.username
-      try {
-        await signedIn(await api.signIn(credentials))
-        rememberUser(credentials.username, remember.value)
-      } catch (e) {
-        if (!needsSecondFactor(e)) throw e
-        challengeMethods.value = e.methods
-        challenge.value = credentials
-      }
-    })
+    attempt(
+      async () => {
+        pendingUser.value = credentials.username
+        try {
+          await signedIn(await api.signIn(credentials))
+          rememberUser(credentials.username, remember.value)
+        } catch (e) {
+          if (!needsSecondFactor(e)) throw e
+          challengeMethods.value = e.methods
+          challenge.value = credentials
+        }
+      },
+      (e) => describeSignInError(e),
+    )
 
   const submitChallenge = (second: SecondFactorForm) =>
-    attempt(async () => {
-      if (!challenge.value) return
-      await signedIn(await api.signIn(challenge.value, second.code.trim()))
-      rememberUser(challenge.value.username, remember.value)
-      challenge.value = null
-    })
+    attempt(
+      async () => {
+        if (!challenge.value) return
+        await signedIn(await api.signIn(challenge.value, second.code.trim()))
+        rememberUser(challenge.value.username, remember.value)
+        challenge.value = null
+      },
+      (e) => describeSignInError(e),
+    )
 
   const signInWithPasskey = () =>
     attempt(() =>

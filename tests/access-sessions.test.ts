@@ -149,6 +149,12 @@ describe('administrator access sessions', () => {
     return w.findComponent(PynAccessSessionStartDialog)
   }
 
+  it('shows the heading once', async () => {
+    serve(routes)
+    const w = await view()
+    expect(w.findComponent(PynAccessSessionList).props('title')).toBe('')
+  })
+
   it('starts from the dialog and loads the app afresh without reading anything more', async () => {
     const fn = serve(routes)
     const w = await view()

@@ -52,7 +52,7 @@ describe('admin state', () => {
 describe('PynTopBar', () => {
   const open = async (admin?: boolean) => {
     const w = mount(PynTopBar, { props: { user: 'root', repos: [], theme: 'system', admin } })
-    await w.find('[aria-label="Account menu"]').trigger('click')
+    await w.find('[aria-label^="Account menu"]').trigger('click')
     return w
   }
 

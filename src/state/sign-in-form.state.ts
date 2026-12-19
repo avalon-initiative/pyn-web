@@ -14,7 +14,10 @@ export function useSignInForm() {
   const challenge = ref<SignInForm | null>(null)
   const setupUsername = ref('')
 
-  async function attempt(action: () => Promise<void>) {
+  async function attempt(
+    action: () => Promise<void>,
+    describe: (e: unknown, name: string) => string = describeNameError,
+  ) {
     busy.value = true
     error.value = ''
     try {
@@ -22,7 +25,7 @@ export function useSignInForm() {
     } catch (e) {
       const status = blockedStatus(e)
       if (status) notice.value = { status, user: pendingUser.value }
-      else error.value = describeNameError(e, typedName.value)
+      else error.value = describe(e, typedName.value)
     } finally {
       busy.value = false
     }
