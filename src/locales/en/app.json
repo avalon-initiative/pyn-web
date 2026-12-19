@@ -1,0 +1,15 @@
+{
+  "documentation": "Documentation",
+  "outdated": {
+    "title": "Server update recommended",
+    "body": "This app needs PYN server {minimum} or newer; this server is {version}. Some pages may not work until it is updated."
+  },
+  "deletedRepo": "Deleted {repo}",
+  "passwordChanged": "Password changed.",
+  "closed": {
+    "title": "Not available in an access session",
+    "body": "Account settings, organization administration, server administration and creating repositories or organizations stay closed while acting as another account."
+  },
+  "confirmIdentity": "Confirm it is you",
+  "shortcuts": "Keyboard shortcuts"
+}
