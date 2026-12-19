@@ -1,0 +1,52 @@
+{
+  "hero": {
+    "eyebrow": "About PYN",
+    "heading": "{merge} freely. {lock} deliberately.",
+    "merge": "Merge",
+    "lock": "Lock",
+    "lede": "PYN is version control for people and coding agents working on code that lives next to art, audio and other files nothing can merge. Files that merge are shared; files that cannot are locked by one holder at a time, and the server enforces it.",
+    "platform": "See the platform",
+    "docs": "Read the docs"
+  },
+  "principles": {
+    "heading": "What PYN is",
+    "locksFirst": {
+      "title": "Locks first",
+      "body": "pyn lock gives one person or agent a file until they push or unlock it, with a lease so a forgotten lock ends by itself. Each coding agent gets locks of its own, enforced by the server. One versioned file, .pyn/pyn.toml, says which paths are shared and which are exclusive."
+    },
+    "ownEngine": {
+      "title": "Built from the ground up",
+      "body": "PYN has its own storage, diff, merge, locking and protocol. The commands are familiar, but it never runs git or loads a git library."
+    },
+    "openSource": {
+      "title": "Open source, built in the open",
+      "body": "PYN is open source under the Apache 2.0 license: the server, the pyn command, the web app and the component library it is built on. Work, decisions and the roadmap are public GitHub issues, so anyone can see what is planned and why."
+    },
+    "ownServer": {
+      "title": "Runs on your server",
+      "body": "One script installs the server and the web app on a machine you choose, so your repositories stay where you put them."
+    },
+    "vsCode": {
+      "title": "VS Code extension",
+      "body": "Lock, commit and push from the editor, through the pyn command. Get it from the Visual Studio Marketplace."
+    },
+    "extensions": {
+      "title": "Engine and content-tool extensions",
+      "body": "Lock and publish from game engines and content tools, through the pyn command."
+    }
+  },
+  "repositories": {
+    "heading": "The repositories",
+    "lede": "PYN is a few public repositories under the Avalon Initiative organization on GitHub: pyn holds the server, the pyn command and the documentation, pyn-web the web app, pyn-common-ui the component library, and pyn-extensions the editor and engine integrations."
+  },
+  "community": {
+    "heading": "Community",
+    "lede": "Questions, reports and contributions are welcome. These files apply to every PYN repository."
+  },
+  "start": {
+    "heading": "Start with pyn lock",
+    "lede": "Read the getting started guide, run your own server, or browse the repositories here.",
+    "getStarted": "Get started",
+    "explore": "Explore repositories"
+  }
+}

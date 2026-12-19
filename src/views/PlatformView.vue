@@ -1,5 +1,4 @@
 <script setup lang="ts">
-/* eslint-disable pyn-texts/no-raw-text */
 import {
   PynButton,
   PynCallToAction,
@@ -23,22 +22,27 @@ import type {
   ModePath,
   WorkflowStep,
 } from '@avalon-initiative/pyn-common-ui'
+import { computed } from 'vue'
 import { useHashScroll } from '../state/hash.state'
+import { I18nT } from '../state/i18n-text.state'
+import { useT } from '../state/i18n.state'
 import { SITE_LINKS } from '../state/site.state'
+
+const { t } = useT()
 
 useHashScroll(() => true)
 
 // Static copy only: the page makes no API call, so it renders on a private server too.
-const heroLede =
-  'PYN is version control for people and coding agents working on code that lives next to art, audio and other files nothing can merge. ' +
-  'Text is merged as usual; a binary is locked by the one person or agent working on it, and the server enforces it.'
+const agentPoints = computed(() => [
+  t('platformView.agents.points.choose'),
+  t('platformView.agents.points.limits'),
+  t('platformView.agents.points.anyAgent'),
+  t('platformView.agents.points.commits'),
+])
 
-const agentPoints = [
-  'Read only by default: you choose the repositories and what each agent may do',
-  'Never more access than you have; take over a lock or revoke an agent at any time',
-  'Works with any agent that can run commands in a terminal',
-  'Commits stay yours, with no agent label added',
-]
+// The agents' names, shown as they are.
+const AGENT_ONE = 'agent-1'
+const AGENT_TWO = 'agent-2'
 
 const agentOneLines: CommandLine[] = [
   { kind: 'prompt', text: 'pyn lock db/migrations/002_orders.sql' },
@@ -74,141 +78,165 @@ const modePaths: ModePath[] = [
   { path: 'models/ship.fbx', mode: 'exclusive' },
 ]
 
-const featureItems: FeatureItem[] = [
+const featureItems = computed<FeatureItem[]>(() => [
   {
-    title: 'Locks with leases',
+    title: t('platformView.features.leases.title'),
     icon: 'lock',
-    body: 'pyn lock gives one person or agent a file until they push or unlock it. Every lock has a lease, so a forgotten one ends by itself instead of blocking the team.',
+    body: t('platformView.features.leases.body'),
   },
   {
-    title: 'History you can verify',
+    title: t('platformView.features.history.title'),
     icon: 'shield',
-    body: 'Every revision and every audit event carries a hash chained to the one before it, so any change to the past can be found.',
+    body: t('platformView.features.history.body'),
   },
   {
-    title: 'Familiar commands',
+    title: t('platformView.features.commands.title'),
     icon: 'code',
-    body: 'clone, add, commit, push, branch and merge work the way you expect. Underneath is PYN’s own storage, diff, merge, locking and protocol: it never runs git or loads a git library.',
+    body: t('platformView.features.commands.body'),
   },
   {
-    title: 'Large files',
+    title: t('platformView.features.largeFiles.title'),
     icon: 'database',
-    body: 'Big binaries are streamed and stored in chunks, so art, audio and builds live in the same repository as the code.',
+    body: t('platformView.features.largeFiles.body'),
   },
   {
-    title: 'Organizations and access',
+    title: t('platformView.features.access.title'),
     icon: 'users',
-    body: 'Organizations, teams and per-repository roles decide who can read, write and lock, and the server enforces every one.',
+    body: t('platformView.features.access.body'),
   },
   {
-    title: 'Built-in CI',
+    title: t('platformView.features.ci.title'),
     icon: 'check',
-    body: 'Checks that run on every push, from the same server that holds the code.',
+    body: t('platformView.features.ci.body'),
     later: true,
   },
-]
+])
 
-const workflowSteps: WorkflowStep[] = [
+const workflowSteps = computed<WorkflowStep[]>(() => [
   {
-    title: 'Clone',
-    body: 'Get a work tree. Exclusive files arrive read-only until you lock them.',
+    title: t('platformView.workflow.clone.title'),
+    body: t('platformView.workflow.clone.body'),
     lines: ['pyn clone acme/skyrunner', 'cd skyrunner'],
   },
   {
-    title: 'Lock',
-    body: 'Take the file before you open it. If someone holds it, PYN says who and until when.',
+    title: t('platformView.workflow.lock.title'),
+    body: t('platformView.workflow.lock.body'),
     lines: ['pyn lock art/hero.psd'],
   },
   {
-    title: 'Edit',
-    body: 'Work in any tool. Nobody else can push a change to the file while you hold the lock.',
+    title: t('platformView.workflow.edit.title'),
+    body: t('platformView.workflow.edit.body'),
     lines: ['# Work as usual', 'pyn status'],
   },
   {
-    title: 'Commit',
-    body: 'Commit and push. Publishing releases your lock.',
+    title: t('platformView.workflow.commit.title'),
+    body: t('platformView.workflow.commit.body'),
     lines: ['pyn add art/hero.psd', 'pyn commit -m "New hero art"', 'pyn push'],
   },
-]
+])
 
 const installLines = [
   'curl -fsSL https://raw.githubusercontent.com/avalon-initiative/pyn/main/scripts/install.sh | bash',
 ]
 
-const installPoints = [
-  'Ubuntu or Debian, on a virtual machine or in a container',
-  'Docker, or a native systemd service with PostgreSQL',
-  'Checks its configuration before it starts anything',
-]
+const installPoints = computed(() => [
+  t('platformView.install.points.platforms'),
+  t('platformView.install.points.services'),
+  t('platformView.install.points.checks'),
+])
 </script>
 
 <template>
-  <PynHero eyebrow="Version control, evolved." :lede="heroLede">
+  <PynHero :eyebrow="t('platformView.hero.eyebrow')" :lede="t('platformView.hero.lede')">
     <template #heading>
-      <PynModeText mode="shared">Merge</PynModeText> freely.
-      <PynModeText mode="exclusive">Lock</PynModeText> deliberately.
+      <I18nT keypath="platformView.hero.heading">
+        <template #merge>
+          <PynModeText mode="shared">{{ t('platformView.hero.merge') }}</PynModeText>
+        </template>
+        <template #lock>
+          <PynModeText mode="exclusive">{{ t('platformView.hero.lock') }}</PynModeText>
+        </template>
+      </I18nT>
     </template>
     <template #actions>
-      <PynButton href="#install" size="lg" label="Get started" />
-      <PynButton :href="SITE_LINKS.docs" size="lg" variant="secondary" label="Read the docs" />
+      <PynButton href="#install" size="lg" :label="t('platformView.hero.start')" />
+      <PynButton
+        :href="SITE_LINKS.docs"
+        size="lg"
+        variant="secondary"
+        :label="t('platformView.hero.docs')"
+      />
     </template>
   </PynHero>
   <PynFeatureSection
     id="agents"
-    eyebrow="Coding agents"
-    heading="Give every coding agent its own locks"
-    lede="Run several agents on one repository, beside your team. Each has a token, a folder and locks of its own. Telling an agent not to touch a file is an instruction; a lock is enforced by the server."
+    :eyebrow="t('platformView.agents.eyebrow')"
+    :heading="t('platformView.agents.heading')"
+    :lede="t('platformView.agents.lede')"
   >
     <PynChecklist :items="agentPoints" />
     <template #actions>
-      <PynButton :href="SITE_LINKS.agents" label="Set up an agent" />
+      <PynButton :href="SITE_LINKS.agents" :label="t('platformView.agents.setUp')" />
     </template>
     <template #media>
       <PynViewStack>
-        <PynWindow heading="agent-1">
-          <PynCommandBlock :lines="agentOneLines" prompt label="agent-1 takes a lock" />
+        <PynWindow :heading="AGENT_ONE">
+          <PynCommandBlock
+            :lines="agentOneLines"
+            prompt
+            :label="t('platformView.agents.takes', { agent: AGENT_ONE })"
+          />
         </PynWindow>
-        <PynWindow heading="agent-2">
-          <PynCommandBlock :lines="agentTwoLines" prompt label="agent-2 is refused" />
+        <PynWindow :heading="AGENT_TWO">
+          <PynCommandBlock
+            :lines="agentTwoLines"
+            prompt
+            :label="t('platformView.agents.refused', { agent: AGENT_TWO })"
+          />
         </PynWindow>
       </PynViewStack>
     </template>
   </PynFeatureSection>
   <PynFeatureSection
-    eyebrow="Policy"
-    heading="Shared or exclusive, path by path"
-    lede="One versioned file, .pyn/pyn.toml, says which paths are merged and which are locked. The server checks it on every push, so the rule holds for every client."
+    :eyebrow="t('platformView.policy.eyebrow')"
+    :heading="t('platformView.policy.heading')"
+    :lede="t('platformView.policy.lede')"
   >
     <PynModeExplainer :policy="policy" :paths="modePaths" />
   </PynFeatureSection>
-  <PynSection heading="Built for teams that mix code and art" subtle>
+  <PynSection :heading="t('platformView.features.heading')" subtle>
     <PynFeatureGrid :items="featureItems" />
   </PynSection>
-  <PynSection
-    heading="Lock, edit, push"
-    lede="The commands are familiar, and pyn lock comes first. PYN is built from the ground up with its own storage, diff, merge, locking and protocol; it never runs git or loads a git library."
-  >
-    <PynWorkflowStrip :steps="workflowSteps" label="Working on a locked file" />
+  <PynSection :heading="t('platformView.workflow.heading')" :lede="t('platformView.workflow.lede')">
+    <PynWorkflowStrip :steps="workflowSteps" :label="t('platformView.workflow.label')" />
   </PynSection>
   <PynInstallBlock
     id="install"
-    eyebrow="Your server"
-    heading="Self-host in minutes"
-    lede="One script installs the server and the web app on your own machine and sets up the pyn command."
+    :eyebrow="t('platformView.install.eyebrow')"
+    :heading="t('platformView.install.heading')"
+    :lede="t('platformView.install.lede')"
     :lines="installLines"
     :points="installPoints"
   >
     <template #actions>
-      <PynViewAction :href="SITE_LINKS.install">Read the install guide</PynViewAction>
+      <PynViewAction :href="SITE_LINKS.install">
+        {{ t('platformView.install.guide') }}
+      </PynViewAction>
     </template>
   </PynInstallBlock>
-  <PynCallToAction
-    heading="Keep your code and your art in one repository"
-    lede="PYN is open source under the Apache 2.0 license. Run your own server and start with pyn lock."
-  >
+  <PynCallToAction :heading="t('platformView.start.heading')" :lede="t('platformView.start.lede')">
     <template #actions>
-      <PynButton :href="SITE_LINKS.gettingStarted" size="lg" label="Get started" />
-      <PynButton :href="SITE_LINKS.source" size="lg" variant="secondary" label="View the source" />
+      <PynButton
+        :href="SITE_LINKS.gettingStarted"
+        size="lg"
+        :label="t('platformView.start.start')"
+      />
+      <PynButton
+        :href="SITE_LINKS.source"
+        size="lg"
+        variant="secondary"
+        :label="t('platformView.start.source')"
+      />
     </template>
   </PynCallToAction>
 </template>

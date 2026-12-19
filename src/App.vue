@@ -1,5 +1,4 @@
 <script setup lang="ts">
-/* eslint-disable pyn-texts/no-raw-text */
 import { computed, inject, onMounted, provide, ref, watch } from 'vue'
 import type { Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -58,6 +57,7 @@ import { useSecondFactorPrompts } from './state/second-factor-prompts.state'
 import { useSetupWizard } from './state/setup-wizard.state'
 import { useSignInForm } from './state/sign-in-form.state'
 import { useSignInPage } from './state/sign-in-page.state'
+import { useT } from './state/i18n.state'
 import { SITE_LINKS } from './state/site.state'
 import SiteFooterView from './views/SiteFooterView.vue'
 import type { AccountMenuItem, InviteAction, PublicPage } from './types/extension.types'
@@ -106,6 +106,7 @@ const props = withDefaults(
     support: true,
   },
 )
+const { t } = useT()
 const showSupport = props.support && inject(hostSupportKey, true)
 const supportOpen = ref(false)
 const router = useRouter()
@@ -117,13 +118,19 @@ const barLinks = computed(() =>
 )
 // Under the form on the signed-out pages.
 const authLinks = computed(() => [
-  { label: 'Documentation', href: SITE_LINKS.docs },
+  { label: t('app.documentation'), href: SITE_LINKS.docs },
   ...props.footerLinks,
 ])
 const user = ref('')
 const admin = ref(false)
 const serverBuild = ref<ServerBuild | null>(null)
 const serverOutdated = computed(() => serverTooOld(serverBuild.value?.version))
+const outdatedNote = computed(() =>
+  t('app.outdated.body', {
+    minimum: minServerVersion,
+    version: serverBuild.value?.version ?? '',
+  }),
+)
 const STAY_SIGNED_IN = true
 const callbackError = new URLSearchParams(window.location.search).get('error') ?? ''
 const ready = ref(false)
@@ -494,13 +501,12 @@ watch(
           v-bind="securityNotice"
           @dismiss="dismissSecurityNotice"
         />
-        <PynViewNotice v-if="serverOutdated" tone="warning" title="Server update recommended">
-          This app needs PYN server {{ minServerVersion }} or newer; this server is
-          {{ serverBuild?.version }}. Some pages may not work until it is updated.
+        <PynViewNotice v-if="serverOutdated" tone="warning" :title="t('app.outdated.title')">
+          {{ outdatedNote }}
         </PynViewNotice>
         <PynAccessSessionBanner :sessions="ownAccessSessions" />
         <PynViewNotice v-if="deletedRepo" tone="success" dismissible @dismiss="deletedRepo = ''">
-          Deleted {{ deletedRepo }}
+          {{ t('app.deletedRepo', { repo: deletedRepo }) }}
         </PynViewNotice>
         <PynViewNotice
           v-if="passwordChanged"
@@ -508,15 +514,14 @@ watch(
           dismissible
           @dismiss="passwordChanged = false"
         >
-          Password changed.
+          {{ t('app.passwordChanged') }}
         </PynViewNotice>
-        <PynViewNotice v-if="closed" tone="info" title="Not available in an access session">
-          Account settings, organization administration, server administration and creating
-          repositories or organizations stay closed while acting as another account.
+        <PynViewNotice v-if="closed" tone="info" :title="t('app.closed.title')">
+          {{ t('app.closed.body') }}
         </PynViewNotice>
         <RouterView v-else />
         <!-- Over the page, which stays mounted: the repeated action writes its result there. -->
-        <PynDialog :open="!!freshPrompt" title="Confirm it is you" @close="cancelFresh">
+        <PynDialog :open="!!freshPrompt" :title="t('app.confirmIdentity')" @close="cancelFresh">
           <PynSecondFactor
             compact
             :recovery-hint="recoveryHint"
@@ -534,7 +539,7 @@ watch(
         <PynShortcutsHelp
           :open="palette.helpOpen.value"
           :groups="palette.help.value"
-          label="Keyboard shortcuts"
+          :label="t('app.shortcuts')"
           @close="palette.helpOpen.value = false"
         />
         <PynSupportDialog
