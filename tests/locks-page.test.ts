@@ -1,4 +1,4 @@
-import { PynLocksPage, PynViewNotice } from '@avalon-initiative/pyn-common-ui'
+import { PynEmptyState, PynLocksPage, PynViewNotice } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
@@ -348,6 +348,47 @@ describe('a renewal the server refuses', () => {
 })
 
 describe('personal locks page', () => {
+  async function openMine(url: string, locks: unknown[]) {
+    stubFetch(() => json({ locks, next_after: null }))
+    const router = makeRouter(createMemoryHistory())
+    await router.push(url)
+    const w = mount(MyLocksView, {
+      global: {
+        plugins: [router],
+        provide: { [sessionKey as symbol]: { user: ref('alice'), admin: ref(false) } },
+      },
+    })
+    await flushPromises()
+    return { w, router }
+  }
+
+  it('takes the view from the address and gives each view its own link', async () => {
+    const { w, router } = await openMine('/_/locks?view=expiring', [
+      { ...lock('hero.png', 'acme'), name: 'game' },
+    ])
+    const page = w.findComponent(PynLocksPage)
+    expect(page.props('view')).toBe('expiring')
+    expect(page.props('hrefs')).toEqual({
+      all: '/_/locks',
+      mine: '/_/locks?view=mine',
+      expiring: '/_/locks?view=expiring',
+      stale: '/_/locks?view=stale',
+    })
+    await router.push('/_/locks?view=stale')
+    await flushPromises()
+    expect(page.props('view')).toBe('stale')
+  })
+
+  it('falls back to all for an unknown view', async () => {
+    const { w } = await openMine('/_/locks?view=x', [{ ...lock('hero.png', 'acme'), name: 'game' }])
+    expect(w.findComponent(PynLocksPage).props('view')).toBe('all')
+  })
+
+  it('sends the empty state to Explore', async () => {
+    const { w } = await openMine('/_/locks', [])
+    expect(w.findComponent(PynEmptyState).props('primaryHref')).toBe('/_/explore')
+  })
+
   it('lists the held locks as rows with their repository and releases one', async () => {
     const calls: { url: string; body?: string }[] = []
     stubFetch((u: string, init?: RequestInit) => {

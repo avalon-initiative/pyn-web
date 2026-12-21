@@ -12,6 +12,7 @@ import type * as authApi from '../api/auth'
 import type { RegistrationInfo, Session, SignInOptions } from '../types/auth.types'
 import { inviteFromAddress, withoutInvite } from './invite-link.state'
 import { canonicalName } from './name.state'
+import { usePageTitle } from './page-title.state'
 import { describeSignInError } from './error.state'
 import { rememberedUser, rememberUser } from './remember.state'
 import { focusFirstField, isSignInRoute, openSignedOut, safeReturnTo } from './sign-in.state'
@@ -74,11 +75,13 @@ export function useSignInPage(opts: {
     { immediate: true },
   )
   const signInMain = ref<HTMLElement>()
-  const baseTitle = document.title
   const signUpView = computed(() => route.name === 'signup')
-  watch([signInPage, signUpView], ([on, up]) => {
-    document.title = on ? `${up ? 'Create an Account' : 'Sign In'} · ${baseTitle}` : baseTitle
-  })
+  usePageTitle(
+    () => route,
+    computed(() =>
+      signInPage.value ? (signUpView.value ? 'Create an Account' : 'Sign In') : undefined,
+    ),
+  )
   watch(
     [signInPage, () => !!challenge.value],
     () => {

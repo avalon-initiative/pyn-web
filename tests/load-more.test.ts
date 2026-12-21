@@ -232,7 +232,11 @@ describe('locks pages', () => {
           : { locks: [row('a.bin')], next_after: 'acme/game/a.bin' },
       )
     })
-    const w = mount(MyLocksView, { global: { provide: { [sessionKey as symbol]: session } } })
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/_/locks')
+    const w = mount(MyLocksView, {
+      global: { plugins: [router], provide: { [sessionKey as symbol]: session } },
+    })
     await flushPromises()
     const page = () => w.findComponent(PynLocksPage)
     expect(page().props('hasMore')).toBe(true)
