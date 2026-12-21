@@ -13,8 +13,13 @@ export function rangeSince(range: HistoryRange, now = new Date()): string | unde
   const d = new Date(now)
   if (range === 'day') d.setDate(d.getDate() - 1)
   else if (range === 'week') d.setDate(d.getDate() - 7)
-  else if (range === 'month') d.setMonth(d.getMonth() - 1)
-  else d.setFullYear(d.getFullYear() - 1)
+  else {
+    const month = d.getMonth() - (range === 'month' ? 1 : 12)
+    // Day zero of the following month is the last valid day of the target month.
+    const lastDay = new Date(now)
+    lastDay.setMonth(month + 1, 0)
+    d.setMonth(month, Math.min(d.getDate(), lastDay.getDate()))
+  }
   return d.toISOString()
 }
 
