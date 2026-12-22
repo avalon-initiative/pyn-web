@@ -2280,7 +2280,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/v1/password-reset/{token}': {
+  '/v1/password-reset/confirm': {
     parameters: {
       query?: never
       header?: never
@@ -6563,6 +6563,8 @@ export interface components {
     PasswordResetConfirm: {
       /** @description The new password; the same rules as at sign-up. */
       new: string
+      /** @description The token from the emailed link. */
+      token: string
     }
     PasswordResetRequest: {
       /** @description A user name or a verified email address. */
@@ -16427,10 +16429,7 @@ export interface operations {
     parameters: {
       query?: never
       header?: never
-      path: {
-        /** @description the token from the emailed link */
-        token: string
-      }
+      path?: never
       cookie?: never
     }
     requestBody: {
