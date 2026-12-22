@@ -101,6 +101,16 @@ const table: [string, string, ...(string | undefined)[]][] = [
   ['/alice/game/settings/audit', 'settings-audit'],
 ]
 
+const AUTH_NAMES = [
+  'not-found',
+  'verify-email',
+  'forgot-password',
+  'reset-password',
+  'trouble',
+  'login',
+  'signup',
+]
+
 describe('breadcrumb trail', () => {
   it.each(table)('%s (%s)', (path, name, ...expected) => {
     expect(router.resolve(path).name).toBe(name)
@@ -112,7 +122,7 @@ describe('breadcrumb trail', () => {
     const named = router
       .getRoutes()
       .map((r) => String(r.name ?? ''))
-      .filter((n) => n && !['not-found', 'verify-email', 'login', 'signup'].includes(n))
+      .filter((n) => n && !AUTH_NAMES.includes(n))
     expect(named.filter((n) => !covered.has(n))).toEqual([])
   })
 
@@ -120,6 +130,7 @@ describe('breadcrumb trail', () => {
     expect(labels('/')).toEqual([])
     expect(labels('/a/b/c')).toEqual([])
     expect(labels('/verify-email')).toEqual([])
+    expect(labels('/reset-password')).toEqual([])
   })
 
   it('links every crumb but the last to a real page', () => {
