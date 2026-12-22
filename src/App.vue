@@ -198,7 +198,6 @@ const {
   sessionView,
   shownSignedOut,
   signInPage,
-  returnTo,
   inviteCode,
   signInMain,
   signUpView,
@@ -373,7 +372,6 @@ watch(
           :info-link="PLATFORM_LINK"
           :home-href="home ? '/' : PLATFORM_LINK.href"
           :invite-link="inviteAction"
-          :return-to="returnTo"
           :initial-invite="inviteCode"
           :password-hint="PASSWORD_RULES[0]"
           :initial-username="setupUsername || rememberedUser() || undefined"

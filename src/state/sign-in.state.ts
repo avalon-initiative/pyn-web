@@ -25,17 +25,6 @@ export function safeReturnTo(value: unknown): string | null {
   return value
 }
 
-const RETURN_AFTER_SIGN_IN = ['/login/device', '/_/invitations', '/_/admin/accounts']
-
-/** The `return_to` to follow after sign-in: only flows that need one; everything else lands on the dashboard. */
-export function signInLanding(value: unknown): string {
-  const back = safeReturnTo(value)
-  if (!back) return '/'
-  const path = new URL(back, 'http://pyn.invalid').pathname
-  const kept = RETURN_AFTER_SIGN_IN.some((p) => path === p || path.startsWith(`${p}/`))
-  return kept ? back : '/'
-}
-
 /** The sign-in (or sign-up) address that comes back to `path`; plain for the home page. */
 export function signInHref(path: string, base = LOGIN_PATH): string {
   const back = safeReturnTo(path)
@@ -62,7 +51,7 @@ export function openSignedOut(to: Where, s: Pick<SessionView, 'privateServer' | 
 /** Where the session sends this page, or null to stay. */
 export function sessionRedirect(to: Where, s: SessionView): string | null {
   const back = safeReturnTo(to.query.return_to)
-  if (s.signedIn) return isSignInRoute(to) ? signInLanding(to.query.return_to) : null
+  if (s.signedIn) return isSignInRoute(to) ? '/' : null
   if (to.name === 'login' || to.name === 'verify-email') return null
   if (to.name === 'signup') return s.registration ? null : signInHref(back ?? '/')
   return openSignedOut(to, s) ? null : signInHref(to.fullPath)
