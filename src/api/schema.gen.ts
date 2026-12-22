@@ -2263,6 +2263,40 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/password-reset': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Ask for a password-reset link */
+    post: operations['request_password_reset']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/password-reset/{token}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Set a new password with a reset link's token */
+    post: operations['reset_password']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/register': {
     parameters: {
       query?: never
@@ -5598,7 +5632,7 @@ export interface components {
       /** @description What the read was made at: the `ref` or `branch` asked for, resolved. */
       ref: components['schemas']['ReadRef']
     }
-    /** @description Distinct stored bytes of one top-level folder. */
+    /** @description Stored bytes of one top-level folder, by the path that first kept them. */
     FolderUsage: {
       /**
        * Format: int64
@@ -5702,7 +5736,7 @@ export interface components {
       repositories: number | null
       /**
        * Format: int64
-       * @description Bytes of distinct content across the owner's repositories.
+       * @description Bytes the owner's repositories use, each piece of content once per repository.
        */
       storage_bytes: number | null
     }
@@ -6525,6 +6559,14 @@ export interface components {
       /** @description base64url */
       id: string
       name: string
+    }
+    PasswordResetConfirm: {
+      /** @description The new password; the same rules as at sign-up. */
+      new: string
+    }
+    PasswordResetRequest: {
+      /** @description A user name or a verified email address. */
+      account: string
     }
     /** @description Distinct stored bytes of one path across its revisions. */
     PathUsage: {
@@ -7399,20 +7441,32 @@ export interface components {
     RepoUsage: {
       /**
        * Format: int64
+       * @description Bytes failed, lapsed or cancelled uploads left behind, kept until cleanup; no limit counts them.
+       */
+      failed_bytes?: number
+      /**
+       * Format: int64
        * @description Paths with a head revision.
        */
       files: number
       /**
        * Format: int64
-       * @description Bytes of LFS objects. The storage cap applies to `stored_bytes` plus this.
+       * @description Bytes of LFS objects, each piece once. The storage cap applies to `stored_bytes` plus this.
        */
       lfs_bytes: number
+      /**
+       * Format: int64
+       * @description Bytes of open resumable uploads. Server administrators and `manage_limits` only.
+       */
+      open_upload_bytes?: number | null
       /** @description The repository's id. */
       repo_id: string
       /** @description `owner/name`. */
       repository: string
       /** Format: int64 */
       revisions: number
+      /** @description The numbers are still being worked out: large files stored before an upgrade count at their full size. */
+      still_counting?: boolean
       /**
        * Format: int64
        * @description The repository's own storage cap in bytes; null when it has none.
@@ -7420,13 +7474,18 @@ export interface components {
       storage_cap: number | null
       /**
        * Format: int64
-       * @description Bytes of distinct revision content.
+       * @description Bytes of content a commit names, each piece once.
        */
       stored_bytes: number
+      /**
+       * Format: int64
+       * @description Bytes uploaded and not named by a commit yet. Server administrators and `manage_limits` only.
+       */
+      unnamed_bytes?: number | null
     }
     /**
-     * @description Where a repository's stored bytes sit. Content shared by several folders or paths counts in each, so their sums
-     *     can pass `stored_bytes`.
+     * @description Where a repository's stored bytes sit. Each piece counts under the path that first kept it, so the folders add up
+     *     to `stored_bytes`.
      */
     RepoUsageBreakdown: {
       /** @description Largest first. */
@@ -7445,7 +7504,7 @@ export interface components {
       storage_cap: number | null
       /**
        * Format: int64
-       * @description Distinct bytes in the whole repository, each content once.
+       * @description Bytes of content a commit names in the whole repository, each piece once.
        */
       stored_bytes: number
     }
@@ -7521,7 +7580,7 @@ export interface components {
       name: string
       /**
        * Format: int64
-       * @description Bytes of distinct content the members may store together; null is unlimited.
+       * @description Bytes the members may use together; null is unlimited.
        */
       storage_bytes: number | null
     }
@@ -7909,6 +7968,11 @@ export interface components {
       passkeys?: boolean
       /** @description Whether anyone may sign in with a password. When false, server administrators still can. */
       password: boolean
+      /**
+       * @description Whether a forgotten password can be reset by email (`POST /v1/password-reset`): the setting is on, the server
+       *     sends mail and password sign-in is open to everyone. Show a "Forgot password?" link only when true.
+       */
+      password_reset?: boolean
     }
     /**
      * @description Whether a commit's signature verifies against an SSH key registered on this server, computed when read so it
@@ -8339,7 +8403,12 @@ export interface components {
     Usage: {
       /**
        * Format: int64
-       * @description Bytes of LFS objects. The storage limit applies to `stored_bytes` plus this.
+       * @description Bytes failed, lapsed or cancelled uploads left behind, kept until cleanup; no limit counts them.
+       */
+      failed_bytes?: number
+      /**
+       * Format: int64
+       * @description Bytes of LFS objects, each piece once. The storage limit applies to `stored_bytes` plus this.
        */
       lfs_bytes: number
       /**
@@ -8349,16 +8418,28 @@ export interface components {
       members: number | null
       /**
        * Format: int64
+       * @description Bytes of open resumable uploads. Server administrators and `manage_limits` only.
+       */
+      open_upload_bytes?: number | null
+      /**
+       * Format: int64
        * @description Organizations the user owns; null for an organization.
        */
       owned_orgs: number | null
       /** Format: int64 */
       repositories: number
+      /** @description The numbers are still being worked out: large files stored before an upgrade count at their full size. */
+      still_counting?: boolean
       /**
        * Format: int64
-       * @description Bytes of distinct revision content, counted once per repository.
+       * @description Bytes of content a commit names, each piece once per repository.
        */
       stored_bytes: number
+      /**
+       * Format: int64
+       * @description Bytes uploaded and not named by a commit yet. Server administrators and `manage_limits` only.
+       */
+      unnamed_bytes?: number | null
     }
     /** @enum {string} */
     VerificationState: 'verified' | 'unverified' | 'unsigned'
@@ -9253,6 +9334,15 @@ export interface operations {
       }
       /** @description repo_not_found or org_not_found for the grant's target */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description member_limit_reached: members and pending invitations fill the organization */
+      409: {
         headers: {
           [name: string]: unknown
         }
@@ -16293,6 +16383,98 @@ export interface operations {
       }
     }
   }
+  request_password_reset: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PasswordResetRequest']
+      }
+    }
+    responses: {
+      /** @description always, whether or not an account matched or a message was sent; the link goes to the account's verified address, works once and expires in 30 minutes */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description password_reset_off: turned off, or the server cannot send mail (`password_reset` in `GET /v1/sign-in-options` is false) */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts, counted per client and per name like sign-in; Retry-After says how many seconds to wait */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  reset_password: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the token from the emailed link */
+        token: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PasswordResetConfirm']
+      }
+    }
+    responses: {
+      /** @description the password is set and every session and sign-in token of the account has ended; a second factor stays in force and no session is started */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description invalid_password_reset: the link is unknown, used or expired; or invalid_request for a password that breaks the rules (the link stays usable) */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description password_reset_off */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts; Retry-After says how many seconds to wait */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   register: {
     parameters: {
       query?: never
@@ -21824,7 +22006,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description distinct stored bytes by top-level folder and the largest paths */
+      /** @description stored bytes by top-level folder and the largest paths */
       200: {
         headers: {
           [name: string]: unknown

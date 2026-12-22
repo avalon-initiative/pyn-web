@@ -56,6 +56,9 @@ import RepoSettingsLayout from './views/RepoSettingsLayout.vue'
 import RepoRulesView from './views/RepoRulesView.vue'
 import RepoStorageView from './views/RepoStorageView.vue'
 import VerifyEmailView from './views/VerifyEmailView.vue'
+import ForgotPasswordView from './views/ForgotPasswordView.vue'
+import ResetPasswordView from './views/ResetPasswordView.vue'
+import TroubleSigningInView from './views/TroubleSigningInView.vue'
 import NewOrgView from './views/NewOrgView.vue'
 import OrgAuditView from './views/OrgAuditView.vue'
 import OrgMembersView from './views/OrgMembersView.vue'
@@ -121,6 +124,9 @@ export const routes: RouteRecordRaw[] = [
     meta: { public: true, anyAccess: true, flush: true, siteFooter: true },
   },
   { path: '/verify-email', name: 'verify-email', component: VerifyEmailView },
+  { path: '/forgot-password', name: 'forgot-password', component: ForgotPasswordView },
+  { path: '/reset-password', name: 'reset-password', component: ResetPasswordView },
+  { path: '/trouble-signing-in', name: 'trouble', component: TroubleSigningInView },
   { path: '/_/people', name: 'people', component: PeopleView, meta: { public: true } },
   { path: '/_/locks', name: 'my-locks', component: MyLocksView },
   { path: '/_/watching', name: 'watching', component: WatchingView },

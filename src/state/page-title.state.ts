@@ -11,6 +11,9 @@ const OWN_NAMES: Record<string, string> = {
   platform: 'Platform',
   about: 'About',
   'verify-email': 'Verify email',
+  'forgot-password': 'Reset password',
+  'reset-password': 'Choose a new password',
+  trouble: 'Trouble signing in',
   'not-found': 'Page not found',
 }
 

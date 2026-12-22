@@ -75,6 +75,7 @@ See [docs/trust-boundary.md](https://docs.pynlab.cloud/web/latest/trust-boundary
 | `/`                                                                                    | dashboard: locks, recent repository activity and the instance's announcements                            |
 | `/login`, `/signup`                                                                    | sign in and create an account; `/signin` redirects to `/login`                                           |
 | `/verify-email`                                                                        | email verification landing page                                                                          |
+| `/forgot-password`, `/reset-password?token=`, `/trouble-signing-in`                    | password reset request, the emailed link (token removed from the address), and the help page             |
 | `/platform`, `/about`                                                                  | public pages about the platform and the project                                                          |
 | `/_/explore`, `/_/people`                                                              | repositories and people to discover, also for signed-out visitors                                        |
 | `/_/repos`, `/_/orgs`                                                                  | repositories and organizations you belong to                                                             |
