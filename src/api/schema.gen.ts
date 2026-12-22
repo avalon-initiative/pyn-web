@@ -17602,7 +17602,7 @@ export interface operations {
         until?: string
         /** @description keep commits whose message contains this text, ignoring case */
         grep?: string
-        /** @description keep commits that made a revision of this path or of a path under it */
+        /** @description keep commits that changed this path or a path under it, as `git log -- <path>` shows them, and commits that made an exclusive revision of it */
         path?: string
         /** @description list the commits reachable from this commit (an id or unique abbreviation) instead of a branch; not with `branch` */
         from?: string
