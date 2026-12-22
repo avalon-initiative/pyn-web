@@ -324,7 +324,10 @@ describe('signed-out sign-up by registration mode', () => {
       invite: '/contact',
       home: '/',
     })
-    expect(await signInPage('open', { inviteAction })).toEqual({ invite: null, home: null })
+    expect(await signInPage('open', { inviteAction })).toEqual({
+      invite: null,
+      home: '/platform',
+    })
   })
 
   it('puts the signed-out pages in the illustrated layout, with the links of the build', async () => {

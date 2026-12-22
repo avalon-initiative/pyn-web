@@ -1,5 +1,6 @@
 {
   "documentation": "Documentation",
+  "platformHome": "What is PYN?",
   "outdated": {
     "title": "Server update recommended",
     "body": "This app needs PYN server {minimum} or newer; this server is {version}. Some pages may not work until it is updated."

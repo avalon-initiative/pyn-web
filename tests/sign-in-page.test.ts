@@ -233,6 +233,15 @@ describe('sign-in page', () => {
     expect(w.findComponent(PynSignIn).props('registration')).toBe('invite')
   })
 
+  it('puts a logo link to the platform page on sign-in and sign-up where the build has no home', async () => {
+    for (const path of ['/login', '/signup']) {
+      const { w } = await open(path, { registration: 'open' })
+      const logo = w.find('[data-logo] a')
+      expect(logo.attributes('href'), path).toBe('/platform')
+      expect(logo.attributes('aria-label'), path).toBe('What is PYN?')
+    }
+  })
+
   it('links sign-in and sign-up to /platform, in place on a plain click', async () => {
     for (const path of ['/login', '/signup']) {
       const { w, router } = await open(path, { registration: 'open' })
