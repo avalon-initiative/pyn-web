@@ -14,6 +14,7 @@ const reset = useResetRequest({ requestPasswordReset })
     :rate-limited="reset.rateLimited.value"
     :retry-after="reset.retryAfter.value"
     :unavailable="reset.unavailable.value"
+    :failed="reset.failed.value"
     :sign-in-href="LOGIN_PATH"
     @submit="reset.submit"
   />

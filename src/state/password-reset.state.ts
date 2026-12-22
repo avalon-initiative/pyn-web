@@ -27,12 +27,14 @@ export function useResetRequest(api: Pick<PasswordResetApi, 'requestPasswordRese
   const rateLimited = ref(false)
   const retryAfter = ref<number>()
   const unavailable = ref(false)
+  const failed = ref(false)
 
   async function submit(account: string) {
     busy.value = true
     rateLimited.value = false
     retryAfter.value = undefined
     unavailable.value = false
+    failed.value = false
     try {
       await api.requestPasswordReset(account)
       sent.value = true
@@ -44,15 +46,14 @@ export function useResetRequest(api: Pick<PasswordResetApi, 'requestPasswordRese
         // An older server answers not_found for a route it lacks.
         unavailable.value = true
       } else {
-        // The request page has no failure state: the no-time "try again later" wording is the closest.
-        rateLimited.value = true
+        failed.value = true
       }
     } finally {
       busy.value = false
     }
   }
 
-  return { sent, busy, rateLimited, retryAfter, unavailable, submit }
+  return { sent, busy, rateLimited, retryAfter, unavailable, failed, submit }
 }
 
 /** The link page: reads the token once, takes it out of the address, and never stores it. */

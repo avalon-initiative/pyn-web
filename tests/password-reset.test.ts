@@ -96,9 +96,14 @@ describe('request page', () => {
     expect(page.props()).toMatchObject({ sent: false, unavailable: true, rateLimited: false })
   })
 
-  it('reads any other failure as try again later, with no wait time', async () => {
+  it('reads any other failure as failed, not rate limited', async () => {
     const page = await submit({ request: () => err(500, 'error') })
-    expect(page.props()).toMatchObject({ sent: false, rateLimited: true, unavailable: false })
+    expect(page.props()).toMatchObject({
+      sent: false,
+      failed: true,
+      rateLimited: false,
+      unavailable: false,
+    })
     expect(page.props('retryAfter')).toBeUndefined()
   })
 })
