@@ -1,4 +1,5 @@
 import {
+  PynAuthLayout,
   PynPasswordResetForm,
   PynPasswordResetRequest,
   PynSignIn,
@@ -11,6 +12,7 @@ import { mountApp } from './helpers/app'
 
 interface Server {
   reset?: boolean
+  signedIn?: boolean
   request?: () => Response
   finish?: () => Response
 }
@@ -27,7 +29,10 @@ function serve(s: Server = {}) {
     if (line === 'GET /v1/registration') return reply(200, { registration: 'closed' })
     if (line === 'GET /v1/sign-in-options')
       return reply(200, s.reset ? { password: true, password_reset: true } : { password: true })
-    if (line === 'GET /v1/session') return reply(401, { code: 'unauthenticated', message: 'x' })
+    if (line === 'GET /v1/session')
+      return s.signedIn
+        ? reply(200, { user: 'wendy', csrf_token: 't' })
+        : reply(401, { code: 'unauthenticated', message: 'x' })
     if (line === 'POST /v1/password-reset') return (s.request ?? (() => reply(202)))()
     if (line.startsWith('POST /v1/password-reset/')) return (s.finish ?? (() => reply(204)))()
     return reply(404, { code: 'not_found', message: 'x' })
@@ -86,9 +91,14 @@ describe('request page', () => {
     expect(page.props()).toMatchObject({ sent: false, unavailable: true, rateLimited: false })
   })
 
-  it('reads any other failure as try again later', async () => {
+  it('shows an older server that lacks the route as unavailable', async () => {
+    const page = await submit({ request: () => err(404, 'not_found') })
+    expect(page.props()).toMatchObject({ sent: false, unavailable: true, rateLimited: false })
+  })
+
+  it('reads any other failure as try again later, with no wait time', async () => {
     const page = await submit({ request: () => err(500, 'error') })
-    expect(page.props()).toMatchObject({ sent: false, rateLimited: true })
+    expect(page.props()).toMatchObject({ sent: false, rateLimited: true, unavailable: false })
     expect(page.props('retryAfter')).toBeUndefined()
   })
 })
@@ -136,11 +146,39 @@ describe('reset page', () => {
     })
   })
 
+  it.each([
+    [
+      '429',
+      () => err(429, 'too_many_attempts', { 'Retry-After': '90' }),
+      { rateLimited: true, retryAfter: 90 },
+    ],
+    ['password_reset_off', () => err(404, 'password_reset_off'), { unavailable: true }],
+    ['another 404', () => err(404, 'not_found'), { failed: true }],
+    ['a 500', () => err(500, 'error'), { failed: true }],
+    ['a network error', () => Promise.reject(new TypeError('offline')) as never, { failed: true }],
+  ])('maps %s to its own state and never shows server text', async (_n, finish, expected) => {
+    const { form } = await openLink({ finish })
+    form().vm.$emit('submit', 'a-new-password-1')
+    await flushPromises()
+    expect(form().props()).toMatchObject({ invalidLink: false, weakMessage: '', ...expected })
+  })
+
   it('treats a missing token as an invalid link without calling the server', async () => {
     const { form } = await openLink(undefined, '/reset-password')
     expect(form().props('invalidLink')).toBe(true)
     expect(finishCall()).toBeUndefined()
   })
+})
+
+describe('signed in', () => {
+  it.each(['/forgot-password', '/reset-password?token=abc123', '/trouble-signing-in'])(
+    'keeps the sign-in layout on %s',
+    async (path) => {
+      const { w, router } = await open(path, { signedIn: true, reset: true })
+      expect(w.findComponent(PynAuthLayout).exists()).toBe(true)
+      expect(router.currentRoute.value.path).toBe(path.split('?')[0])
+    },
+  )
 })
 
 describe('trouble signing in page', () => {

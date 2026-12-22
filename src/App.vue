@@ -36,7 +36,7 @@ import { leaveAccessSession } from './api/access-sessions'
 import { accessEnded, acting, closedPath } from './state/acting.state'
 import { rememberedUser } from './state/remember.state'
 import { PASSWORD_RULES } from './state/password.state'
-import { FORGOT_PASSWORD_PATH, isAuthPage } from './state/password-reset.state'
+import { FORGOT_PASSWORD_PATH, isAuthPage, keepsAuthLayout } from './state/password-reset.state'
 import { clearPrivateStorage } from './state/sign-out.state'
 import { deletedRepo } from './state/repo-deleted.state'
 import { passwordChanged } from './state/password-change.state'
@@ -284,7 +284,10 @@ const authShown = computed(
   () =>
     ready.value &&
     !accessEnded.value &&
-    (!!setup.value || signInPage.value || (!user.value && isAuthPage(route))),
+    (!!setup.value ||
+      signInPage.value ||
+      keepsAuthLayout(route) ||
+      (!user.value && isAuthPage(route))),
 )
 const { pictures: authPictures, picture: authPicture } = useAuthPictures(authShown)
 
@@ -334,7 +337,7 @@ watch(
         />
       </PynAuthLayout>
     </main>
-    <main v-else-if="ready && !user && isAuthPage(route)">
+    <main v-else-if="ready && (keepsAuthLayout(route) || (!user && isAuthPage(route)))">
       <PynAuthLayout
         :links="authLinks"
         :version="serverBuild?.version"
