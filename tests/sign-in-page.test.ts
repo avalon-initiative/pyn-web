@@ -118,10 +118,18 @@ describe('session redirects', () => {
     )
   })
 
-  it('leaves sign-in for signed-in visitors, to return_to or home', () => {
+  it('leaves sign-in for the dashboard, keeping return_to only for device approval and invitations', () => {
     const signedIn = { ...out, signedIn: true }
     expect(sessionRedirect(route('/login'), signedIn)).toBe('/')
-    expect(sessionRedirect(route('/login?return_to=/ann/a'), signedIn)).toBe('/ann/a')
+    expect(sessionRedirect(route('/login?return_to=/pricing'), signedIn)).toBe('/')
+    expect(sessionRedirect(route('/login?return_to=/ann/a'), signedIn)).toBe('/')
+    expect(sessionRedirect(route('/signup?return_to=/_/locks'), signedIn)).toBe('/')
+    expect(sessionRedirect(route('/login?return_to=/login/device?code=AB'), signedIn)).toBe(
+      '/login/device?code=AB',
+    )
+    expect(sessionRedirect(route('/login?return_to=/_/invitations'), signedIn)).toBe(
+      '/_/invitations',
+    )
     expect(sessionRedirect(route('/login?return_to=//evil.example'), signedIn)).toBe('/')
     expect(sessionRedirect(route('/signup'), signedIn)).toBe('/')
   })
@@ -150,15 +158,14 @@ describe('sign-in page', () => {
     expect(document.activeElement?.getAttribute('autocomplete')).toBe('username')
   })
 
-  it('returns to the requested page after sign-in', async () => {
+  it('lands on the dashboard after sign-in, whatever page asked for it', async () => {
     const { w, router } = await open('/_/locks')
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.return_to).toBe('/_/locks')
     w.findComponent(PynSignIn).vm.$emit('signIn', { username: 'wendy', password: 'pw' })
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/_/locks')
+    expect(router.currentRoute.value.path).toBe('/')
     expect(w.findComponent(PynSignIn).exists()).toBe(false)
-    expect(document.title).toBe('Your locks · PYN')
   })
 
   it('goes home after sign-in when return_to points elsewhere', async () => {
