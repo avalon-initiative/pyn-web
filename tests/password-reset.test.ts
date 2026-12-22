@@ -34,7 +34,7 @@ function serve(s: Server = {}) {
         ? reply(200, { user: 'wendy', csrf_token: 't' })
         : reply(401, { code: 'unauthenticated', message: 'x' })
     if (line === 'POST /v1/password-reset') return (s.request ?? (() => reply(202)))()
-    if (line.startsWith('POST /v1/password-reset/')) return (s.finish ?? (() => reply(204)))()
+    if (line === 'POST /v1/password-reset/confirm') return (s.finish ?? (() => reply(204)))()
     return reply(404, { code: 'not_found', message: 'x' })
   })
 }
@@ -108,7 +108,7 @@ describe('reset page', () => {
     const o = await open(path, server)
     return { ...o, form: () => o.w.findComponent(PynPasswordResetForm) }
   }
-  const finishCall = () => calls.find((c) => c.line.startsWith('POST /v1/password-reset/'))
+  const finishCall = () => calls.find((c) => c.line === 'POST /v1/password-reset/confirm')
 
   it('takes the token out of the address and never stores it', async () => {
     const { router } = await openLink()
@@ -116,13 +116,13 @@ describe('reset page', () => {
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('abc123')
   })
 
-  it('sends the token as a path segment and goes to sign-in on 204', async () => {
+  it('sends the token in the body and goes to sign-in on 204', async () => {
     const { form, router } = await openLink()
     form().vm.$emit('submit', 'a-new-password-1')
     await flushPromises()
     expect(finishCall()).toMatchObject({
-      line: 'POST /v1/password-reset/abc123',
-      body: JSON.stringify({ new: 'a-new-password-1' }),
+      line: 'POST /v1/password-reset/confirm',
+      body: JSON.stringify({ token: 'abc123', new: 'a-new-password-1' }),
     })
     expect(router.currentRoute.value.path).toBe('/login')
   })

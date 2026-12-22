@@ -2280,7 +2280,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/v1/password-reset/{token}': {
+  '/v1/password-reset/confirm': {
     parameters: {
       query?: never
       header?: never
@@ -6563,6 +6563,8 @@ export interface components {
     PasswordResetConfirm: {
       /** @description The new password; the same rules as at sign-up. */
       new: string
+      /** @description The token from the emailed link. */
+      token: string
     }
     PasswordResetRequest: {
       /** @description A user name or a verified email address. */
@@ -16427,10 +16429,7 @@ export interface operations {
     parameters: {
       query?: never
       header?: never
-      path: {
-        /** @description the token from the emailed link */
-        token: string
-      }
+      path?: never
       cookie?: never
     }
     requestBody: {
@@ -17603,7 +17602,7 @@ export interface operations {
         until?: string
         /** @description keep commits whose message contains this text, ignoring case */
         grep?: string
-        /** @description keep commits that made a revision of this path or of a path under it */
+        /** @description keep commits that changed this path or a path under it, as `git log -- <path>` shows them, and commits that made an exclusive revision of it */
         path?: string
         /** @description list the commits reachable from this commit (an id or unique abbreviation) instead of a branch; not with `branch` */
         from?: string
