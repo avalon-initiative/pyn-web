@@ -371,6 +371,7 @@ watch(
           :initial-view="signUpView ? 'register' : 'sign-in'"
           :info-link="PLATFORM_LINK"
           :home-href="home ? '/' : PLATFORM_LINK.href"
+          :home-label="home ? undefined : t('app.platformHome')"
           :invite-link="inviteAction"
           :initial-invite="inviteCode"
           :password-hint="PASSWORD_RULES[0]"

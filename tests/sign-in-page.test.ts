@@ -236,7 +236,9 @@ describe('sign-in page', () => {
   it('puts a logo link to the platform page on sign-in and sign-up where the build has no home', async () => {
     for (const path of ['/login', '/signup']) {
       const { w } = await open(path, { registration: 'open' })
-      expect(w.find('[data-logo] a').attributes('href'), path).toBe('/platform')
+      const logo = w.find('[data-logo] a')
+      expect(logo.attributes('href'), path).toBe('/platform')
+      expect(logo.attributes('aria-label'), path).toBe('What is PYN?')
     }
   })
 
