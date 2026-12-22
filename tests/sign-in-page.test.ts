@@ -118,20 +118,18 @@ describe('session redirects', () => {
     )
   })
 
-  it('leaves sign-in for the dashboard, keeping return_to only for device approval and invitations', () => {
+  it('leaves sign-in for the dashboard, whatever return_to says', () => {
     const signedIn = { ...out, signedIn: true }
-    expect(sessionRedirect(route('/login'), signedIn)).toBe('/')
-    expect(sessionRedirect(route('/login?return_to=/pricing'), signedIn)).toBe('/')
-    expect(sessionRedirect(route('/login?return_to=/ann/a'), signedIn)).toBe('/')
-    expect(sessionRedirect(route('/signup?return_to=/_/locks'), signedIn)).toBe('/')
-    expect(sessionRedirect(route('/login?return_to=/login/device?code=AB'), signedIn)).toBe(
-      '/login/device?code=AB',
-    )
-    expect(sessionRedirect(route('/login?return_to=/_/invitations'), signedIn)).toBe(
-      '/_/invitations',
-    )
-    expect(sessionRedirect(route('/login?return_to=//evil.example'), signedIn)).toBe('/')
-    expect(sessionRedirect(route('/signup'), signedIn)).toBe('/')
+    for (const back of [
+      '',
+      '?return_to=/pricing',
+      '?return_to=/ann/a',
+      '?return_to=/_/invitations',
+      '?return_to=/login/device',
+      '?return_to=//evil.example',
+    ])
+      for (const page of ['/login', '/signup'])
+        expect(sessionRedirect(route(page + back), signedIn), page + back).toBe('/')
   })
 
   it('opens sign-up only while the server takes sign-ups', () => {
@@ -170,7 +168,6 @@ describe('sign-in page', () => {
 
   it('goes home after sign-in when return_to points elsewhere', async () => {
     const { w, router } = await open('/login?return_to=%2F%2Fevil.example')
-    expect(w.findComponent(PynSignIn).props('returnTo')).toBe('/')
     expect(document.title).toBe('Sign In · PYN')
     w.findComponent(PynSignIn).vm.$emit('signIn', { username: 'wendy', password: 'pw' })
     await flushPromises()

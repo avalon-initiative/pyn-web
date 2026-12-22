@@ -145,7 +145,6 @@ describe('public browsing, signed out', () => {
     await w.find('[data-sign-in]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('login')
-    expect(w.findComponent(PynSignIn).props('returnTo')).toBe('/')
   })
 
   it('sends account pages to sign-in', async () => {

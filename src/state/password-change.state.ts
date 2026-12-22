@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import type { NavigationGuard, RouteLocationNormalizedLoaded, Router } from 'vue-router'
-import { isSignInRoute, signInLanding } from './sign-in.state'
+import { isSignInRoute } from './sign-in.state'
 
 /** True while an administrator's one-time password is still the account's password. */
 export const passwordChangeRequired = ref(false)
@@ -18,7 +18,7 @@ export function keepReturnPath(
   to: Pick<RouteLocationNormalizedLoaded, 'name' | 'fullPath' | 'query'>,
 ) {
   if (to.name === 'password') return
-  returnPath = isSignInRoute(to) ? signInLanding(to.query.return_to) : to.fullPath
+  returnPath = isSignInRoute(to) ? '/' : to.fullPath
 }
 
 export function forgetReturnPath() {
