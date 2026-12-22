@@ -136,9 +136,10 @@ describe('password change after an administrator set the password', () => {
     expect(notices(w)).not.toContain('Password changed.')
   })
 
-  it('returns to the return_to of the sign-in page, or else the dashboard', async () => {
+  it('returns to the dashboard, never a return_to', async () => {
     for (const [from, to] of [
-      ['/login?return_to=%2F_%2Forgs', '/_/orgs'],
+      ['/login?return_to=%2F_%2Forgs', '/'],
+      ['/login?return_to=%2F_%2Finvitations', '/'],
       ['/login', '/'],
     ] as const) {
       passwordChangeRequired.value = false

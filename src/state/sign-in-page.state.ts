@@ -15,7 +15,7 @@ import { canonicalName } from './name.state'
 import { usePageTitle } from './page-title.state'
 import { describeSignInError } from './error.state'
 import { rememberedUser, rememberUser } from './remember.state'
-import { focusFirstField, isSignInRoute, openSignedOut, safeReturnTo } from './sign-in.state'
+import { focusFirstField, isSignInRoute, openSignedOut } from './sign-in.state'
 import type { SessionView } from './sign-in.state'
 import { joinedByInvite } from './welcome.state'
 import type { SignInFormState } from './sign-in-form.state'
@@ -62,7 +62,6 @@ export function useSignInPage(opts: {
   }))
   const shownSignedOut = computed(() => openSignedOut(route, sessionView.value))
   const signInPage = computed(() => ready.value && !user.value && isSignInRoute(route))
-  const returnTo = computed(() => safeReturnTo(route.query.return_to) ?? '/')
   const inviteCode = ref<string>()
   watch(
     () => route.fullPath,
@@ -190,7 +189,6 @@ export function useSignInPage(opts: {
     sessionView,
     shownSignedOut,
     signInPage,
-    returnTo,
     inviteCode,
     signInMain,
     signUpView,

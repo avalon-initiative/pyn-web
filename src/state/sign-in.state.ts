@@ -51,7 +51,7 @@ export function openSignedOut(to: Where, s: Pick<SessionView, 'privateServer' | 
 /** Where the session sends this page, or null to stay. */
 export function sessionRedirect(to: Where, s: SessionView): string | null {
   const back = safeReturnTo(to.query.return_to)
-  if (s.signedIn) return isSignInRoute(to) ? (back ?? '/') : null
+  if (s.signedIn) return isSignInRoute(to) ? '/' : null
   if (to.name === 'login' || to.name === 'verify-email') return null
   if (to.name === 'signup') return s.registration ? null : signInHref(back ?? '/')
   return openSignedOut(to, s) ? null : signInHref(to.fullPath)

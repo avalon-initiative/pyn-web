@@ -135,7 +135,7 @@ describe('setup suggestion', () => {
     page.vm.$emit('signIn', { username: 'root', password: 'chosen' })
     await flushPromises()
     expect(posts).toEqual(['/v1/setup', '/v1/session'])
-    expect(router.currentRoute.value.name).toBe('admin-accounts')
+    expect(router.currentRoute.value.name).toBe('dashboard')
     expect(w.findComponent(PynSignIn).exists()).toBe(false)
   })
 

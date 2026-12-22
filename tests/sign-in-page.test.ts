@@ -118,12 +118,18 @@ describe('session redirects', () => {
     )
   })
 
-  it('leaves sign-in for signed-in visitors, to return_to or home', () => {
+  it('leaves sign-in for the dashboard, whatever return_to says', () => {
     const signedIn = { ...out, signedIn: true }
-    expect(sessionRedirect(route('/login'), signedIn)).toBe('/')
-    expect(sessionRedirect(route('/login?return_to=/ann/a'), signedIn)).toBe('/ann/a')
-    expect(sessionRedirect(route('/login?return_to=//evil.example'), signedIn)).toBe('/')
-    expect(sessionRedirect(route('/signup'), signedIn)).toBe('/')
+    for (const back of [
+      '',
+      '?return_to=/pricing',
+      '?return_to=/ann/a',
+      '?return_to=/_/invitations',
+      '?return_to=/login/device',
+      '?return_to=//evil.example',
+    ])
+      for (const page of ['/login', '/signup'])
+        expect(sessionRedirect(route(page + back), signedIn), page + back).toBe('/')
   })
 
   it('opens sign-up only while the server takes sign-ups', () => {
@@ -150,20 +156,18 @@ describe('sign-in page', () => {
     expect(document.activeElement?.getAttribute('autocomplete')).toBe('username')
   })
 
-  it('returns to the requested page after sign-in', async () => {
+  it('lands on the dashboard after sign-in, whatever page asked for it', async () => {
     const { w, router } = await open('/_/locks')
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.return_to).toBe('/_/locks')
     w.findComponent(PynSignIn).vm.$emit('signIn', { username: 'wendy', password: 'pw' })
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/_/locks')
+    expect(router.currentRoute.value.path).toBe('/')
     expect(w.findComponent(PynSignIn).exists()).toBe(false)
-    expect(document.title).toBe('Your locks · PYN')
   })
 
   it('goes home after sign-in when return_to points elsewhere', async () => {
     const { w, router } = await open('/login?return_to=%2F%2Fevil.example')
-    expect(w.findComponent(PynSignIn).props('returnTo')).toBe('/')
     expect(document.title).toBe('Sign In · PYN')
     w.findComponent(PynSignIn).vm.$emit('signIn', { username: 'wendy', password: 'pw' })
     await flushPromises()

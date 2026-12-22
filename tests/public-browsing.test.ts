@@ -139,13 +139,12 @@ describe('public browsing, signed out', () => {
     expect(b.w.findComponent(PynSignInPrompt).exists()).toBe(true)
   })
 
-  it('opens sign-in from the prompt, coming back to the page', async () => {
+  it('opens sign-in from the prompt, to land on the dashboard after it', async () => {
     stub('public')
     const { w, router } = await open('/ann/a')
     await w.find('[data-sign-in]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('login')
-    expect(w.findComponent(PynSignIn).props('returnTo')).toBe('/ann/a')
   })
 
   it('sends account pages to sign-in', async () => {
