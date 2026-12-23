@@ -13,9 +13,9 @@ printf '<svg xmlns="http://www.w3.org/2000/svg"/>' > "$dir/a.dark.svg"
 printf 'png' > "$dir/b.png"
 printf 'secret' > "$dir/notes.txt"
 printf 'png' > "$dir/.hidden.png"
-ln -s /etc/hostname "$dir/link.png"
 chmod 755 "$dir"
 chmod 644 "$dir"/*
+ln -s /etc/hostname "$dir/link.png"
 
 docker run -d --name pictures --network "$network" --read-only --tmpfs /tmp --tmpfs /etc/nginx/conf.d:uid=101,gid=101 \
   --cap-drop ALL -e PYN_API_URL=http://pyn-core:8080 -v "$dir:/usr/share/pyn/sign-in-pictures:ro" \
@@ -44,6 +44,7 @@ curl -fsS -D - -o /dev/null "$base/b.png" | grep -qi '^content-type: image/png'
 
 for path in notes.txt .hidden.png link.png missing.png a.svg/../notes.txt '%2e%2e/%2e%2e/%2e%2e/etc/hostname.png'; do
   code=$(curl -s --path-as-is -o /dev/null -w '%{http_code}' "$base/$path")
-  test "$code" = 404 -o "$code" = 403 || { echo "$path answered $code" >&2; exit 1; }
+  # nginx answers 400 to a path above the root
+  test "$code" = 404 -o "$code" = 403 -o "$code" = 400 || { echo "$path answered $code" >&2; exit 1; }
 done
 echo 'pictures ok'

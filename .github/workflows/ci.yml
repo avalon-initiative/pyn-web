@@ -160,6 +160,10 @@ jobs:
       - name: Listen TLS smoke test
         run: bash tests/docker/smoke-listen-tls.sh pyn-web:ci smoke
 
+      # JSON access logs: request ids reach the API, hostile ids and query strings stay out.
+      - name: Access log smoke test
+        run: bash tests/docker/smoke-logs.sh pyn-web:ci smoke
+
       # A mounted folder of sign-in pictures: listed, served as images with their own policy, nothing else.
       - name: Sign-in pictures smoke test
         run: bash tests/docker/smoke-pictures.sh pyn-web:ci smoke

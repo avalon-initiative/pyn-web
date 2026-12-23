@@ -2,12 +2,53 @@
 
 # $pyn_proto and $pyn_host come from conf.d/pyn-forwarded.conf, written at start from PYN_BEHIND_PROXY.
 
+# The client's X-Request-Id if the server would accept it (1 to 128 visible ASCII), else a new 32 character hex id.
+map $http_x_request_id $pyn_request_id {
+    "~^[!-~]{1,128}$" $http_x_request_id;
+    default $request_id;
+}
+
+# The JSON access log (PYN_LOG_FORMAT) names the location, never the path or query, and leaves the health probes out.
+map $uri $pyn_route {
+    ~^/v1/                /v1/;
+    ~^/assets/            /assets/;
+    ~^/sign-in-pictures/  /sign-in-pictures/;
+    /openapi.json         /openapi.json;
+    /config.json          /config.json;
+    /healthz              /healthz;
+    /readyz               /readyz;
+    default               /;
+}
+map $uri $pyn_logged {
+    /healthz 0;
+    /readyz  0;
+    default  1;
+}
+# $request_time is seconds with three decimals: drop the point and the leading zeros for whole milliseconds.
+map $request_time $pyn_latency_ms {
+    "~^0\.00(?<pyn_ms>\d)$"         $pyn_ms;
+    "~^0\.0(?<pyn_ms>\d{2})$"       $pyn_ms;
+    "~^0\.(?<pyn_ms>\d{3})$"        $pyn_ms;
+    "~^(?<pyn_s>\d+)\.(?<pyn_f>\d{3})$" $pyn_s$pyn_f;
+    default                          0;
+}
+# nginx writes statuses like 009, which is not a JSON number.
+map $status $pyn_status {
+    "~^0*(?<pyn_code>\d+)$" $pyn_code;
+    default                 0;
+}
+log_format pyn_json escape=json '{"timestamp":"$time_iso8601","level":"INFO","target":"access","message":"request",'
+    '"request_id":"$pyn_request_id","method":"$request_method","route":"$pyn_route",'
+    '"status":$pyn_status,"latency_ms":$pyn_latency_ms,"response_bytes":$body_bytes_sent}';
+
 server {
     listen 8080;
     listen [::]:8080;
     # Written at start: the 8443 TLS listener when a certificate is mounted, else a comment.
     include /etc/nginx/conf.d/pyn-listen-tls.inc;
     server_tokens off;
+    # Written at start from PYN_LOG_FORMAT: the JSON access log, else a comment.
+    include /etc/nginx/conf.d/pyn-log.inc;
     root /usr/share/nginx/html;
 
     include snippets/security-headers.conf;
@@ -30,6 +71,7 @@ server {
         proxy_pass $pyn_api;
         proxy_http_version 1.1;
         proxy_set_header Host $http_host;
+        proxy_set_header X-Request-Id $pyn_request_id;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $pyn_proto;
         proxy_set_header X-Forwarded-Host $pyn_host;
@@ -47,6 +89,7 @@ server {
         proxy_pass $pyn_api;
         proxy_http_version 1.1;
         proxy_set_header Host $http_host;
+        proxy_set_header X-Request-Id $pyn_request_id;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $pyn_proto;
         proxy_set_header X-Forwarded-Host $pyn_host;
@@ -59,6 +102,7 @@ server {
         proxy_pass $pyn_api;
         proxy_http_version 1.1;
         proxy_set_header Host $http_host;
+        proxy_set_header X-Request-Id $pyn_request_id;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $pyn_proto;
         proxy_set_header X-Forwarded-Host $pyn_host;

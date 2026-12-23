@@ -16,6 +16,7 @@ LABEL org.opencontainers.image.title="pyn-web" \
 ENV PYN_API_URL=http://pyn-core:7878 \
     PYN_BUILT_IN_PICTURES=true \
     PYN_FONT_SET=default \
+    PYN_LOG_FORMAT=text \
     PYN_SUPPORT=true \
     PYN_BEHIND_PROXY=false \
     PYN_HSTS_MAX_AGE=31536000 \
@@ -26,6 +27,7 @@ COPY --chmod=0755 docker/entrypoint/22-pyn-web-listen-tls.sh /docker-entrypoint.
 COPY --chmod=0755 docker/entrypoint/23-pyn-web-upstream-tls.sh /docker-entrypoint.d/23-pyn-web-upstream-tls.sh
 COPY --chmod=0755 docker/entrypoint/24-pyn-web-forwarded.sh /docker-entrypoint.d/24-pyn-web-forwarded.sh
 COPY --chmod=0755 docker/entrypoint/25-pyn-web-config.sh /docker-entrypoint.d/25-pyn-web-config.sh
+COPY --chmod=0755 docker/entrypoint/26-pyn-web-log.sh /docker-entrypoint.d/26-pyn-web-log.sh
 COPY docker/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 # Empty by default: mount a folder of pictures here (docs/sign-in-pictures.md)
 COPY docker/sign-in-pictures/ /usr/share/pyn/sign-in-pictures/
