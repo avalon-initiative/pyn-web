@@ -84,7 +84,10 @@ function start() {
           throw e
         }
       },
-      read: (revision) => fetchContent(t, p, VIEW_LIMIT, revision),
+      read: ({ revision, commit }) =>
+        revision != null
+          ? fetchContent(t, p, VIEW_LIMIT, revision)
+          : fetchContent(t, p, VIEW_LIMIT, undefined, commit ?? b),
       lockOn: () => lockOn(t, p),
       checkout: async (commit) => {
         const taken = await checkout(t, p, commit, b)

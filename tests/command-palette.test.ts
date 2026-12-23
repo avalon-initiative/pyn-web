@@ -7,6 +7,7 @@ import { resetTopBar } from '../src/state/top-bar.state'
 import {
   chordTarget,
   localItems,
+  fileItems,
   paletteItems,
   shortcutBindings,
   shortcutGroups,
@@ -319,5 +320,15 @@ describe('go to file', () => {
     press('k', { ctrlKey: true })
     await flushPromises()
     expect(palette()?.querySelector('a[href="/_/locks"]')).not.toBeNull()
+  })
+})
+
+describe('the file finder', () => {
+  it('lists a file with content and no revision, and not a path that is only locked', () => {
+    const rows = [
+      { path: 'shared.txt', mode: 'shared' as const, revision: null, content: 'ab' },
+      { path: 'locked.psd', mode: 'exclusive' as const, revision: null },
+    ]
+    expect(fileItems(rows, (p) => p).map((i) => i.label)).toEqual(['shared.txt'])
   })
 })

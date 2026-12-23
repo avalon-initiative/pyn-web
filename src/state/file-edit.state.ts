@@ -28,7 +28,8 @@ const settling = new Map<string, Promise<unknown>>()
 
 /** The file as opened: what a commit is based on. */
 export interface EditBase {
-  revision: number
+  /** Null for a shared file, which `commit` names. */
+  revision: number | null
   commit?: string | null
   fileMode: CheckinBody['file_mode']
   mode: Mode
@@ -37,7 +38,7 @@ export interface EditBase {
 export interface FileEditDeps {
   /** The path as the branch lists it now; `file` is null when there is none. */
   find: () => Promise<{ kind?: RefKind; folder?: boolean; file: EditBase | null }>
-  read: (revision: number) => Promise<FetchedContent>
+  read: (file: EditBase) => Promise<FetchedContent>
   lockOn: () => Promise<LockInfo | null>
   checkout: (baseCommit?: string | null) => Promise<TakenLock>
   takeOver: (baseCommit: string | null) => Promise<TakenLock>
@@ -69,6 +70,14 @@ export interface FileEditContext {
 
 export type CommitOutcome =
   { kind: 'direct' } | { kind: 'pull'; number: number } | { kind: 'new-pull'; head: string }
+
+/** What a check-in says it replaces; a server that predates `base_commit` reads only `base_revision`. */
+function baseOf({ revision, commit, mode }: EditBase) {
+  return {
+    ...(revision != null ? { base_revision: revision } : {}),
+    ...(commit && (mode === 'shared' || revision == null) ? { base_commit: commit } : {}),
+  }
+}
 
 /** The file's text with its BOM and line endings, or null when it cannot be edited as text. */
 export function editableText({ bytes, truncated }: FetchedContent): string | null {
@@ -282,7 +291,7 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
       }
       let body = ''
       if (file) {
-        const content = await deps.read(file.revision)
+        const content = await deps.read(file)
         const decoded = editableText(content)
         if (decoded === null) {
           loadError.value = content.truncated
@@ -402,7 +411,7 @@ export function useFileEdit(deps: FileEditDeps, ctx: FileEditContext) {
           path: ctx.path,
           content,
           message: c.fullMessage,
-          ...(file ? { base_revision: file.revision, file_mode: file.fileMode } : {}),
+          ...(file ? { ...baseOf(file), file_mode: file.fileMode } : {}),
           ...(on ? { branch: on } : {}),
         })
       } catch (e) {

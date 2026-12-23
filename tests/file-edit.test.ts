@@ -23,6 +23,7 @@ interface Server {
   mode: 'shared' | 'exclusive'
   fileMode: string
   files: string[]
+  revision: number | null
   bytes: Uint8Array
   locks: Record<string, unknown>[]
   approvals: number
@@ -40,6 +41,7 @@ function server(over: Partial<Server> = {}) {
     mode: 'shared',
     fileMode: '100644',
     files: ['a.txt'],
+    revision: 7,
     bytes: text('one\n'),
     locks: [],
     approvals: 0,
@@ -55,7 +57,7 @@ function server(over: Partial<Server> = {}) {
     kind: 'file',
     mode: s.mode,
     last_change: {
-      id: 7,
+      id: s.revision,
       path,
       author: 'bob',
       commit: COMMIT,
@@ -558,6 +560,26 @@ describe('committing to the branch', () => {
     expect(confirm).not.toHaveBeenCalled()
     // The check-in released it.
     expect(e.sent('POST', 'release')).toHaveLength(0)
+  })
+
+  it('names a shared file base by commit, with the revision an older server needs', async () => {
+    const e = await open()
+    await e.type('two\n')
+    await e.commit()
+    expect(e.sent('POST', 'checkin')[0].body).toMatchObject({
+      base_revision: 7,
+      base_commit: COMMIT,
+    })
+  })
+
+  it('reads and commits a shared file that has no revision by its commit', async () => {
+    const e = await open({ revision: null })
+    expect(e.sent('GET', 'content')[0].query).toBe(`path=a.txt&ref=${COMMIT}`)
+    await e.type('two\n')
+    await e.commit()
+    const body = e.sent('POST', 'checkin')[0].body
+    expect(body).toMatchObject({ base_commit: COMMIT })
+    expect(body).not.toHaveProperty('base_revision')
   })
 
   it('commits on the branch the file was opened on', async () => {

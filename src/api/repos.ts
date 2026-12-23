@@ -1,5 +1,5 @@
-import type { FileRow, RepoRef } from '@avalon-initiative/pyn-common-ui'
-import type { FilePage, Me, RenewResponse } from '../types/lock.types'
+import type { RepoRef } from '@avalon-initiative/pyn-common-ui'
+import type { FilePage, ListedFile, Me, RenewResponse } from '../types/lock.types'
 import type { CheckinBody } from '../types/policy.types'
 import type { InviteInfo, Member, RoleGrant } from '@avalon-initiative/pyn-common-ui'
 import type {
@@ -136,7 +136,7 @@ export const fetchPolicy = (r: RepoRef, paths: string[] = []) =>
     api.GET('/v1/repos/{owner}/{name}/policy', { params: { path: r, query: { path: paths } } }),
   )
 
-export const fetchFiles = (r: RepoRef, on?: string): Promise<FileRow[]> =>
+export const fetchFiles = (r: RepoRef, on?: string): Promise<ListedFile[]> =>
   everyPage(
     async (after) =>
       agentNames(

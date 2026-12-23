@@ -4925,15 +4925,19 @@ export interface components {
     }
     /** @description One path a changeset removes. The path stays in history as a deletion revision (`Revision.deleted`). */
     ChangesetDeletion: {
+      /** @description As `CheckinRequest.base_commit`. */
+      base_commit?: string | null
       /**
        * Format: int64
-       * @description The path's revision on the branch: the one being removed.
+       * @description The path's revision on the branch: the one being removed. Ignored when `base_commit` is set.
        */
       base_revision?: number | null
       path: string
     }
     /** @description One path of a changeset. */
     ChangesetEntry: {
+      /** @description As `CheckinRequest.base_commit`. */
+      base_commit?: string | null
       /** Format: int64 */
       base_revision?: number | null
       /** @description Blob id returned by `PUT /v1/repos/{owner}/{name}/objects`. */
@@ -4960,8 +4964,14 @@ export interface components {
     }
     CheckinRequest: {
       /**
+       * @description The commit the caller's copy is based on (full id or a unique prefix), on any branch. A shared path is
+       *     `stale_base` when its content, file mode or presence there differs from the branch's; an exclusive one when
+       *     its revision there is not the branch's.
+       */
+      base_commit?: string | null
+      /**
        * Format: int64
-       * @description The path's revision on the branch the commit is made on, for a shared or an exclusive path.
+       * @description The path's revision on the branch the commit is made on; omit for a new file. Ignored when `base_commit` is set.
        */
       base_revision?: number | null
       /** @description The branch the commit is made on; the default branch if omitted. */
@@ -5587,6 +5597,11 @@ export interface components {
       refs: components['schemas']['FetchRef'][]
     }
     FileEntry: {
+      /**
+       * @description The file's git blob id at the commit read; absent for a path that is only locked, and from a server that
+       *     predates it.
+       */
+      content?: string
       /** @description The head revision's git file mode; `100644` when there is no revision. */
       file_mode: components['schemas']['FileMode']
       lock?: components['schemas']['Lock'] | null
@@ -5594,7 +5609,7 @@ export interface components {
       path: string
       /**
        * Format: int64
-       * @description Head revision; absent if the path is locked but has no revision yet.
+       * @description Head revision; null if the path is locked but has no file yet, and for a shared path.
        */
       revision?: number | null
     }
@@ -5606,9 +5621,9 @@ export interface components {
       path: string
       /**
        * Format: int64
-       * @description The path's revision number at that commit.
+       * @description The path's revision number at that commit; null for a shared path.
        */
-      revision: number
+      revision: number | null
       /**
        * Format: int32
        * @description The number of the first line in `lines`, counting from 1.
@@ -5986,11 +6001,14 @@ export interface components {
       /** Format: date-time */
       diverged_at: string
       diverged_by: string
+      /** @description The commit of that version; absent from a server that predates it. */
+      diverged_commit?: string
       /**
        * Format: int64
-       * @description The diverged shared revision the conversion stranded, with its author and time.
+       * @description The diverged shared revision the conversion stranded, with its author and time; null once shared versions
+       *     have no number, when `diverged_commit` names it.
        */
-      diverged_revision: number
+      diverged_revision: number | null
       /**
        * Format: int64
        * @description The policy revision in force at the conversion.
@@ -7065,8 +7083,11 @@ export interface components {
       /** @description The mode the path's last revision was made under. */
       mode: components['schemas']['Mode']
       path: string
-      /** Format: int64 */
-      revision: number
+      /**
+       * Format: int64
+       * @description Null for a shared path.
+       */
+      revision: number | null
     }
     PutObjectResponse: {
       /** @description The object's git blob id; for a chunk upload, the SHA-256 hex of its bytes. */
@@ -7677,8 +7698,11 @@ export interface components {
        * @description The encoding `hash` uses, 1 to 5 (docs/concepts/integrity.md). Versions 2 and 3 require `author_identity`.
        */
       hash_version: number
-      /** Format: int64 */
-      id: number
+      /**
+       * Format: int64
+       * @description The revision number; null for a version of a shared path, which `commit` names.
+       */
+      id: number | null
       /**
        * @description The content string this revision's `hash` covers, when it differs from `content`: revisions that predate blob
        *     ids, whose hash covers the SHA-256 hex of the bare content.
@@ -7990,13 +8014,16 @@ export interface components {
     }
     /** @description A path as of a commit: the revision the commit's ancestry gives it. `mode` is what `.pyn/pyn.toml` says at that commit. */
     SnapshotEntry: {
-      /** @description The content's git blob id at that revision. */
+      /** @description The content's git blob id as of the commit. */
       content: string
       file_mode: components['schemas']['FileMode']
       mode: components['schemas']['Mode']
       path: string
-      /** Format: int64 */
-      revision: number
+      /**
+       * Format: int64
+       * @description Null for a shared path.
+       */
+      revision: number | null
     }
     /** @description The whole repository as of one commit. */
     SnapshotPage: {
@@ -8088,9 +8115,9 @@ export interface components {
       path: string
       /**
        * Format: int64
-       * @description The stranded revision of the path.
+       * @description The stranded revision of the path; null for a version of a shared path, which `commit` names.
        */
-      revision: number
+      revision: number | null
     }
     SubmitPullReview: {
       /** @description Markdown; needed for `request_changes`, and for `comment` without line comments. */
@@ -8292,11 +8319,13 @@ export interface components {
       /** @description Who made the revision. */
       author: string
       branch: string
+      /** @description The commit the version belongs to; absent from a server that predates it. */
+      commit?: string
       /**
        * Format: int64
-       * @description The path's revision number on that branch.
+       * @description The path's revision number on that branch; null for a version of a shared path, which `commit` names.
        */
-      revision: number
+      revision: number | null
     }
     /** @enum {string} */
     UnverifiedReason: 'unsupported_format' | 'bad_signature' | 'unknown_key' | 'email_mismatch'
@@ -17367,7 +17396,7 @@ export interface operations {
           'application/json': components['schemas']['ChangesetResponse']
         }
       }
-      /** @description object_missing, invalid_path (also for a path no client can write; removing one is allowed), or invalid_request for an empty changeset, a repeated path or .pyn/pyn.toml */
+      /** @description object_missing, invalid_path (also for a path no client can write; removing one is allowed), or ambiguous_commit, or invalid_request for an empty changeset, a repeated path, .pyn/pyn.toml or a non-hex base_commit */
       400: {
         headers: {
           [name: string]: unknown
@@ -17376,7 +17405,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description branch_not_found, or path_not_found for a deletion of a path the branch does not have */
+      /** @description branch_not_found, commit_not_found for an unknown base_commit, or path_not_found for a deletion of a path the branch does not have */
       404: {
         headers: {
           [name: string]: unknown
@@ -17422,7 +17451,7 @@ export interface operations {
           'application/json': components['schemas']['Revision']
         }
       }
-      /** @description object_missing, invalid_path (also for a path no client can write), or invalid_rules for a malformed .pyn/pyn.toml */
+      /** @description object_missing, invalid_path (also for a path no client can write), invalid_rules for a malformed .pyn/pyn.toml, ambiguous_commit, or invalid_request for an empty or non-hex base_commit */
       400: {
         headers: {
           [name: string]: unknown
@@ -17440,7 +17469,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description branch_not_found */
+      /** @description branch_not_found, or commit_not_found for an unknown base_commit */
       404: {
         headers: {
           [name: string]: unknown

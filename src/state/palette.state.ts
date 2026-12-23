@@ -9,7 +9,6 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import type {
   CommandItem,
-  FileRow,
   OrgInfo,
   RecentItem,
   RepoInfo,
@@ -22,6 +21,7 @@ import { POLICY_PATH } from './policy.state'
 import { describeError } from './error.state'
 import { listPeople } from '../api/people'
 import { PEOPLE_SEARCH_MAX } from './people.state'
+import type { ListedFile } from '../types/lock.types'
 
 export const PALETTE_PEOPLE_MAX = 5
 export const PALETTE_FILES_MAX = 50
@@ -162,17 +162,17 @@ export function paletteItems(local: CommandItem[], text: string, people: Command
   return [...matched, ...people]
 }
 
-/** A locked path with no revision is not a file yet. */
-export function fileItems(rows: FileRow[], href: (path: string) => string): CommandItem[] {
-  return rows
-    .filter((f) => f.revision != null)
-    .map((f) => ({
-      id: `file:${f.path}`,
-      label: f.path,
-      group: 'Files',
-      href: href(f.path),
-      keywords: [f.path.slice(f.path.lastIndexOf('/') + 1)],
-    }))
+/** A path that is only locked is not a file yet; a shared file has no revision, only content. */
+export const isFile = (f: ListedFile) => f.content != null || f.revision != null
+
+export function fileItems(rows: ListedFile[], href: (path: string) => string): CommandItem[] {
+  return rows.filter(isFile).map((f) => ({
+    id: `file:${f.path}`,
+    label: f.path,
+    group: 'Files',
+    href: href(f.path),
+    keywords: [f.path.slice(f.path.lastIndexOf('/') + 1)],
+  }))
 }
 
 export function usePalette(opts: {

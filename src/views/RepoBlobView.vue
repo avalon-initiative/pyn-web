@@ -29,6 +29,7 @@ import { REFRESH_MS, useRefresh } from '../state/refresh.state'
 import { toggled } from '../state/file-tree.state'
 import { useFileSearch } from '../state/file-search.state'
 import { refreshLockCount } from '../state/top-bar.state'
+import { isFile } from '../state/palette.state'
 import { EDIT_POLICY, POLICY_PATH, ruleLine } from '../state/policy.state'
 import { unmergedText } from '../state/unmerged.state'
 import type { UnmergedChange } from '../types/lock.types'
@@ -95,10 +96,7 @@ const {
   error: filesError,
   search,
 } = useFileSearch(
-  async () =>
-    (await fetchFiles(target.value, branch.value))
-      .filter((f) => f.revision != null)
-      .map((f) => f.path),
+  async () => (await fetchFiles(target.value, branch.value)).filter(isFile).map((f) => f.path),
   [() => target.value.owner, () => target.value.name, branch],
 )
 // A tag or a commit is read-only: no locking, releasing or branching from the picker.
@@ -133,7 +131,7 @@ const lockLimit = computed(() =>
     `${repoPath(target.value, 'locks')}?view=mine`,
   ),
 )
-let loadedRevision: number | null = null
+let loadedCommit: string | null = null
 let rulePath: string | null = null
 
 async function bodyFor(p: string, e: TreeEntry, b?: string): Promise<FileBody> {
@@ -208,12 +206,12 @@ function refresh() {
       rulePath = p
       void loadRule(p)
     }
-    const revision = found.last_change?.id ?? null
-    if (body.value && revision === loadedRevision) return
+    const version = found.last_change?.commit ?? null
+    if (body.value && version === loadedCommit) return
     const next = await bodyFor(p, found, b)
     if (p !== path.value || b !== branch.value) return
     body.value = next
-    loadedRevision = revision
+    loadedCommit = version
   })
 }
 
@@ -234,7 +232,7 @@ watch([path, branch], () => {
   policyWarning.value = ''
   unmerged.value = []
   rulePath = null
-  loadedRevision = null
+  loadedCommit = null
   void poll.run()
 })
 
@@ -296,7 +294,7 @@ const from = computed(() => {
   const q = route.query.from
   return (Array.isArray(q) ? q[0] : q) || undefined
 })
-const head = ref<{ id: number; commit?: string | null; deleted?: boolean } | null>(null)
+const head = ref<{ id: number | null; commit?: string | null; deleted?: boolean } | null>(null)
 async function loadHead() {
   const p = path.value
   const b = from.value
@@ -341,18 +339,20 @@ const restorable = computed(
     canWrite(permissions.value.includes('restore'), frozen.value) &&
     pathMode.value === 'exclusive' &&
     !!entry.value?.last_change &&
-    !!head.value &&
+    entry.value.last_change.id != null &&
+    head.value?.id != null &&
     !head.value.deleted &&
     head.value.id !== entry.value.last_change.id,
 )
 const restore = () => {
   const id = entry.value?.last_change?.id
-  if (id === undefined || !head.value || !from.value) return
+  const current = head.value?.id
+  if (id == null || current == null || !from.value) return
   void restoring.restore({
     path: path.value,
     branch: from.value,
     revision: id,
-    head: { id: head.value.id, commit: head.value.commit },
+    head: { id: current, commit: head.value?.commit },
   })
 }
 const reloadRestore = async () => {
