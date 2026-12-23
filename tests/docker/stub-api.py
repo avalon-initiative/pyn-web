@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Stub pyn-server for the image smoke test. /readyz answers 503 while /tmp/unready exists, else 200; /healthz answers 200;
-everything else answers 404. Every reply names the stub in X-Stub and echoes the forwarded proto and host in its body.
+everything else answers 404. Every reply names the stub in X-Stub and echoes the forwarded proto, host and request id in its body.
 With STUB_CERT and STUB_KEY it speaks TLS on 8443 and echoes the SNI name; STUB_TLS12=1 limits it to TLS 1.2."""
 import json
 import os
@@ -21,6 +21,7 @@ class Handler(BaseHTTPRequestHandler):
             "stub": True,
             "proto": self.headers.get("X-Forwarded-Proto"),
             "host": self.headers.get("X-Forwarded-Host"),
+            "request_id": self.headers.get("X-Request-Id"),
             "sni": getattr(self.connection, "sni", None),
         }).encode()
         self.send_response(status)

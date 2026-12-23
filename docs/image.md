@@ -38,6 +38,7 @@ what it writes to: `/tmp` for nginx's temporary files, and `/etc/nginx/conf.d` (
 | `PYN_API_ALLOW_UNVERIFIED` | `false`                | Optional. `true` (or `on`, `yes`, `1`) stops checking the server's certificate, so anyone on the path to the server can read and change the traffic, passwords and tokens included. Other values as for `PYN_API_ALLOW_TLS12`.                                                                                                                                                                  |
 | `PYN_FONT_SET`             | `default`              | Optional. Font set of the app: `default` (Geist), `arcade` (Pixelify Sans headings) or `system` (no font download). Blank means the default; case is ignored. A malformed value falls back to the default with a start-up warning, an unknown id with a console warning in the browser.                                                                                                         |
 | `PYN_ICON_PACK_FILE`       | none                   | Optional. Path to a JSON file inside the container (mount it read-only) mapping icon names to SVG inner markup, Lucide-style element nodes or a Lucide icon object. Blank means the built-in icons, as does a file that is unreadable or not a JSON object (a start-up warning is printed). A name missing from the pack falls back to the bundled icons. Trusted input: it is drawn as markup. |
+| `PYN_LOG_FORMAT`           | `text`                 | Optional. `json` writes the access log as one JSON object per line on standard output ([Logs](#logs)); `text` or blank keeps the nginx default format. Case is ignored; any other value keeps `text` with a start-up warning.                                                                                                                                                                   |
 | `PYN_SUPPORT`              | `true`                 | Optional. `false` (or `off`, `no`, `0`) hides the footer's support button, which opens the pyn project's Ko-fi page. Blank means `true`; case is ignored; any other value keeps it shown with a start-up warning. The target is fixed.                                                                                                                                                          |
 | `PYN_BUILT_IN_PICTURES`    | `true`                 | Optional. `false` (or `off`, `no`, `0`) leaves the built-in sign-in pictures out, so only the ones in the picture folder are chosen from ([Your own sign-in pictures](sign-in-pictures.md)). Blank means `true`; case is ignored; any other value keeps them with a start-up warning.                                                                                                           |
 | `PYN_BEHIND_PROXY`         | `false`                | Optional. `true` (or `on`, `yes`, `1`) only when a trusted proxy sits in front of the container: its `X-Forwarded-Proto` and `X-Forwarded-Host` are then passed to the API. Otherwise the container is the edge and replaces both with the request's own scheme and `Host`. Blank means `false`; case is ignored; any other value keeps edge mode with a start-up warning.                      |
@@ -57,6 +58,47 @@ The font set, icon pack, support setting and built-in pictures setting are read 
 Every key is optional (`support` and `built_in_pictures` are booleans), and a missing, unreadable or invalid file leaves the defaults in place. The faces ship inside the app and are served from its own origin.
 
 There is nothing else to set. Several servers are a load balancer's job, not this container's.
+
+## Logs
+
+By default the container writes nginx's text access log, which holds the client address, the request line with its query
+string, the referrer and the user agent. Set `PYN_LOG_FORMAT=json` to collect the logs: each request is then one line, with
+the same field names as the server's [JSON logs](https://docs.pynlab.cloud/server/latest/configuration#log-fields).
+
+```json
+{
+  "timestamp": "2026-01-02T10:00:00+00:00",
+  "level": "INFO",
+  "target": "access",
+  "message": "request",
+  "request_id": "4f0c2f0f8a1e4d3b9c6a7e5d2b1f0a98",
+  "method": "GET",
+  "route": "/v1/",
+  "status": 200,
+  "latency_ms": 12,
+  "response_bytes": 512
+}
+```
+
+| Field            | Meaning                                                                                                                                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request_id`     | The id of the request (below)                                                                                                                                                                                                                    |
+| `method`         | HTTP method                                                                                                                                                                                                                                      |
+| `route`          | The part of the site that answered: `/v1/`, `/openapi.json`, `/healthz`, `/readyz`, `/config.json`, `/sign-in-pictures/`, `/assets/` or `/` (the app). Never the path or query; the server's line with the same `request_id` names the API route |
+| `status`         | HTTP status code                                                                                                                                                                                                                                 |
+| `latency_ms`     | Milliseconds until the last byte was sent, so longer than the server's for a streamed or slow download                                                                                                                                           |
+| `response_bytes` | Response body bytes sent                                                                                                                                                                                                                         |
+
+No client address, user agent, referrer, credentials, path or query is written, and `/healthz` and `/readyz` are not logged.
+In `json` mode nginx's own error lines on standard error are also limited to critical ones, because they are plain text
+with the client address, request line and referrer. The reason for a 502 (an unreachable server, a rejected certificate)
+is then not written: switch to `text` to see it. The start-up messages stay plain text.
+
+### Request ids
+
+In both formats the container sends `X-Request-Id` to the API. A client's own value is used when it is 1 to 128 visible
+ASCII characters (no spaces or control characters), as the server requires; otherwise the container generates a 32
+character hex id. The server logs it and returns it in the response header.
 
 ## Serving TLS from a mounted certificate
 
@@ -85,7 +127,7 @@ docker run ... \
 When `PYN_API_URL` is `https://`, the container sends the host name from it (SNI), requires TLS 1.3 and checks that the
 server's certificate is signed by a public authority and names that host (an IP address must be listed in the certificate
 as an IP address). Otherwise `/v1`, `/openapi.json`, `/healthz` and `/readyz` answer 502, and the container log names a
-rejected certificate. `/nginx-health` still answers, so the container stays healthy. A plain `http://` address, as in the
+rejected certificate (in the default `text` [log format](#logs)). `/nginx-health` still answers, so the container stays healthy. A plain `http://` address, as in the
 released full-stack Compose file and the Helm chart's default, is not affected.
 
 ### Upgrading an install with a private authority
@@ -163,4 +205,4 @@ a stub API (`tests/docker/stub-api.py`): the app and its fallback, the headers, 
 (`scripts/check-headers.sh`), and HSTS sent only for a request a trusted proxy reports as HTTPS. The same job then runs
 `tests/docker/smoke-upstream-tls.sh` against TLS stubs: an unknown authority, a wrong name and TLS 1.2 are refused, the CA
 file and the opt-outs work, and the name is sent as SNI. `tests/docker/smoke-pictures.sh` mounts a folder of pictures and checks the listing (no dot files, no paths), the type, `nosniff` and policy of a picture, and that other files and links out of the folder are not served. `tests/docker/smoke-listen-tls.sh` mounts a certificate and checks TLS 1.3 on 8443
-(TLS 1.2 refused), plain 8080 unchanged, no listener without a certificate, and a stop on an unreadable key.
+(TLS 1.2 refused), plain 8080 unchanged, no listener without a certificate, and a stop on an unreadable key. `tests/docker/smoke-logs.sh` checks the JSON access log, the request id reaching the API, and that hostile ids and query strings stay out of the logs.
