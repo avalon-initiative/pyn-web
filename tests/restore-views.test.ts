@@ -21,14 +21,18 @@ const rev = (id: number, path: string, commit: string) => ({
 afterEach(() => vi.unstubAllGlobals())
 
 describe('restore in history', () => {
-  async function open(permissions: string[], url = '/alice/game/history') {
+  async function open(
+    permissions: string[],
+    url = '/alice/game/history',
+    revisions: object[] = [rev(5, 'a.bin', 'c5'), rev(4, 'b.txt', 'c4'), rev(2, 'a.bin', 'c2')],
+  ) {
     const calls: { url: string; method?: string; body?: string }[] = []
     stubFetch((u: string, init?: RequestInit) => {
       calls.push({ url: u, method: init?.method, body: init?.body as string | undefined })
       if (u.includes('/history/authors')) return json({ authors: [] })
       if (u.includes('/history'))
         return json({
-          revisions: [rev(5, 'a.bin', 'c5'), rev(4, 'b.txt', 'c4'), rev(2, 'a.bin', 'c2')],
+          revisions,
           next_cursor: null,
           ref: { kind: 'branch', name: 'main' },
         })
@@ -85,6 +89,19 @@ describe('restore in history', () => {
       confirm: 'a.bin@r5',
     })
     expect(reloadLocks).toHaveBeenCalled()
+  })
+
+  it('links each version without a number to its own commit', async () => {
+    const rows = [
+      { ...rev(0, 'b.txt', 'c9'), id: null, deleted: true },
+      { ...rev(0, 'b.txt', 'c8'), id: null },
+    ]
+    const { w } = await open(['read'], '/alice/game/history?path=b.txt', rows)
+    const history = w.findComponent(PynHistory)
+    const hrefs = history.props('revisions').map((r) => history.props('browseHref')!(r))
+    expect(hrefs[0]).toContain('c9')
+    expect(hrefs[1]).toContain('c8')
+    expect(hrefs[1]).toContain('b.txt')
   })
 
   it('offers nothing without the restore permission', async () => {
