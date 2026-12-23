@@ -99,19 +99,20 @@ const savingAbout = useAction()
 watch(aboutEditing, (open) => {
   if (open) savingAbout.error.value = ''
 })
-let readmeRevision: number | null = null
+let readmeKey: string | null = null
 
-/** Reloads the README only when its revision changed; one that is not text shows nothing. */
+/** Reloads the README only when its path or commit changed; one that is not text shows nothing. */
 async function loadReadme(entries: TreeEntry[], p: string) {
   const b = branch.value
   const found = readmeEntry(entries)
-  const revision = found?.last_change?.id ?? null
-  if (!found || revision === null) {
+  const commit = found?.last_change?.commit
+  if (!found || !commit) {
     readme.value = null
-    readmeRevision = null
+    readmeKey = null
     return
   }
-  if (revision === readmeRevision) return
+  const key = `${found.path}@${commit}`
+  if (key === readmeKey) return
   const body = fileBody(
     found.path,
     await fetchContent(target.value, found.path, VIEW_LIMIT, undefined, b),
@@ -121,7 +122,7 @@ async function loadReadme(entries: TreeEntry[], p: string) {
     body.kind === 'markdown' || body.kind === 'code'
       ? { name: found.name, path: found.path, text: body.text }
       : null
-  readmeRevision = revision
+  readmeKey = key
 }
 
 function refresh() {
@@ -148,7 +149,7 @@ function refresh() {
       if (!(e instanceof ApiError && e.code === 'path_not_found')) throw e
       listing.value = null
       readme.value = null
-      readmeRevision = null
+      readmeKey = null
       missing.value = true
       summary.value = await fetchSummary(target.value, undefined, b)
     }
@@ -160,7 +161,7 @@ const poll = useRefresh(refresh, { every: REFRESH_MS })
 watch([path, branch], () => {
   listing.value = null
   readme.value = null
-  readmeRevision = null
+  readmeKey = null
   void poll.run()
 })
 

@@ -80,7 +80,8 @@ const restorable = (rev: Revision) => {
     canWrite(permissions.value.includes('restore'), frozen.value) &&
     unfiltered.value &&
     modes.value[rev.path] === 'exclusive' &&
-    !!head &&
+    rev.id != null &&
+    head?.id != null &&
     !head.deleted &&
     head.id !== rev.id &&
     !revisions.value.find((r) => r.id === rev.id && r.path === rev.path)?.deleted
@@ -89,7 +90,7 @@ const restorable = (rev: Revision) => {
 const restoreLock = (rev: Revision) => locks.value?.find((l) => l.path === rev.path) ?? null
 const restore = (rev: Revision) => {
   const head = headOf(rev.path)
-  if (head)
+  if (head?.id != null && rev.id != null)
     void restoring.restore({
       path: rev.path,
       branch: branch.value,
@@ -201,7 +202,10 @@ const viewedBranch = computed(() =>
 
 // A commit id never moves, unlike the branch or tag in view.
 function browseHref(row: Revision) {
-  const rev = revisions.value.find((r) => r.id === row.id && r.path === row.path)
+  // Versions without a revision number are told apart by commit.
+  const rev = revisions.value.find(
+    (r) => r.path === row.path && (row.id != null ? r.id === row.id : r.commit === row.commit),
+  )
   if (!rev) return ''
   if (!path.value) return treePath(target.value, '', rev.commit)
   if (rev.deleted) return treePath(target.value, parentOf(path.value), rev.commit)
