@@ -21,7 +21,7 @@ import type { ActivePolicy, Branch, RepoDetails, UpdateRepoRequest } from '../ty
 import type { Registered } from '../types/auth.types'
 import { entryAt, parentOf } from '@avalon-initiative/pyn-common-ui'
 import { ApiError } from './client'
-import { lastChange, shownAll, shownCommit, subjectsById } from './commit-subjects'
+import { baseCommitOf, lastChange, shownAll, shownCommit, subjectsById } from './commit-subjects'
 import { api, binaryBody, call, postOnUnload } from './http'
 import { agentNames, callNamed } from './lock-agents'
 import { everyPage } from './paging'
@@ -288,12 +288,12 @@ export const checkout = async (
     ),
   )
 
-/** The newest commit that changed `path` on `branch`, or null when the path does not exist there. */
-async function newestCommit(r: RepoRef, path: string, branch?: string) {
+/** The base of a copy of `path` on `branch`, or null when the path does not exist there. */
+async function currentBase(r: RepoRef, path: string, branch?: string) {
   try {
     const listing = await fetchTree(r, parentOf(path), branch)
     const hit = entryAt(listing.entries, path)
-    return hit?.kind === 'folder' ? null : (hit?.last_change?.commit ?? null)
+    return !hit || hit.kind === 'folder' ? null : baseCommitOf(hit)
   } catch (e) {
     if (e instanceof ApiError && e.code === 'path_not_found') return null
     throw e
@@ -302,14 +302,13 @@ async function newestCommit(r: RepoRef, path: string, branch?: string) {
 
 /**
  * Takes `path` from one of the caller's own agents that holds it. The base is `base` when given (null for
- * a path that does not exist yet), else the path's newest commit on `branch`.
+ * a path that does not exist yet), else the one the path has on `branch`.
  */
 export const takeOver = async (
   r: RepoRef,
   path: string,
   { base, branch }: { base?: string | null; branch?: string } = {},
-) =>
-  checkout(r, path, base === undefined ? await newestCommit(r, path, branch) : base, branch, true)
+) => checkout(r, path, base === undefined ? await currentBase(r, path, branch) : base, branch, true)
 
 export const releaseLock = (r: RepoRef, path: string) =>
   call<void>(api.POST('/v1/repos/{owner}/{name}/release', { ...at(r), body: { path } }))
