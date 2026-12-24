@@ -3,6 +3,7 @@
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
+import { versionOf } from '../api/commit-subjects'
 import {
   checkout,
   fetchContent,
@@ -191,9 +192,9 @@ function refresh() {
         return
       }
       found = hit ?? undefined
-      const last = tree.entries.find((e) => e === hit)?.last_change
-      commit = last?.commit
-      modeBits = last?.file_mode
+      const own = tree.entries.find((e) => e === hit)
+      commit = own?.last_change?.commit
+      modeBits = own?.file_mode ?? own?.last_change?.file_mode
     } catch (e) {
       if (viewing?.fail(e)) return
       if (!(e instanceof ApiError && e.code === 'path_not_found')) throw e
@@ -208,7 +209,7 @@ function refresh() {
       rulePath = p
       void loadRule(p)
     }
-    const version = found.last_change?.commit ?? null
+    const version = versionOf(found)
     if (body.value && version === loadedCommit) return
     const next = await bodyFor(p, found, b)
     if (p !== path.value || b !== branch.value) return

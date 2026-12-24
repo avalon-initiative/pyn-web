@@ -16,6 +16,7 @@ import {
 import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
+import { baseCommitOf } from '../api/commit-subjects'
 import { createPull, getReviewRule } from '../api/pulls'
 import {
   checkin,
@@ -68,15 +69,19 @@ function start() {
           const kind = listing.ref?.kind
           const hit = entryAt(listing.entries, p)
           if (hit?.kind === 'folder') return { kind, folder: true, file: null }
-          const last = listing.entries.find((e) => e.path === p)?.last_change
-          if (!hit || !last?.file_mode) return { kind, file: null }
+          const own = listing.entries.find((e) => e.path === p)
+          const fileMode = own?.file_mode ?? own?.last_change?.file_mode
+          const commit = own ? baseCommitOf(own) : null
+          if (!own || !fileMode || !commit) return { kind, file: null }
+          const last = own.last_change
           return {
             kind,
             file: {
-              revision: last.id,
-              commit: last.commit,
-              fileMode: last.file_mode,
-              mode: hit.mode === 'exclusive' ? 'exclusive' : 'shared',
+              // A revision of an older commit does not name what the file holds now.
+              revision: last?.commit === commit ? last.id : null,
+              commit,
+              fileMode,
+              mode: own.mode === 'exclusive' ? 'exclusive' : 'shared',
             },
           }
         } catch (e) {

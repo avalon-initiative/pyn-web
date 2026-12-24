@@ -2,6 +2,7 @@
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '../api/client'
+import { versionOf } from '../api/commit-subjects'
 import {
   archiveHref,
   fetchContent,
@@ -105,13 +106,13 @@ let readmeKey: string | null = null
 async function loadReadme(entries: TreeEntry[], p: string) {
   const b = branch.value
   const found = readmeEntry(entries)
-  const commit = found?.last_change?.commit
-  if (!found || !commit) {
+  const version = found && versionOf(found)
+  if (!found || !version) {
     readme.value = null
     readmeKey = null
     return
   }
-  const key = `${found.path}@${commit}`
+  const key = `${found.path}@${version}`
   if (key === readmeKey) return
   const body = fileBody(
     found.path,

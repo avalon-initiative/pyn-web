@@ -11,6 +11,7 @@ import { mountApp } from './helpers/app'
 import { json, refuse, stubFetch } from './helpers/http'
 
 const COMMIT = 'c'.repeat(40)
+const LATER = 'd'.repeat(40)
 const FUTURE = '2099-01-01T00:00:00Z'
 const REPO = '/v1/repos/acme/game'
 const ALL = ['read', 'checkin', 'lock']
@@ -24,6 +25,8 @@ interface Server {
   fileMode: string
   files: string[]
   revision: number | null
+  /** The tree entry's own fields, when the server sends them. */
+  entry: { file_mode?: string; last_commit?: string }
   bytes: Uint8Array
   locks: Record<string, unknown>[]
   approvals: number
@@ -42,6 +45,7 @@ function server(over: Partial<Server> = {}) {
     fileMode: '100644',
     files: ['a.txt'],
     revision: 7,
+    entry: {},
     bytes: text('one\n'),
     locks: [],
     approvals: 0,
@@ -56,6 +60,7 @@ function server(over: Partial<Server> = {}) {
     path,
     kind: 'file',
     mode: s.mode,
+    ...s.entry,
     last_change: {
       id: s.revision,
       path,
@@ -580,6 +585,28 @@ describe('committing to the branch', () => {
     const body = e.sent('POST', 'checkin')[0].body
     expect(body).toMatchObject({ base_commit: COMMIT })
     expect(body).not.toHaveProperty('base_revision')
+  })
+
+  it('bases a shared file on its last commit when the revision is older', async () => {
+    const e = await open({ entry: { last_commit: LATER, file_mode: '100755' } })
+    expect(e.sent('GET', 'content')[0].query).toBe(`path=a.txt&ref=${LATER}`)
+    await e.type('two\n')
+    await e.commit('branch', 'ann-patch-1')
+    expect(e.sent('POST', 'branches')[0].body).toMatchObject({ start: LATER })
+    const body = e.sent('POST', 'checkin')[0].body
+    expect(body).toMatchObject({ base_commit: LATER, file_mode: '100755' })
+    expect(body).not.toHaveProperty('base_revision')
+  })
+
+  it("keeps an exclusive file on its revision's commit", async () => {
+    const e = await open({ mode: 'exclusive', entry: { last_commit: LATER } })
+    expect(e.sent('GET', 'content')[0].query).toBe('path=a.txt&revision=7')
+    expect(e.sent('POST', 'checkout')[0].body).toMatchObject({ base_commit: COMMIT })
+    await e.type('two\n')
+    await e.commit()
+    const body = e.sent('POST', 'checkin')[0].body
+    expect(body).toMatchObject({ base_revision: 7 })
+    expect(body).not.toHaveProperty('base_commit')
   })
 
   it('commits on the branch the file was opened on', async () => {
