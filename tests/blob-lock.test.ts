@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createMemoryHistory } from 'vue-router'
+import { takeOver } from '../src/api/repos'
 import { makeRouter } from '../src/router'
 import { repoKey, sessionKey } from '../src/state/context.state'
 import { resetTopBar, useTopBar } from '../src/state/top-bar.state'
@@ -38,6 +39,7 @@ async function open(
     locks?: unknown[] | null
     live?: unknown[]
     tag?: boolean
+    entry?: unknown
     releaseReply?: () => Promise<Response>
     renewReply?: () => Promise<Response>
   } = {},
@@ -45,7 +47,7 @@ async function open(
   const calls: { url: string; body?: string }[] = []
   stubFetch((url: string, init?: RequestInit) => {
     calls.push({ url, body: init?.body as string | undefined })
-    if (url.includes('/tree')) return json({ path: '', entries: [entry] })
+    if (url.includes('/tree')) return json({ path: '', entries: [shared.entry ?? entry] })
     if (url.includes('/policy')) return json({ paths: [] })
     if (url.includes('/content')) return Promise.resolve(new Response(new Uint8Array([1])))
     if (url.endsWith('/checkout')) return lockReply()
@@ -111,6 +113,32 @@ describe('file view locking', () => {
     await flushPromises()
     const post = calls.find((c) => c.url.endsWith('/checkout'))
     expect(JSON.parse(post!.body!)).toMatchObject({ path: 'a.bin', take_over: true })
+  })
+
+  const unnumbered = { ...entry, last_change: undefined, last_commit: 'd'.repeat(40) }
+
+  it('bases a lock on the last commit of a file with no revision', async () => {
+    const { w, calls } = await open(['read', 'lock'], false, undefined, undefined, {
+      entry: unnumbered,
+    })
+    w.findComponent(PynFileView).vm.$emit('lock')
+    await flushPromises()
+    const post = calls.find((c) => c.url.endsWith('/checkout'))
+    expect(JSON.parse(post!.body!)).toEqual({ path: 'a.bin', base_commit: 'd'.repeat(40) })
+  })
+
+  it.each([
+    ['its revision', { ...entry, last_commit: 'd'.repeat(40) }, 'a'.repeat(40)],
+    ['the last commit when it has no revision', unnumbered, 'd'.repeat(40)],
+  ])('takes over from the own agent with a base from %s', async (_, held, base) => {
+    let body: unknown
+    stubFetch((url: string, init?: RequestInit) => {
+      if (url.includes('/tree')) return json({ path: '', entries: [held] })
+      body = JSON.parse(init!.body as string)
+      return json({ path: 'a.bin', owner: 'alice' })
+    })
+    await takeOver({ owner: 'acme', name: 'game' }, 'a.bin')
+    expect(body).toEqual({ path: 'a.bin', base_commit: base, take_over: true })
   })
 
   it('locks on the viewed branch', async () => {

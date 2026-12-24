@@ -3,7 +3,7 @@
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
-import { versionOf } from '../api/commit-subjects'
+import { baseCommitOf, versionOf } from '../api/commit-subjects'
 import {
   checkout,
   fetchContent,
@@ -193,7 +193,7 @@ function refresh() {
       }
       found = hit ?? undefined
       const own = tree.entries.find((e) => e === hit)
-      commit = own?.last_change?.commit
+      commit = (own && baseCommitOf(own)) ?? undefined
       modeBits = own?.file_mode ?? own?.last_change?.file_mode
     } catch (e) {
       if (viewing?.fail(e)) return
