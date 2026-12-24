@@ -195,6 +195,25 @@ describe('file view refresh', () => {
     expect(policies(calls)).toHaveLength(1)
   })
 
+  it('rereads a shared file whose last commit moved without a new revision', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    let last = 'a'.repeat(40)
+    const { calls } = await open('/acme/game/blob/src/a.ts', ['read'], (u) =>
+      u.includes('/tree')
+        ? json({ path: 'src', entries: [{ ...file('src/a.ts'), last_commit: last }] })
+        : undefined,
+    )
+    const reads = () => calls.filter((c) => c.url.includes('/content')).length
+    expect(reads()).toBe(1)
+    await vi.advanceTimersByTimeAsync(REFRESH_MS)
+    await flushPromises()
+    expect(reads()).toBe(1)
+    last = 'd'.repeat(40)
+    await vi.advanceTimersByTimeAsync(REFRESH_MS)
+    await flushPromises()
+    expect(reads()).toBe(2)
+  })
+
   it('makes no request while the tab is hidden', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const { calls } = await open('/acme/game/blob/src/a.ts')

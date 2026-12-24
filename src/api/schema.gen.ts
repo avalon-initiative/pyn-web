@@ -8237,6 +8237,7 @@ export interface components {
       uri: string
     }
     TreeEntry: {
+      file_mode?: components['schemas']['FileMode'] | null
       kind: components['schemas']['TreeEntryKind']
       last_change?: components['schemas']['Revision'] | null
       /**
@@ -22163,7 +22164,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description path_not_found for a path without revisions */
+      /** @description path_not_found for a path with no revisions that no branch head holds */
       404: {
         headers: {
           [name: string]: unknown

@@ -24,7 +24,7 @@ export type LastChange = Pick<ShownRevision, 'id' | 'path' | 'author' | 'message
   Partial<ShownRevision>
 
 /** The revision when it is the last commit's or none is named; else that commit's text, with the `rN` and no signature.
- *  `commit` stays the revision's: it is the base a lock or an edit starts from. */
+ *  `commit` stays the revision's: it is the base a lock starts from. */
 export function lastChange(
   entry: Pick<Schemas['TreeEntry'], 'path' | 'last_change' | 'last_commit'>,
   commits: Map<string, Subject>,
@@ -43,6 +43,21 @@ export function lastChange(
     created_at: commit.created_at,
   }
 }
+
+type Changed = { last_change?: { commit?: string | null } | null; last_commit?: string | null }
+
+/** The commit a copy of a file is based on: a shared one's last commit, an exclusive one's revision. */
+export function baseCommitOf(entry: Changed & { mode: Schemas['TreeMode'] }): string | null {
+  const revision = entry.last_change?.commit
+  const last = entry.last_commit
+  return (entry.mode === 'exclusive' ? (revision ?? last) : (last ?? revision)) ?? null
+}
+
+/** Changes when either the revision or the last commit does: what a shown file is cached under. */
+export const versionOf = (entry: Changed): string | null =>
+  entry.last_change || entry.last_commit
+    ? `${entry.last_change?.commit ?? ''}:${entry.last_commit ?? ''}`
+    : null
 
 export const subjectsById = (commits: Subject[] | undefined) =>
   new Map((commits ?? []).map((c) => [c.id, c]))
