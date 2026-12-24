@@ -201,7 +201,9 @@ describe('what the client can change', () => {
   })
 
   it('uses no request header other than the CSRF token', () => {
-    for (const [p, text] of sources) {
+    for (const [p, source] of sources) {
+      // Reading a header off a response sends nothing.
+      const text = source.replace(/\bres\.headers\.get\([^)]*\)/g, '')
       const names = [...text.matchAll(/['"](X-[A-Za-z-]+|Authorization)['"]/g)].map((m) => m[1])
       expect(
         names.filter((n) => n !== 'X-Pyn-CSRF'),

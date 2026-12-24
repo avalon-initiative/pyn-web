@@ -54,6 +54,11 @@ to them and to the getting-started guide.
 An account with no repositories and no organizations sees a card for creating the first repository in place of the
 lock and activity cards, with the announcements beside it.
 
+## When the server fails
+
+An error caused by a fault on the server (not one about what you asked for) ends with a **Reference ID**. Copy it into
+your report: the administrator can find the request with it in the server's logs.
+
 ## The footer
 
 Outside a repository, a one-line bar at the bottom of the page links to the documentation and the contact page, and

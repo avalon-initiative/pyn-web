@@ -6,6 +6,12 @@ import { reportEnrolmentRequired } from '../state/two-factor.state'
 import { ApiError } from './client'
 import type { paths } from './schema.gen'
 
+// The server's id for this request, the one in its logs; anything but short visible ASCII is dropped.
+function requestId(res: Response): string | undefined {
+  const id = res.headers.get('X-Request-Id')
+  return id && /^[!-~]{1,128}$/.test(id) ? id : undefined
+}
+
 /** The `ApiError` for a non-2xx response, from the server's error body when it has one. */
 export async function failure(res: Response): Promise<ApiError> {
   const err = await res
@@ -25,6 +31,7 @@ export async function failure(res: Response): Promise<ApiError> {
     blockers,
     err.pull_request ?? undefined,
     err.methods ?? undefined,
+    requestId(res),
   )
 }
 

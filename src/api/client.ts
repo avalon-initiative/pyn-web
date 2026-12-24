@@ -9,6 +9,7 @@ export class ApiError extends Error {
     readonly blockers?: { repos: string[]; orgs: string[] },
     readonly pullRequest?: number,
     readonly methods?: SecondFactorMethod[],
+    readonly requestId?: string,
   ) {
     super(message)
   }
