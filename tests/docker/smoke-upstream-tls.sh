@@ -58,7 +58,7 @@ refused() {
   for path in /v1/ /healthz /readyz /openapi.json; do
     test "$(status "$path")" = 502
   done
-  if test $# -gt 0; then docker logs tls-web 2>&1 | grep -q "$1"; fi
+  if test $# -gt 0; then grep -q "$1" <<<"$(docker logs tls-web 2>&1)"; fi
 }
 
 # the stub's own answers: it was reached, and was sent the name from PYN_API_URL
@@ -90,5 +90,5 @@ if timeout 30 docker run --name tls-web --network "$network" -e PYN_API_URL=http
   echo 'the container started without its CA file' >&2
   exit 1
 fi
-docker logs tls-web 2>&1 | grep -q 'cannot read PYN_API_CA_FILE'
+grep -q 'cannot read PYN_API_CA_FILE' <<<"$(docker logs tls-web 2>&1)"
 docker rm -f tls-web tls-api tls-api12 >/dev/null
