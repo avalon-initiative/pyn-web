@@ -92,8 +92,15 @@ export function describeSignInError(e: unknown, t: Translate = translate): strin
   return describeError(e, t)
 }
 
-/** The message for an error: by its code, else the server's own text. */
+/** The message for an error; a server fault (5xx) adds the id that finds it in the server's logs. */
 export function describeError(e: unknown, t: Translate = translate): string {
+  const message = errorText(e, t)
+  if (!(e instanceof ApiError) || e.status < 500 || !e.requestId) return message
+  return t('errors.withReference', { message, id: e.requestId })
+}
+
+// By the error's code, else the server's own text.
+function errorText(e: unknown, t: Translate): string {
   if (e instanceof ApiError && e.code === 'too_many_attempts')
     return t('errors.tooManyAttempts', { wait: formatWait(e.retryAfter) })
   if (e instanceof ApiError && e.code === 'reserved_name') return reservedName(e, t)

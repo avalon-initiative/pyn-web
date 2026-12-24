@@ -66,6 +66,7 @@
   "wrongCredentials": "Wrong user name or password.",
   "tooManyAttempts": "Too many attempts. Try again in {wait}.",
   "unreachable": "Could not reach pyn-server: {reason}",
+  "withReference": "{message} (Reference ID: {id})",
   "passkeyGeneric": "The passkey could not be verified. Try again, or use another passkey.",
   "passkeyNotRegistered": "This passkey is not registered here, or it was registered before a fix; remove it and add it again.",
   "passkeyAddress": "The address in the browser does not match the server's public address.",
