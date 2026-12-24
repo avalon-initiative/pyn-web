@@ -23,7 +23,8 @@ export function shown(rev: Revision, commits: Map<string, Subject>): ShownRevisi
 export type LastChange = Pick<ShownRevision, 'id' | 'path' | 'author' | 'message' | 'created_at'> &
   Partial<ShownRevision>
 
-/** The revision when it is the last commit's or none is named; else that commit, keeping the `rN` and no signature. */
+/** The revision when it is the last commit's or none is named; else that commit's text, with the `rN` and no signature.
+ *  `commit` stays the revision's: it is the base a lock or an edit starts from. */
 export function lastChange(
   entry: Pick<Schemas['TreeEntry'], 'path' | 'last_change' | 'last_commit'>,
   commits: Map<string, Subject>,
@@ -36,7 +37,7 @@ export function lastChange(
     path: rev?.path ?? entry.path,
     mode: rev?.mode,
     file_mode: rev?.file_mode,
-    commit: commit.id,
+    commit: rev?.commit ?? commit.id,
     author: commit.author.name,
     message: commit.subject,
     created_at: commit.created_at,
