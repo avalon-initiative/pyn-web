@@ -38,7 +38,7 @@ what it writes to: `/tmp` for nginx's temporary files, and `/etc/nginx/conf.d` (
 | `PYN_API_ALLOW_UNVERIFIED` | `false`                | Optional. `true` (or `on`, `yes`, `1`) stops checking the server's certificate, so anyone on the path to the server can read and change the traffic, passwords and tokens included. Other values as for `PYN_API_ALLOW_TLS12`.                                                                                                                                                                  |
 | `PYN_FONT_SET`             | `default`              | Optional. Font set of the app: `default` (Geist), `arcade` (Pixelify Sans headings) or `system` (no font download). Blank means the default; case is ignored. A malformed value falls back to the default with a start-up warning, an unknown id with a console warning in the browser.                                                                                                         |
 | `PYN_ICON_PACK_FILE`       | none                   | Optional. Path to a JSON file inside the container (mount it read-only) mapping icon names to SVG inner markup, Lucide-style element nodes or a Lucide icon object. Blank means the built-in icons, as does a file that is unreadable or not a JSON object (a start-up warning is printed). A name missing from the pack falls back to the bundled icons. Trusted input: it is drawn as markup. |
-| `PYN_LOG_FORMAT`           | `text`                 | Optional. `json` writes the access log as one JSON object per line on standard output ([Logs](#logs)); `text` or blank keeps the nginx default format. Case is ignored; any other value keeps `text` with a start-up warning.                                                                                                                                                                   |
+| `PYN_LOG_FORMAT`           | `text`                 | Optional. `json` writes the access log as one JSON object per line on standard output ([Logs](#logs)); `text` or blank keeps a text log without query strings and referrers. Case is ignored; any other value keeps `text` with a start-up warning.                                                                                                                                             |
 | `PYN_SUPPORT`              | `true`                 | Optional. `false` (or `off`, `no`, `0`) hides the footer's support button, which opens the pyn project's Ko-fi page. Blank means `true`; case is ignored; any other value keeps it shown with a start-up warning. The target is fixed.                                                                                                                                                          |
 | `PYN_BUILT_IN_PICTURES`    | `true`                 | Optional. `false` (or `off`, `no`, `0`) leaves the built-in sign-in pictures out, so only the ones in the picture folder are chosen from ([Your own sign-in pictures](sign-in-pictures.md)). Blank means `true`; case is ignored; any other value keeps them with a start-up warning.                                                                                                           |
 | `PYN_BEHIND_PROXY`         | `false`                | Optional. `true` (or `on`, `yes`, `1`) only when a trusted proxy sits in front of the container: its `X-Forwarded-Proto` and `X-Forwarded-Host` are then passed to the API. Otherwise the container is the edge and replaces both with the request's own scheme and `Host`. Blank means `false`; case is ignored; any other value keeps edge mode with a start-up warning.                      |
@@ -61,8 +61,12 @@ There is nothing else to set. Several servers are a load balancer's job, not thi
 
 ## Logs
 
-By default the container writes nginx's text access log, which holds the client address, the request line with its query
-string, the referrer and the user agent. Set `PYN_LOG_FORMAT=json` to collect the logs: each request is then one line, with
+By default the container writes a text access log in nginx's combined shape: the client address, time, method, path,
+status, size, user agent and `X-Forwarded-For`. The query string, referrer and basic-auth user name are left out, because sign-in, password
+reset, email verification and invitation links and requests can carry secrets there; `-` stands in their place. nginx's
+error lines, on standard error, have the referrer removed and each query string replaced by `?-`. They keep the client
+address and path. A proxy or load balancer in front of the container keeps its own logs, and logs written by earlier
+releases may hold these secrets. Set `PYN_LOG_FORMAT=json` to collect the logs: each request is then one line, with
 the same field names as the server's [JSON logs](https://docs.pynlab.cloud/server/latest/configuration#log-fields).
 
 ```json
@@ -89,9 +93,9 @@ the same field names as the server's [JSON logs](https://docs.pynlab.cloud/serve
 | `latency_ms`     | Milliseconds until the last byte was sent, so longer than the server's for a streamed or slow download                                                                                                                                           |
 | `response_bytes` | Response body bytes sent                                                                                                                                                                                                                         |
 
-No client address, user agent, referrer, credentials, path or query is written, and `/healthz` and `/readyz` are not logged.
-In `json` mode nginx's own error lines on standard error are also limited to critical ones, because they are plain text
-with the client address, request line and referrer. The reason for a 502 (an unreachable server, a rejected certificate)
+The JSON lines hold no client address, user agent, referrer, credentials, path or query, and `/healthz` and `/readyz` are
+not logged. In `json` mode nginx's own error lines on standard error are also limited to critical ones, because they are
+plain text with the client address and path. The reason for a 502 (an unreachable server, a rejected certificate)
 is then not written: switch to `text` to see it. The start-up messages stay plain text.
 
 ### Request ids
@@ -205,4 +209,4 @@ a stub API (`tests/docker/stub-api.py`): the app and its fallback, the headers, 
 (`scripts/check-headers.sh`), and HSTS sent only for a request a trusted proxy reports as HTTPS. The same job then runs
 `tests/docker/smoke-upstream-tls.sh` against TLS stubs: an unknown authority, a wrong name and TLS 1.2 are refused, the CA
 file and the opt-outs work, and the name is sent as SNI. `tests/docker/smoke-pictures.sh` mounts a folder of pictures and checks the listing (no dot files, no paths), the type, `nosniff` and policy of a picture, and that other files and links out of the folder are not served. `tests/docker/smoke-listen-tls.sh` mounts a certificate and checks TLS 1.3 on 8443
-(TLS 1.2 refused), plain 8080 unchanged, no listener without a certificate, and a stop on an unreadable key. `tests/docker/smoke-logs.sh` checks the JSON access log, the request id reaching the API, and that hostile ids and query strings stay out of the logs.
+(TLS 1.2 refused), plain 8080 unchanged, no listener without a certificate, and a stop on an unreadable key. `tests/docker/smoke-logs.sh` checks the JSON access log, the request id reaching the API, that hostile ids and query strings stay out of the logs, and that the text access and error lines hold no query, referrer or user name.

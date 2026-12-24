@@ -28,6 +28,7 @@ COPY --chmod=0755 docker/entrypoint/23-pyn-web-upstream-tls.sh /docker-entrypoin
 COPY --chmod=0755 docker/entrypoint/24-pyn-web-forwarded.sh /docker-entrypoint.d/24-pyn-web-forwarded.sh
 COPY --chmod=0755 docker/entrypoint/25-pyn-web-config.sh /docker-entrypoint.d/25-pyn-web-config.sh
 COPY --chmod=0755 docker/entrypoint/26-pyn-web-log.sh /docker-entrypoint.d/26-pyn-web-log.sh
+COPY --chmod=0755 docker/entrypoint/27-pyn-web-log-redact.sh /docker-entrypoint.d/27-pyn-web-log-redact.sh
 COPY docker/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 # Empty by default: mount a folder of pictures here (docs/sign-in-pictures.md)
 COPY docker/sign-in-pictures/ /usr/share/pyn/sign-in-pictures/

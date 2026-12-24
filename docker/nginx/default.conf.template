@@ -41,13 +41,21 @@ log_format pyn_json escape=json '{"timestamp":"$time_iso8601","level":"INFO","ta
     '"request_id":"$pyn_request_id","method":"$request_method","route":"$pyn_route",'
     '"status":$pyn_status,"latency_ms":$pyn_latency_ms,"response_bytes":$body_bytes_sent}';
 
+# The text access log keeps the path only: queries carry sign-in and reset tokens, as do referrers, and a token can be a
+# basic-auth user name. nginx's combined shape, with "-" for the user and the referrer.
+map $request_uri $pyn_path {
+    "~^(?<pyn_p>[^?#]*)" $pyn_p;
+}
+log_format pyn_text '$remote_addr - - [$time_local] "$request_method $pyn_path $server_protocol" '
+    '$status $body_bytes_sent "-" "$http_user_agent" "$http_x_forwarded_for"';
+
 server {
     listen 8080;
     listen [::]:8080;
     # Written at start: the 8443 TLS listener when a certificate is mounted, else a comment.
     include /etc/nginx/conf.d/pyn-listen-tls.inc;
     server_tokens off;
-    # Written at start from PYN_LOG_FORMAT: the JSON access log, else a comment.
+    # Written at start from PYN_LOG_FORMAT: the access log and the redacted error log.
     include /etc/nginx/conf.d/pyn-log.inc;
     root /usr/share/nginx/html;
 
