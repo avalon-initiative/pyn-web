@@ -76,6 +76,42 @@ describe('revisions read their commit', () => {
     expect(entries[0].last_change?.created_at).toBe('2026-12-01T10:00:00Z')
   })
 
+  it('shows a tree entry`s last commit, keeping the revision number', async () => {
+    const entry = (name: string, last_commit?: string | null, last_change?: object) => ({
+      name,
+      path: name,
+      kind: 'file',
+      mode: 'exclusive',
+      last_commit,
+      last_change,
+    })
+    const signed = { ...oldRevision, verification: { state: 'verified' } }
+    stubFetch(() =>
+      json({
+        path: '',
+        ref,
+        commits: subjects,
+        entries: [
+          entry('later', B, signed),
+          entry('same', A, signed),
+          entry('unindexed', null, signed),
+          entry('unrevised', B),
+          entry('locked', null),
+        ],
+      }),
+    )
+    const [later, same, unindexed, unrevised, locked] = (await fetchTree(r)).entries.map(
+      (e) => e.last_change,
+    )
+    expect(later).toMatchObject({ id: 1, commit: B, message: 'New subject', author: 'Bob' })
+    expect(later?.created_at).toBe('2026-12-01T10:00:00Z')
+    expect(later?.verification).toBeUndefined()
+    expect(same).toEqual(signed)
+    expect(unindexed).toEqual(signed)
+    expect(unrevised).toMatchObject({ id: null, path: 'unrevised', commit: B, author: 'Bob' })
+    expect(locked).toBeUndefined()
+  })
+
   it('reads a commit answer`s revisions from the commit', async () => {
     stubFetch(() =>
       json({

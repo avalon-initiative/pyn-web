@@ -19,6 +19,30 @@ export function shown(rev: Revision, commits: Map<string, Subject>): ShownRevisi
   }
 }
 
+/** A tree entry's last change. A commit that made no revision has no `file_mode`. */
+export type LastChange = Pick<ShownRevision, 'id' | 'path' | 'author' | 'message' | 'created_at'> &
+  Partial<ShownRevision>
+
+/** The revision when it is the last commit's or none is named; else that commit, keeping the `rN` and no signature. */
+export function lastChange(
+  entry: Pick<Schemas['TreeEntry'], 'path' | 'last_change' | 'last_commit'>,
+  commits: Map<string, Subject>,
+): LastChange | null | undefined {
+  const rev = entry.last_change
+  const commit = entry.last_commit ? commits.get(entry.last_commit) : undefined
+  if (!commit || rev?.commit === commit.id) return rev && shown(rev, commits)
+  return {
+    id: rev?.id ?? null,
+    path: rev?.path ?? entry.path,
+    mode: rev?.mode,
+    file_mode: rev?.file_mode,
+    commit: commit.id,
+    author: commit.author.name,
+    message: commit.subject,
+    created_at: commit.created_at,
+  }
+}
+
 export const subjectsById = (commits: Subject[] | undefined) =>
   new Map((commits ?? []).map((c) => [c.id, c]))
 

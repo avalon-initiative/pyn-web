@@ -7642,15 +7642,17 @@ export interface components {
       base_revision: number
       /** @description The branch the restore is committed on; the default branch if omitted. */
       branch?: string | null
+      /** @description A commit of any branch (id or unique prefix) whose version of the file becomes the new head; wins over `revision`. */
+      commit?: string | null
       /** @description `<path>@r<base_revision>`, confirming the caller knows which head is being replaced. */
       confirm: string
       message?: string | null
       path: string
       /**
        * Format: int64
-       * @description The older revision whose content becomes the new head.
+       * @description The older revision whose content becomes the new head; this or `commit` is required.
        */
-      revision: number
+      revision?: number | null
     }
     /** @description Restricts a repository, or replaces the mode, reason and time of a restriction already in force. */
     RestrictRepoRequest: {
@@ -8237,6 +8239,11 @@ export interface components {
     TreeEntry: {
       kind: components['schemas']['TreeEntryKind']
       last_change?: components['schemas']['Revision'] | null
+      /**
+       * @description The commit that last changed the entry, as `git log -1 -- path` names it, revision or not. Absent for a locked
+       *     file the commit does not hold, and until the server has indexed the commit.
+       */
+      last_commit?: string | null
       lock?: components['schemas']['Lock'] | null
       /**
        * Format: int64
@@ -8252,7 +8259,7 @@ export interface components {
     /** @enum {string} */
     TreeEntryKind: 'file' | 'folder'
     TreeListing: {
-      /** @description The commits the `last_change` of the entries name, each once. */
+      /** @description The commits the `last_change` and `last_commit` of the entries name, each once. */
       commits?: components['schemas']['CommitSubject'][]
       /** @description Folders first, then files, each by name. */
       entries: components['schemas']['TreeEntry'][]
@@ -20869,7 +20876,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description path_collision when the write adds another spelling of a path the branch has; branch_exists when a new branch name clashes with an existing branch; not_fast_forward when the pushed history does not contain the branch's head, or its first commit is not on the branch (or a racing push won, or a commit landed while a first push to an empty repository was checked); merge_conflict when a merge commit leaves a diverged exclusive path unresolved; lock_required for an existing exclusive file the push changes without the pusher's live lock; lock_held for an exclusive path someone else holds a live lock on, or that a merge commit or a move onto known commits takes while someone else holds it; stale_base; storage_limit_reached; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
+      /** @description path_collision when the write adds another spelling of a path the branch has; branch_exists when a new branch name clashes with an existing branch; not_fast_forward when the pushed history does not contain the branch's head, or its first commit is not on the branch (or a racing push won, or a commit landed while a first push to an empty repository was checked); merge_conflict when a merge commit leaves a diverged exclusive path unresolved; lock_required for an exclusive file the push changes, or adds back after the branch deleted it, without the pusher's live lock; lock_held for an exclusive path someone else holds a live lock on, or that a merge commit or a move onto known commits takes while someone else holds it; stale_base; storage_limit_reached; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
       409: {
         headers: {
           [name: string]: unknown
