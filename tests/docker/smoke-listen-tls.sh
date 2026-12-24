@@ -54,4 +54,4 @@ if timeout 30 docker run --name listen-tls --network "$network" -v "$certs:/etc/
   echo 'the container started without its key' >&2
   exit 1
 fi
-docker logs listen-tls 2>&1 | grep -q 'cannot read PYN_TLS_KEY_FILE'
+grep -q 'cannot read PYN_TLS_KEY_FILE' <<<"$(docker logs listen-tls 2>&1)"
