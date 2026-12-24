@@ -44,7 +44,7 @@ log_format pyn_json escape=json '{"timestamp":"$time_iso8601","level":"INFO","ta
 # The text access log keeps the path only: queries carry sign-in and reset tokens, as do referrers, and a token can be a
 # basic-auth user name. nginx's combined shape, with "-" for the user and the referrer.
 map $request_uri $pyn_path {
-    "~^(?<pyn_p>[^?#]*)" $pyn_p;
+    "~^(?<pyn_p>.*?)(?:[?#]|%3[Ff]|$)" $pyn_p;
 }
 log_format pyn_text '$remote_addr - - [$time_local] "$request_method $pyn_path $server_protocol" '
     '$status $body_bytes_sent "-" "$http_user_agent" "$http_x_forwarded_for"';

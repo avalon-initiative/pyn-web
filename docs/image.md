@@ -62,11 +62,12 @@ There is nothing else to set. Several servers are a load balancer's job, not thi
 ## Logs
 
 By default the container writes a text access log in nginx's combined shape: the client address, time, method, path,
-status, size, user agent and `X-Forwarded-For`. The query string, referrer and basic-auth user name are left out, because sign-in, password
-reset, email verification and invitation links and requests can carry secrets there; `-` stands in their place. nginx's
-error lines, on standard error, have the referrer removed and each query string replaced by `?-`. They keep the client
-address and path. A proxy or load balancer in front of the container keeps its own logs, and logs written by earlier
-releases may hold these secrets. Set `PYN_LOG_FORMAT=json` to collect the logs: each request is then one line, with
+status, size, user agent and `X-Forwarded-For`. Sign-in, password reset, email verification and invitation links and
+requests can carry secrets in the query string, the referrer and the basic-auth user name, so none of them is written:
+the path is cut at the first `?`, encoded (`%3F`) or not, with nothing to mark it, and `-` stands in place of the
+referrer and the user name. nginx's error lines, on standard error, have the referrer removed and each query string
+replaced by `?-`. They keep the client address and path. A proxy or load balancer in front of the container keeps its
+own logs, and logs written by earlier releases may hold these secrets. Set `PYN_LOG_FORMAT=json` to collect the logs: each request is then one line, with
 the same field names as the server's [JSON logs](https://docs.pynlab.cloud/server/latest/configuration#log-fields).
 
 ```json
@@ -209,4 +210,4 @@ a stub API (`tests/docker/stub-api.py`): the app and its fallback, the headers, 
 (`scripts/check-headers.sh`), and HSTS sent only for a request a trusted proxy reports as HTTPS. The same job then runs
 `tests/docker/smoke-upstream-tls.sh` against TLS stubs: an unknown authority, a wrong name and TLS 1.2 are refused, the CA
 file and the opt-outs work, and the name is sent as SNI. `tests/docker/smoke-pictures.sh` mounts a folder of pictures and checks the listing (no dot files, no paths), the type, `nosniff` and policy of a picture, and that other files and links out of the folder are not served. `tests/docker/smoke-listen-tls.sh` mounts a certificate and checks TLS 1.3 on 8443
-(TLS 1.2 refused), plain 8080 unchanged, no listener without a certificate, and a stop on an unreadable key. `tests/docker/smoke-logs.sh` checks the JSON access log, the request id reaching the API, that hostile ids and query strings stay out of the logs, and that the text access and error lines hold no query, referrer or user name.
+(TLS 1.2 refused), plain 8080 unchanged, no listener without a certificate, and a stop on an unreadable key. `tests/docker/smoke-logs.sh` checks the JSON access log, the request id reaching the API, that hostile ids and query strings stay out of the logs, that the text access and error lines hold no query, referrer or user name, and that nginx still reloads and quits after the error line filter is killed.

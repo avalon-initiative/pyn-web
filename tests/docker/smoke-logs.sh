@@ -64,12 +64,37 @@ for path in 'reset-password?token=' 'verify-email?token=' '?invite=' 'assets/mis
 done
 curl -sS -o /dev/null -H 'Referer: http://x/a", b?token=smoke-secret' "$url/v1/e?q=a\"smoke-secret"
 
+curl -sS -o /dev/null "$url/reset-password%3Ftoken=smoke-secret"
+curl -sS -o /dev/null "$url/v1/f%3ftoken=smoke-secret"
+# a byte that is not UTF-8, in the query and the referrer of a line that is logged as an error
+python3 -I -c "import socket; s = socket.create_connection(('127.0.0.1', $port)); s.sendall(b'GET /v1/raw?q=\\xffsmoke-secret HTTP/1.0\\r\\nReferer: http://x/\\xff?token=smoke-secret\\r\\n\\r\\n'); s.recv(100)"
+
 sleep 1
 logs=$(docker logs text-logs 2>&1)
 grep -q '"GET /reset-password HTTP/1.1" 200 ' <<<"$logs"
 grep -q '"GET /v1/oidc/callback HTTP/1.1" 502 ' <<<"$logs"
 grep -q '\[error\].*request: "GET /v1/oidc/callback?- HTTP/1.1", upstream: "[^ ]*?-", host: ' <<<"$logs"
-if grep -qE 'smoke-secret|referrer:' <<<"$logs"; then
+grep -q '"GET /reset-password HTTP/1.1" 200 [0-9]* "-" "curl' <<<"$logs"
+grep -q 'request: "GET /v1/raw?- HTTP/1.0"' <<<"$logs"
+if LC_ALL=C grep -qaE 'smoke-secret|referrer:' <<<"$logs"; then
   echo 'the text log holds a query, referrer or user name' >&2
   exit 1
 fi
+
+# the filter killed: it is started again, and nginx still reloads and quits
+docker exec text-logs pkill -9 awk
+sleep 3
+curl -sS -o /dev/null "$url/v1/after-kill?token=smoke-secret"
+timeout 20 docker exec text-logs nginx -s reload
+sleep 2
+curl -sS -o /dev/null "$url/v1/after-reload?token=smoke-secret"
+sleep 1
+logs=$(docker logs text-logs 2>&1)
+grep -q '\[error\].*request: "GET /v1/after-kill?- ' <<<"$logs"
+grep -q '\[error\].*request: "GET /v1/after-reload?- ' <<<"$logs"
+if LC_ALL=C grep -qa 'smoke-secret' <<<"$logs"; then
+  echo 'the restarted filter let a query through' >&2
+  exit 1
+fi
+docker exec text-logs nginx -s quit
+test "$(timeout 20 docker wait text-logs)" = 0
