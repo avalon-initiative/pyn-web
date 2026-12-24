@@ -69,7 +69,7 @@ function start() {
           const hit = entryAt(listing.entries, p)
           if (hit?.kind === 'folder') return { kind, folder: true, file: null }
           const last = listing.entries.find((e) => e.path === p)?.last_change
-          if (!hit || !last) return { kind, file: null }
+          if (!hit || !last?.file_mode) return { kind, file: null }
           return {
             kind,
             file: {

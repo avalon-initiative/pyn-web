@@ -21,7 +21,7 @@ import type { ActivePolicy, Branch, RepoDetails, UpdateRepoRequest } from '../ty
 import type { Registered } from '../types/auth.types'
 import { entryAt, parentOf } from '@avalon-initiative/pyn-common-ui'
 import { ApiError } from './client'
-import { shown, shownAll, shownCommit, subjectsById } from './commit-subjects'
+import { lastChange, shownAll, shownCommit, subjectsById } from './commit-subjects'
 import { api, binaryBody, call, postOnUnload } from './http'
 import { agentNames, callNamed } from './lock-agents'
 import { everyPage } from './paging'
@@ -162,7 +162,7 @@ export const fetchTree = async (r: RepoRef, path = '', on?: string): Promise<Tre
     ...listing,
     entries: listing.entries.map((e) => ({
       ...e,
-      last_change: e.last_change ? shown(e.last_change, byId) : e.last_change,
+      last_change: lastChange(e, byId),
     })),
   }
 }

@@ -1,5 +1,5 @@
 import type { AgentNamed } from '../api/lock-agents'
-import type { ShownRevision } from '../api/commit-subjects'
+import type { LastChange, ShownRevision } from '../api/commit-subjects'
 import type { Schemas } from '../api/schema'
 
 /** A repository as the server reports it, with the About and listing fields the library type leaves out. */
@@ -12,7 +12,7 @@ export type ActivePolicy = Schemas['ActivePolicy']
 export type BranchComparison = Schemas['BranchComparison']
 export type HistoryPage = Omit<Schemas['HistoryPage'], 'revisions'> & { revisions: ShownRevision[] }
 export type TreeEntry = AgentNamed<
-  Omit<Schemas['TreeEntry'], 'last_change'> & { last_change?: ShownRevision | null }
+  Omit<Schemas['TreeEntry'], 'last_change'> & { last_change?: LastChange | null }
 >
 export type TreeListing = Omit<AgentNamed<Schemas['TreeListing']>, 'entries'> & {
   entries: TreeEntry[]

@@ -113,6 +113,8 @@ const editable = computed(
   () =>
     creatable.value &&
     !repo.value?.restriction &&
+    // Unknown without a revision: a commit would drop the executable bit or overwrite a link.
+    !!fileMode.value &&
     fileMode.value !== SYMLINK_MODE &&
     (path.value !== POLICY_PATH || permissions.value.includes(EDIT_POLICY)) &&
     (entry.value?.mode !== 'exclusive' || permissions.value.includes('lock')),
