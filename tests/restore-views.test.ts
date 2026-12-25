@@ -18,6 +18,13 @@ const rev = (id: number, path: string, commit: string) => ({
   commit,
 })
 
+const shared = (path: string, commit: string) => ({
+  ...rev(0, path, commit),
+  id: null,
+  hash: null,
+  hash_version: null,
+})
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('restore in history', () => {
@@ -92,16 +99,28 @@ describe('restore in history', () => {
   })
 
   it('links each version without a number to its own commit', async () => {
-    const rows = [
-      { ...rev(0, 'b.txt', 'c9'), id: null, deleted: true },
-      { ...rev(0, 'b.txt', 'c8'), id: null },
-    ]
+    const rows = [{ ...shared('b.txt', 'c9'), deleted: true }, shared('b.txt', 'c8')]
     const { w } = await open(['read'], '/alice/game/history?path=b.txt', rows)
     const history = w.findComponent(PynHistory)
     const hrefs = history.props('revisions').map((r) => history.props('browseHref')!(r))
     expect(hrefs[0]).toContain('c9')
     expect(hrefs[1]).toContain('c8')
     expect(hrefs[1]).toContain('b.txt')
+  })
+
+  it('lists versions without a number or hash, and offers no restore on them', async () => {
+    const rows = [
+      shared('b.txt', 'c'.repeat(40)),
+      shared('a.bin', 'd'.repeat(40)),
+      { ...rev(2, 'a.bin', 'e'.repeat(40)), hash: 'f'.repeat(64), hash_version: 1 },
+    ]
+    const { w } = await open(['read', 'restore'], '/alice/game/history', rows)
+    const history = w.findComponent(PynHistory)
+    expect(history.text()).toContain('c'.repeat(10))
+    expect(history.text()).toContain('d'.repeat(10))
+    expect(history.text()).not.toMatch(/\br0\b|null/)
+    const offered = history.props('revisions').map((r) => history.props('restorable')!(r))
+    expect(offered).toEqual([false, false, false])
   })
 
   it('offers nothing without the restore permission', async () => {

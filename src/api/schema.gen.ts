@@ -7693,16 +7693,21 @@ export interface components {
       deleted?: boolean
       /** @description The git file mode of the content. */
       file_mode: components['schemas']['FileMode']
-      /** @description SHA-256 hex over the revision's canonical encoding, by `hash_version` (docs/concepts/integrity.md). */
-      hash: string
+      /**
+       * @description SHA-256 hex over the revision's canonical encoding, by `hash_version` (docs/concepts/integrity.md). Null for a
+       *     shared version that only its commit's id covers.
+       */
+      hash: string | null
       /**
        * Format: int32
        * @description The encoding `hash` uses, 1 to 5 (docs/concepts/integrity.md). Versions 2 and 3 require `author_identity`.
+       *     Null with `hash`; the message is then on the commit.
        */
-      hash_version: number
+      hash_version: number | null
       /**
        * Format: int64
-       * @description The revision number; null for a version of a shared path, which `commit` names.
+       * @description The revision number; null for a version of a shared path, which `commit` names. `id`, `hash` and
+       *     `hash_version` are all set (an exclusive revision) or all null.
        */
       id: number | null
       /**

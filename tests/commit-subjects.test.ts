@@ -17,7 +17,14 @@ const oldRevision = {
   created_at: '2026-10-01T09:00:00Z',
   hash_version: 3,
 }
-const newRevision = { id: 2, path: 'b.txt', author: 'bob', commit: B, hash_version: 5 }
+const newRevision = {
+  id: null,
+  path: 'b.txt',
+  author: 'bob',
+  commit: B,
+  hash: null,
+  hash_version: null,
+}
 const subjects = [
   {
     id: B,

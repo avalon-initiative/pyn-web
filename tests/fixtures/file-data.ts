@@ -47,13 +47,13 @@ export const fileEntry: TreeEntry = {
   kind: 'file',
   mode: 'shared',
   last_change: {
-    id: 61,
+    id: null,
     path: 'Source/useCount.ts',
     author: 'jamie',
     commit: 'a'.repeat(40),
     file_mode: '100644' as const,
-    hash: 'b'.repeat(64),
-    hash_version: 1,
+    hash: null,
+    hash_version: null,
     content: '0000000000000000000000000000000000000000000000000000000000000000',
     message: 'Add counter',
     created_at: at,
@@ -65,7 +65,14 @@ export const lockedEntry: TreeEntry = {
   name: 'Level01.umap',
   path: 'Content/Level01.umap',
   mode: 'exclusive',
-  last_change: { ...fileEntry.last_change!, path: 'Content/Level01.umap', mode: 'exclusive' },
+  last_change: {
+    ...fileEntry.last_change!,
+    id: 61,
+    hash: 'b'.repeat(64),
+    hash_version: 1,
+    path: 'Content/Level01.umap',
+    mode: 'exclusive',
+  },
   lock: lock('Content/Level01.umap', 'bob', 90),
 }
 

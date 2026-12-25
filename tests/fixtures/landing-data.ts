@@ -36,14 +36,21 @@ export const lock = (
   expires_at: new Date(now.getTime() + minutesLeft * 60_000).toISOString(),
 })
 
-const change = (id: number, path: string, author: string, message: string, hours: number) => ({
+// A shared version has no id or hash.
+const change = (
+  id: number | null,
+  path: string,
+  author: string,
+  message: string,
+  hours: number,
+) => ({
   id,
   path,
   author,
   commit: 'a'.repeat(40),
   file_mode: '100644' as const,
-  hash: 'b'.repeat(64),
-  hash_version: 1,
+  hash: id === null ? null : 'b'.repeat(64),
+  hash_version: id === null ? null : 1,
   message,
   content: 'c0ffee',
   created_at: ago(hours),
@@ -69,21 +76,21 @@ export const rootEntries: TreeEntry[] = [
     path: 'Source',
     kind: 'folder',
     mode: 'shared',
-    last_change: change(382, 'Source/Player.cpp', 'taylor', 'Refactor player controller', 5),
+    last_change: change(null, 'Source/Player.cpp', 'taylor', 'Refactor player controller', 5),
   },
   {
     name: 'Game.uproject',
     path: 'Game.uproject',
     kind: 'file',
     mode: 'shared',
-    last_change: change(4, 'Game.uproject', 'alex', 'Update project settings', 5),
+    last_change: change(null, 'Game.uproject', 'alex', 'Update project settings', 5),
   },
   {
     name: 'README.md',
     path: 'README.md',
     kind: 'file',
     mode: 'shared',
-    last_change: change(2, 'README.md', 'jamie', 'Update readme', 26),
+    last_change: change(null, 'README.md', 'jamie', 'Update readme', 26),
   },
   {
     name: 'Level02.umap',
@@ -113,7 +120,7 @@ export const folderListing: TreeListing = {
       path: 'Content/Levels/Notes.md',
       kind: 'file',
       mode: 'shared',
-      last_change: change(3, 'Content/Levels/Notes.md', 'alex', 'Add level notes', 30),
+      last_change: change(null, 'Content/Levels/Notes.md', 'alex', 'Add level notes', 30),
     },
   ],
 }
