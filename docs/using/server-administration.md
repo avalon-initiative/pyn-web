@@ -123,8 +123,7 @@ session, and any administrator can **End** an active one. What a session shows a
 ## Announcements
 
 **New announcement** publishes to every signed-in user: a title, an optional Markdown body, an optional link and an
-expiry (7 days unless you change it, or never). The newest ones appear on the dashboard under **Latest from this
-instance**. An expired announcement leaves the dashboard but stays in this list, where **Edit** can give it a new
+expiry (7 days unless you change it, or never). The newest ones appear on the dashboard under **Latest Updates**. An expired announcement leaves the dashboard but stays in this list, where **Edit** can give it a new
 expiry. **Remove** deletes one at once, without asking.
 
 ## Owners
