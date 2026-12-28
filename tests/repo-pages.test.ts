@@ -741,7 +741,8 @@ describe('PynInvites', () => {
     const w = mount(PynInvites, {
       props: { invites, roles: ['reader', 'writer'], code: 'pyni_x', adding: true },
     })
-    expect(w.find('[role=status]').text()).toContain('pyni_x')
+    expect(w.find('[role=status]').text()).toContain('shown once')
+    expect(w.find('code').text()).toBe('pyni_x')
     expect(w.text()).toContain('used by wendy')
     const revoke = w.findAll('button').filter((b) => b.text() === 'Revoke')
     expect(revoke).toHaveLength(1)
