@@ -17,7 +17,7 @@ _The dashboard after signing in._
 From left to right:
 
 - **Menu button**: opens a drawer with the dashboard, your repositories, your locks, Explore, People,
-  Organizations, the create links, the owner switcher and your top repositories, on every page. Keyboard shortcuts
+  Organizations, the owner switcher and your top repositories, on every page. Keyboard shortcuts
   stays at the bottom. On a narrow screen it is the main way around.
 - **PYN**: back to the dashboard.
 - **Owner switcher**: the account or organization you are looking at. Open it to switch between yourself and the
