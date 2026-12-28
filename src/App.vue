@@ -37,7 +37,8 @@ import { accessEnded, acting, closedPath } from './state/acting.state'
 import { rememberedUser } from './state/remember.state'
 import { PASSWORD_RULES } from './state/password.state'
 import { FORGOT_PASSWORD_PATH, isAuthPage, keepsAuthLayout } from './state/password-reset.state'
-import { clearPrivateStorage } from './state/sign-out.state'
+import { clearPrivateStorage, reloadAt } from './state/sign-out.state'
+import { SLOW_START_MS, sessionUnknown } from './state/start.state'
 import { deletedRepo } from './state/repo-deleted.state'
 import { passwordChanged } from './state/password-change.state'
 import { dismissSecurityNotice, securityNotice } from './state/security-notice.state'
@@ -61,6 +62,7 @@ import { useSignInPage } from './state/sign-in-page.state'
 import { useT } from './state/i18n.state'
 import { SITE_LINKS } from './state/site.state'
 import SiteFooterView from './views/SiteFooterView.vue'
+import StartView from './views/StartView.vue'
 import type { AccountMenuItem, InviteAction, PublicPage } from './types/extension.types'
 import {
   PynAuthLayout,
@@ -136,6 +138,9 @@ const STAY_SIGNED_IN = true
 const callbackError = new URLSearchParams(window.location.search).get('error') ?? ''
 const ready = ref(false)
 const accessMode = ref<string>()
+const slowStart = ref(false)
+const unreachable = ref(false)
+const reloadPage = () => reloadAt(window.location.href)
 
 const {
   theme,
@@ -262,22 +267,42 @@ provide(sessionKey, {
   scheduled: (status) => (deletion.value = status),
 })
 
-onMounted(async () => {
-  void fetchServerBuild().then((b) => (serverBuild.value = b))
-  const status = await fetchSetupStatus().catch(() => null)
+async function start() {
+  // The sign-in options only matter without a session, so a signed-in page does not wait for them.
+  const options = loadOptions()
+  const [status, { session, failure }] = await Promise.all([
+    fetchSetupStatus().catch(() => null),
+    // Undefined when the server could not say; only a plain "signed out" clears what was kept.
+    restoreSession().then(
+      (session) => ({ session, failure: undefined }),
+      (failure: unknown) => ({ session: undefined, failure }),
+    ),
+  ])
   if (status && !status.initialised) setup.value = status
   accessMode.value = status?.access_mode
-  await loadOptions()
-  // Undefined when the server could not say; only a plain "signed out" clears what was kept.
-  const session = await restoreSession().catch(() => undefined)
+  if (failure && !setup.value && !accessEnded.value && sessionUnknown(failure)) {
+    // Not `ready`: a signed-in person must not be shown the signed-out page.
+    unreachable.value = true
+    return
+  }
+  // Until the first navigation ends the address reads as "/", which a signed-out visitor is sent away from.
+  await router.isReady()
   if (session === null) clearPrivateStorage()
   if (session) {
     await beginSession(session)
     // Before `ready`, which would send a signed-in person from the sign-in page to home.
     const failed = linkFailureRedirect(route)
     if (failed) await router.replace(failed)
-  }
+  } else await options
   ready.value = true
+}
+
+onMounted(() => {
+  void fetchServerBuild().then((b) => (serverBuild.value = b))
+  const slow = setTimeout(() => (slowStart.value = true), SLOW_START_MS)
+  void start()
+    .catch(() => (unreachable.value = true))
+    .finally(() => clearTimeout(slow))
 })
 
 const authShown = computed(
@@ -567,5 +592,8 @@ watch(
         </template>
       </PynShell>
     </template>
+    <PynShell v-else-if="!ready">
+      <StartView :slow="slowStart" :unreachable="unreachable" @retry="reloadPage" />
+    </PynShell>
   </div>
 </template>
