@@ -3,6 +3,7 @@ import { reportAccessSession } from '../state/acting.state'
 import { csrfHeaders } from '../state/csrf.state'
 import { reportPendingDeletion } from '../state/pending.state'
 import { reportEnrolmentRequired } from '../state/two-factor.state'
+import { noteWrite } from '../state/writes.state'
 import { ApiError } from './client'
 import type { paths } from './schema.gen'
 
@@ -55,6 +56,7 @@ async function sameOriginFetch(req: Request): Promise<Response> {
 export async function postOnUnload(path: string, body: unknown): Promise<void> {
   const headers = { 'Content-Type': 'application/json', ...csrfHeaders('POST', path) }
   const init = { method: 'POST', keepalive: true, headers, body: JSON.stringify(body) }
+  noteWrite('POST')
   const res = await globalThis.fetch(path, init)
   if (!res.ok) throw await failure(res)
 }
@@ -75,9 +77,11 @@ api.use({
   onRequest({ request }) {
     const headers = csrfHeaders(request.method, new URL(request.url).pathname)
     for (const [k, v] of Object.entries(headers)) request.headers.set(k, v)
+    noteWrite(request.method)
     return request
   },
-  async onResponse({ response }) {
+  async onResponse({ request, response }) {
+    noteWrite(request.method)
     if (!response.ok) throw await failure(response)
   },
 })

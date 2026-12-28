@@ -6,10 +6,12 @@ import type {
   CommandItem,
   LockInfo,
   OrgInfo,
+  RepoSummary,
 } from '@avalon-initiative/pyn-common-ui'
 import type { RefKind, TagOption } from '@avalon-initiative/pyn-common-ui'
 import type { ReadRef, RepoDetails } from '../types/repo.types'
 import type { useContributorCommits } from './contributors.state'
+import type { summaryCache } from './summary-cache.state'
 
 export interface SessionContext {
   user: Ref<string>
@@ -28,6 +30,8 @@ export interface SessionContext {
 }
 
 export interface RepoContext {
+  /** The summary of a branch, kept while the repository stays open. */
+  summaries?: ReturnType<typeof summaryCache<RepoSummary>>
   target: ComputedRef<RepoRef>
   repo: Ref<RepoDetails | null>
   permissions: Ref<string[]>
