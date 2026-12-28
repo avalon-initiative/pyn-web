@@ -32,6 +32,7 @@ import {
   listForks,
   listLocks,
   repoLockSummary,
+  fetchSummary,
   putStar,
   putWatch,
   repoMe,
@@ -46,6 +47,7 @@ import { useContributorCommits } from '../state/contributors.state'
 import { mayReadFreeze, useOwnerFreeze } from '../state/freeze.state'
 import { refusedSignedOut } from '../state/public.state'
 import { signInHref } from '../state/sign-in.state'
+import { summaryCache } from '../state/summary-cache.state'
 import { useRepoStar } from '../state/repo-star.state'
 import { useRepoWatch } from '../state/repo-watch.state'
 import { canFork, forkButton, forkLinks, forkOf } from '../state/repo-fork.state'
@@ -104,6 +106,9 @@ const ownerAvatar = computed(() => repo.value?.owner_identity?.avatar_url ?? nul
 const gated = ref(false)
 const { error, attempt } = useAction()
 const branch = useRefName()
+const summaries = summaryCache((b) => fetchSummary(target.value, undefined, b))
+// Another repository or another account starts with nothing kept.
+watch([target, user], summaries.clear, { flush: 'sync' })
 const picker = useBranches(target, (t) =>
   everyPage(
     (after) => listBranches(t, { after }),
@@ -290,6 +295,7 @@ const branches = computed(() =>
 )
 
 provide(repoKey, {
+  summaries,
   target,
   repo,
   permissions,

@@ -12,5 +12,11 @@
     "body": "Account settings, organization administration, server administration and creating repositories or organizations stay closed while acting as another account."
   },
   "confirmIdentity": "Confirm it is you",
-  "shortcuts": "Keyboard shortcuts"
+  "shortcuts": "Keyboard shortcuts",
+  "start": {
+    "loading": "Loading",
+    "slow": "The server is taking longer than usual to answer.",
+    "unreachable": "The server could not be reached.",
+    "retry": "Try again"
+  }
 }

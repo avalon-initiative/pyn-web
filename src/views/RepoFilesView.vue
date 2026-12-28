@@ -58,8 +58,13 @@ const {
   frozen,
   reload,
   contributors,
+  summaries,
 } = context
 const picker = useRefPicker(context)
+const readSummary = async (b?: string) =>
+  summaries
+    ? summaries.get(b)
+    : { value: await fetchSummary(target.value, undefined, b), reused: false }
 const user = inject(sessionKey)!.user
 const palette = inject(paletteKey, null)
 const route = useRoute()
@@ -132,17 +137,20 @@ function refresh() {
   const b = branch.value
   return attempt(async () => {
     try {
-      const [tree, sum] = await Promise.all([
+      const [tree, { value: sum, reused }] = await Promise.all([
         fetchTree(target.value, p, b),
-        fetchSummary(target.value, undefined, b),
+        readSummary(b),
       ])
       if (p !== path.value || b !== branch.value) return
       viewing?.see(tree.ref)
       listing.value = tree
       summary.value = sum
       if (!b) contributors?.see(sum.updated_at ?? null)
-      locks.value = sum.locks
-      lockCount.value = sum.locks.length
+      // A kept summary never replaces locks read since.
+      if (!reused || lockCount.value === undefined) {
+        locks.value = sum.locks
+        lockCount.value = sum.locks.length
+      }
       missing.value = false
       await loadReadme(tree.entries, p)
     } catch (e) {
@@ -152,7 +160,7 @@ function refresh() {
       readme.value = null
       readmeKey = null
       missing.value = true
-      summary.value = await fetchSummary(target.value, undefined, b)
+      summary.value = (await readSummary(b)).value
     }
   })
 }
