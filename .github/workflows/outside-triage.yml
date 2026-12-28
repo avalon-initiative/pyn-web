@@ -1,0 +1,46 @@
+# Labels outside reports and pull requests that touch these paths.
+name: Outside Triage
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize]
+
+permissions: {}
+
+jobs:
+  call:
+    permissions:
+      issues: write
+      pull-requests: write
+    uses: avalon-initiative/.github/.github/workflows/outside-triage.yml@main
+    with:
+      sensitive-paths: |
+        .github/**
+        scripts/**
+        docker/**
+        Dockerfile
+        Makefile
+        .npmrc
+        package.json
+        package-lock.json
+        *.config.*
+        src/api/client.ts
+        src/api/http.ts
+        src/api/auth.ts
+        src/api/sessions.ts
+        src/api/tokens.ts
+        src/api/password.ts
+        src/api/two-factor.ts
+        src/api/access-sessions.ts
+        src/router.ts
+        src/state/*session*
+        src/state/sign-*
+        src/state/csrf.state.ts
+        src/state/webauthn.state.ts
+        src/state/password*
+        src/state/two-factor.state.ts
+        src/state/security*
+        src/state/new-secret.state.ts
+        src/state/identity-link.state.ts
