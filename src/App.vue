@@ -62,11 +62,10 @@ import { useSignInPage } from './state/sign-in-page.state'
 import { useT } from './state/i18n.state'
 import { SITE_LINKS } from './state/site.state'
 import SiteFooterView from './views/SiteFooterView.vue'
+import StartView from './views/StartView.vue'
 import type { AccountMenuItem, InviteAction, PublicPage } from './types/extension.types'
 import {
   PynAuthLayout,
-  PynButton,
-  PynLoading,
   PynAccessSessionBanner,
   PynAccessSessionEnded,
   PynActingAsBanner,
@@ -299,7 +298,9 @@ async function start() {
 onMounted(() => {
   void fetchServerBuild().then((b) => (serverBuild.value = b))
   const slow = setTimeout(() => (slowStart.value = true), SLOW_START_MS)
-  void start().finally(() => clearTimeout(slow))
+  void start()
+    .catch(() => (unreachable.value = true))
+    .finally(() => clearTimeout(slow))
 })
 
 const authShown = computed(
@@ -590,14 +591,7 @@ watch(
       </PynShell>
     </template>
     <PynShell v-else-if="!ready">
-      <template v-if="unreachable">
-        <PynViewError>{{ t('app.start.unreachable') }}</PynViewError>
-        <PynButton :label="t('app.start.retry')" variant="secondary" @click="reloadPage" />
-      </template>
-      <template v-else>
-        <PynViewNotice v-if="slowStart" tone="warning">{{ t('app.start.slow') }}</PynViewNotice>
-        <PynLoading variant="block" :label="t('app.start.loading')" />
-      </template>
+      <StartView :slow="slowStart" :unreachable="unreachable" @retry="reloadPage" />
     </PynShell>
   </div>
 </template>
