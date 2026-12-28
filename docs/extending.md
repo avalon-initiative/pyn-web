@@ -8,7 +8,7 @@ audience: operator
 
 A separately built application can add routes, nav entries (shown in the account menu), account-menu entries, a
 signed-out home page, signed-out pages at reserved top-level names, signed-out top-bar links, a signed-out footer,
-links in the signed-in footer bar, a banner and an invite link to the standard app. There is
+links in the signed-in footer bar and under the sign-in and sign-up forms, a banner and an invite link to the standard app. There is
 no runtime loading: nothing is fetched from an address, and the extras are compiled into the consumer's own web build
 (decision pyn#816). With nothing registered the app is exactly the standard one.
 
@@ -62,7 +62,7 @@ join them.
 | `publicPages`      | `Record<string, Component \| PublicPage>` | Pages at `/<name>`, open signed out (on any server) and signed in. Each name must be in `PUBLIC_PAGE_NAMES`.                                                                                                                                                                                                                                                                                            |
 | `signedOutNav`     | `NavItem[]`                               | Links in the top bar for signed-out visitors, after the built-in Platform link (About is in the site footer) and beside Sign in and Sign up. Internal hrefs or absolute `https://` addresses (for a documentation site; the link is an ordinary navigation, never handled in the app); ids must not be `home`, `explore`, `platform`, `about`, `sign-in`, `sign-up`, `request-invite` or a built-in id. |
 | `footer`           | `Component`                               | The footer of every signed-out page in the shell. Signed-in pages do not use it, and a build with one has no support button.                                                                                                                                                                                                                                                                            |
-| `footerLinks`      | `SiteFooterLink[]`                        | `{ label, href }`, after Documentation and Contact in the signed-in footer bar. Internal, `https:` or `mailto:` hrefs.                                                                                                                                                                                                                                                                                  |
+| `footerLinks`      | `SiteFooterLink[]`                        | `{ label, href }`, after Documentation and Contact in the signed-in footer bar, and after Documentation under the sign-in, sign-up and password forms (where legal pages belong). Internal, `https:` or `mailto:` hrefs.                                                                                                                                                                                |
 | `banner`           | `Component`                               | Rendered under the top bar, in flow, on every page in the shell, signed in and out.                                                                                                                                                                                                                                                                                                                     |
 | `inviteAction`     | `InviteAction`                            | `{ label, href }`: a signed-out top-bar link shown only when the server takes sign-ups by invitation. Internal href.                                                                                                                                                                                                                                                                                    |
 | `texts`            | `ExtensionTexts`                          | `{ namespace, languages }`: the extension's own texts, one tree per language, under a name space of its own. See [Texts of an extension](#texts-of-an-extension).                                                                                                                                                                                                                                       |
@@ -131,7 +131,8 @@ core does not reserve could shadow an account, so it is refused; a new public na
 ## Footer and banner
 
 What is under a page depends on who is looking. These rules cover the pages in the shell; the full-screen sign-in,
-setup and pending-deletion screens have no footer.
+setup and pending-deletion screens have no footer; under the sign-in, sign-up, password and setup forms the build's
+`footerLinks` are listed after Documentation.
 
 | Visitor    | Page             | Footer                                                       |
 | ---------- | ---------------- | ------------------------------------------------------------ |

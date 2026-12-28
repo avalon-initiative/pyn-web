@@ -330,6 +330,17 @@ describe('signed-out sign-up by registration mode', () => {
     })
   })
 
+  it("links the build's footer pages under the sign-up form", async () => {
+    const footerLinks = [
+      { label: 'Privacy', href: '/privacy' },
+      { label: 'Terms', href: '/terms' },
+    ]
+    const { el, path } = await open('/signup', { footerLinks }, signedOutWith('open'))
+    expect(path()).toBe('/signup')
+    const foot = [...el.querySelectorAll<HTMLAnchorElement>('[data-foot] a')]
+    expect(foot.map((a) => a.getAttribute('href')).slice(1)).toEqual(['/privacy', '/terms'])
+  })
+
   it('puts the signed-out pages in the illustrated layout, with the links of the build', async () => {
     const footerLinks = [{ label: 'Terms', href: '/terms' }]
     const { el } = await open('/login', { footerLinks }, signedOutWith('open'))
