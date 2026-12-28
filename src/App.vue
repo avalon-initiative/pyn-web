@@ -285,6 +285,8 @@ async function start() {
     unreachable.value = true
     return
   }
+  // Until the first navigation ends the address reads as "/", which a signed-out visitor is sent away from.
+  await router.isReady()
   if (session === null) clearPrivateStorage()
   if (session) {
     await beginSession(session)
