@@ -192,6 +192,15 @@ describe('shell on repository and dashboard routes', () => {
     expect(rails.some((r) => r.props('hideAccount') === true)).toBe(true)
   })
 
+  it('lists the same repositories in the drawer away from the dashboard', async () => {
+    const { w } = await open('/acme/game')
+    await w.find('[aria-label="Open navigation"]').trigger('click')
+    await flushPromises()
+    const rail = w.findComponent(PynSideRail)
+    expect(rail.props('repos').map((r) => r.name)).toEqual(['game', 'notes'])
+    expect(rail.props('current')).toBe('')
+  })
+
   it('shows the repository shell with its tab bar', async () => {
     const { w } = await open('/acme/game')
     const shell = w.findComponent(PynRepoShell)

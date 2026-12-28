@@ -492,7 +492,7 @@ watch(
             @theme="setTheme"
             @sign-out="leave"
           >
-            <template v-if="onDashboard" #drawer>
+            <template #drawer>
               <PynSideRail v-bind="railProps" hide-account />
             </template>
           </PynTopBar>

@@ -8,7 +8,7 @@ audience: user
 
 Sign in and the app opens on your dashboard. The top bar stays at the top of every page.
 
-![The dashboard: a side rail with the account switcher and top repositories; cards for Locks held, Locks about to expire and Recent repository activity; an announcement under Latest from this instance; and the footer bar.](../images/dashboard.png)
+![The dashboard: a side rail with the account switcher and top repositories; cards for Locks held, Locks about to expire and Recent repository activity; an announcement under Latest Updates; and the footer bar.](../images/dashboard.png)
 
 _The dashboard after signing in._
 
@@ -17,7 +17,8 @@ _The dashboard after signing in._
 From left to right:
 
 - **Menu button**: opens a drawer with the dashboard, your repositories, your locks, Explore, People,
-  Organizations, the create links and the owner switcher. On a narrow screen it is the main way around.
+  Organizations, the create links, the owner switcher and your top repositories, on every page. Keyboard shortcuts
+  stays at the bottom. On a narrow screen it is the main way around.
 - **PYN**: back to the dashboard.
 - **Owner switcher**: the account or organization you are looking at. Open it to switch between yourself and the
   organizations you belong to. Inside a repository it reads `owner / repository`.
@@ -48,7 +49,7 @@ to them and to the getting-started guide.
 - **Locks about to expire**: the ones running out soon. Both cards link to [your locks](locks.md#your-locks).
 - **Recent repository activity**: check-ins, locks, new branches and merges, newest first. **Load more** reads
   further back.
-- **Latest from this instance**: announcements from the server's administrators.
+- **Latest Updates**: announcements from the server's administrators.
 - **Side rail**: your top repositories (with a filter) and your organizations.
 
 An account with no repositories and no organizations sees a card for creating the first repository in place of the

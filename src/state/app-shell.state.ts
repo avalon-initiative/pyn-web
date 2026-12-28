@@ -49,11 +49,11 @@ export function useAppShell(opts: {
 
   const railItems: NavItem[] = [{ id: 'home', label: 'Home', href: '/' }]
   const rail = computed(() => railRepos(sessionRepos.value))
-  /** What the side rail shows both beside the page and in the top bar's drawer. */
+  /** What the side rail shows beside the dashboard and, on every page, in the top bar's drawer. */
   const railProps = computed(() => ({
     account: user.value,
     items: railItems,
-    current: 'home',
+    current: onDashboard.value ? 'home' : '',
     repos: rail.value,
     orgs: sessionOrgs.value,
   }))
