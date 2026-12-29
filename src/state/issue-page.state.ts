@@ -138,7 +138,13 @@ export function useIssuePage(opts: {
   const changeState = (body: string, change: () => Promise<Server>) =>
     on(state, async (current) => {
       if (body) await postComment(current, body)
-      await change()
+      try {
+        await change()
+      } catch (e) {
+        // The comment may have posted: show it, and keep the change's error.
+        await refresh(current).catch(() => {})
+        throw e
+      }
       opts.changed()
       await refresh(current)
     })
@@ -180,6 +186,9 @@ export function useIssuePage(opts: {
     change(label, () => api.addIssueLabel(target.value, number.value, id))
   const removeLabel = (id: number) =>
     change(label, () => api.removeIssueLabel(target.value, number.value, id))
+
+  watch(editingId, () => (edit.error.value = ''))
+  watch(editingTitle, () => (title.error.value = ''))
 
   watch(
     () => [target.value.owner, target.value.name, number.value].join('/'),

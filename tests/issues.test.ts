@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { PynRepoShell } from '@avalon-initiative/pyn-common-ui'
+import { PynIssuePage, PynRepoShell } from '@avalon-initiative/pyn-common-ui'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toTimeline } from '../src/state/issue.state'
 import { repo as repoInfo } from './fixtures/landing-data'
@@ -26,9 +26,10 @@ const issue = {
 
 type Call = { url: string; method: string; body: unknown }
 
-/** A server with one open issue; `old` answers as one without issues. */
-function stubServer({ old = false, permissions = ['read', 'checkin'] } = {}) {
+/** A server with one open issue; `old` answers as one without issues, `refuse` fails closes and edits. */
+function stubServer({ old = false, refuse = false, permissions = ['read', 'checkin'] } = {}) {
   const calls: Call[] = []
+  const said: unknown[] = []
   stubFetch((url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
@@ -48,11 +49,22 @@ function stubServer({ old = false, permissions = ['read', 'checkin'] } = {}) {
       const open = new URLSearchParams(search).get('state') !== 'closed'
       return json({ issues: open ? [issue] : [], next_before: null, total: open ? 1 : 0 })
     }
+    if (refuse && (method === 'PATCH' || path.endsWith('/close')))
+      return json({ code: 'conflict', message: 'refused' }, 409)
     if (path === `${BASE}/issues/4` || path === `${BASE}/issues/5`) return json(issue)
     if (path === `${BASE}/issues/4/close`) return json({ ...issue, state: 'closed' })
-    if (path.endsWith('/comments') && method === 'POST')
-      return json({ id: 1, author: who('bob'), body: 'x', internal: false, created_at: 'x' })
-    if (path.endsWith('/comments')) return json({ comments: [], next_after: null })
+    if (path.endsWith('/comments') && method === 'POST') {
+      const made = {
+        id: 1,
+        author: who('bob'),
+        ...body,
+        internal: false,
+        created_at: issue.created_at,
+      }
+      said.push(made)
+      return json(made)
+    }
+    if (path.endsWith('/comments')) return json({ comments: said, next_after: null })
     if (path.endsWith('/events')) return json({ events: [], next_after: null })
     if (path === `${BASE}/labels`) return json([bug])
     return missing
@@ -102,6 +114,44 @@ describe('issues', () => {
       [`${BASE}/issues/4/comments`, { body: 'done' }],
       [`${BASE}/issues/4/close`, { reason: 'completed' }],
     ])
+  })
+
+  it('shows the posted comment when closing then fails', async () => {
+    const { w } = await open('/acme/game/issues/4', { refuse: true })
+    await w.find('[data-new-comment] textarea').setValue('posted once')
+    await w.find('[data-state-button]').trigger('click')
+    await flushPromises()
+    const page = w.findComponent(PynIssuePage)
+    expect(page.props('timeline')).toMatchObject([{ id: 'c1' }])
+    expect(page.props('comment')).toBe('')
+    expect(page.props('stateError')).toBeTruthy()
+  })
+
+  it('asks before unsent text is dropped for the same number elsewhere', async () => {
+    const ask = vi.fn(() => false)
+    vi.stubGlobal('confirm', ask)
+    const { w, router } = await open('/acme/game/issues/4')
+    await w.find('[data-new-comment] textarea').setValue('half written')
+    for (const path of ['/acme/other/issues/4', '/other/game/issues/4']) await router.push(path)
+    expect(ask).toHaveBeenCalledTimes(2)
+    expect(router.currentRoute.value.path).toBe('/acme/game/issues/4')
+  })
+
+  it('drops an edit failure when another edit is opened', async () => {
+    const { w } = await open('/acme/game/issues/4', { refuse: true })
+    const page = w.findComponent(PynIssuePage)
+    page.vm.$emit('update:editingId', 'body')
+    page.vm.$emit('saveBody', 'new')
+    page.vm.$emit('update:editingTitle', true)
+    page.vm.$emit('saveTitle', 'new')
+    await flushPromises()
+    expect(page.props('editError')).toBeTruthy()
+    expect(page.props('titleError')).toBeTruthy()
+    page.vm.$emit('update:editingId', null)
+    page.vm.$emit('update:editingTitle', false)
+    await flushPromises()
+    expect(page.props('editError')).toBeUndefined()
+    expect(page.props('titleError')).toBeUndefined()
   })
 
   it('opens a new issue and goes to it', async () => {

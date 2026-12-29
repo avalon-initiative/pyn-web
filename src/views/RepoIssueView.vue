@@ -38,7 +38,9 @@ useUnloadGuard(() => !!me.value && p.unsent.value)
 
 /** Leaving drops text that was not sent, so it asks, except where the app itself sends the person. */
 function mayLeave(to: RouteLocationNormalized) {
-  const same = to.name === 'issue' && to.params.number === route.params.number
+  const same =
+    to.name === 'issue' &&
+    ['owner', 'name', 'number'].every((k) => to.params[k] === route.params[k])
   const sentAway = !me.value || (!!twoFactorDue.value && to.path === SECURITY_PATH)
   return same || sentAway || !p.unsent.value || window.confirm(t('issueViews.discard'))
 }
