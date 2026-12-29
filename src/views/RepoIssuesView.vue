@@ -69,9 +69,11 @@ const counts = computed(() => {
 const selectedLabel = computed(
   () => labels.value.find((l) => l.name === labelName.value)?.id ?? null,
 )
-const newHref = computed(() =>
-  signedIn.value && !frozen.value ? repoPath(target.value, 'issues/new') : undefined,
-)
+const newHref = computed(() => {
+  if (!signedIn.value || frozen.value) return undefined
+  const href = repoPath(target.value, 'issues/new')
+  return props.fixedMilestone === undefined ? href : `${href}?milestone=${props.fixedMilestone}`
+})
 
 let seq = 0
 async function load() {

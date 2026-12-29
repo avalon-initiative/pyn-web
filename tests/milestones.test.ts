@@ -1,5 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import {
+  PynIssueForm,
   PynIssueList,
   PynIssuePage,
   PynMilestoneHeader,
@@ -202,6 +203,14 @@ describe('milestones', () => {
     answer(json({ code: 'internal', message: 'no luck' }, 500))
     await flushPromises()
     expect(list.props('stateError')).toBeUndefined()
+  })
+
+  it('preselects the milestone for an issue opened from its page', async () => {
+    const { w, router } = await open('/acme/game/milestones/1')
+    const link = w.findAll('a').find((a) => a.attributes('href')?.includes('issues/new'))!
+    await router.push(link.attributes('href')!)
+    await flushPromises()
+    expect(w.findComponent(PynIssueForm).props('milestone')).toBe(1)
   })
 
   it("shows a milestone's progress and only its issues", async () => {

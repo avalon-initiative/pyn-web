@@ -2,7 +2,7 @@
 import { PynIssueForm, PynViewSummary, repoPath } from '@avalon-initiative/pyn-common-ui'
 import type { Milestone, NewIssue } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { createIssue } from '../api/issues'
 import { allMilestones, setIssueMilestone } from '../api/milestones'
 import { useAction } from '../state/action.state'
@@ -18,6 +18,7 @@ import { hasRole } from '../state/repo-access.state'
 const { t } = useT()
 const { target, repo, permissions, frozen, issuesSupported, reloadIssues } = inject(repoKey)!
 const router = useRouter()
+const route = useRoute()
 const create = useAction()
 const title = ref('')
 const body = ref('')
@@ -36,7 +37,10 @@ watch(
     if (!triage.value) return
     try {
       const open = await allMilestones(to, 'open')
-      if (to === target.value) milestones.value = open.map((m) => toMilestone(m, to))
+      if (to !== target.value) return
+      milestones.value = open.map((m) => toMilestone(m, to))
+      const asked = Number(route.query.milestone)
+      if (open.some((m) => m.number === asked)) milestone.value = asked
     } catch {
       // Without them no milestone is offered.
     }

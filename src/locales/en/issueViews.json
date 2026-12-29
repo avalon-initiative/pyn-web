@@ -5,5 +5,7 @@
   "capped": "Showing the newest {shown} of {total} issues.",
   "labelsTab": "Labels",
   "discard": "Discard what you have written and not sent?",
-  "milestoneNotSet": "The issue was opened, but its milestone was not set: {error}"
+  "milestoneNotSet": "The issue was opened, but its milestone was not set: {error}",
+  "teamOnly": "Team only",
+  "signInToComment": "Sign in to comment."
 }
