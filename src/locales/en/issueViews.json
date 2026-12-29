@@ -4,5 +4,6 @@
   "unsupported": "This server does not support issues. An administrator can upgrade it to use them.",
   "capped": "Showing the newest {shown} of {total} issues.",
   "labelsTab": "Labels",
-  "discard": "Discard what you have written and not sent?"
+  "discard": "Discard what you have written and not sent?",
+  "milestoneNotSet": "The issue was opened, but its milestone was not set: {error}"
 }

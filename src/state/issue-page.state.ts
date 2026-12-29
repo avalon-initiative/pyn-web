@@ -3,6 +3,7 @@ import type { ComputedRef, Ref } from 'vue'
 import type {
   Issue,
   IssueLabel,
+  IssueStateReason,
   IssueTimelineEntry,
   Milestone,
   RepoRef,
@@ -12,6 +13,7 @@ import * as milestoneApi from '../api/milestones'
 import { allMembers } from '../api/repos'
 import type { Schemas } from '../api/schema'
 import { useAction } from './action.state'
+import { issueKey, takeNotice } from './issue-notice.state'
 import { allPages, commentId, toIssue, toLabel, toTimeline } from './issue.state'
 import { toMilestone } from './milestone.state'
 
@@ -37,6 +39,7 @@ export function useIssuePage(opts: {
   const milestones = ref<Milestone[] | null>(null)
 
   const comment = ref('')
+  const commentInternal = ref(false)
   const editingTitle = ref(false)
   const titleDraft = ref('')
   const editingId = ref<string | null>(null)
@@ -50,7 +53,9 @@ export function useIssuePage(opts: {
   const assign = useAction()
   const label = useAction()
   const milestone = useAction()
-  const actions = [page, title, edit, post, state, assign, label, milestone]
+  const visibility = useAction()
+  const remove = useAction()
+  const actions = [page, title, edit, post, state, assign, label, milestone, visibility, remove]
   let seq = 0
 
   const issue = computed<Issue | null>(() =>
@@ -73,6 +78,9 @@ export function useIssuePage(opts: {
     signedIn.value
       ? comments.value.filter((c) => c.author.user === me.value).map((c) => `c${c.id}`)
       : [],
+  )
+  const deletableComments = computed(() =>
+    signedIn.value && triage.value ? comments.value.map((c) => `c${c.id}`) : [],
   )
   const candidates = computed(() => [...new Set([me.value, ...members.value])].filter(Boolean))
 
@@ -146,20 +154,26 @@ export function useIssuePage(opts: {
     milestones.value = read
   }
 
-  async function postComment(current: () => boolean, body: string) {
-    await api.commentIssue(target.value, number.value, body)
+  // Also team only while the issue shown is, so a stale page cannot publish it.
+  async function postComment(current: () => boolean, body: string, internal?: boolean) {
+    const team = internal || server.value?.internal
+    await api.commentIssue(target.value, number.value, { body, ...(team && { internal: true }) })
     if (current()) comment.value = ''
   }
 
-  const submitComment = (body: string) =>
+  const submitComment = (body: string, internal?: boolean) =>
     on(post, async (current) => {
-      await postComment(current, body)
+      await postComment(current, body, internal)
       await refresh(current)
     })
 
-  const changeState = (body: string, change: () => Promise<Server>) =>
+  const changeState = (
+    body: string,
+    internal: boolean | undefined,
+    change: () => Promise<Server>,
+  ) =>
     on(state, async (current) => {
-      if (body) await postComment(current, body)
+      if (body) await postComment(current, body, internal)
       try {
         await change()
       } catch (e) {
@@ -170,13 +184,13 @@ export function useIssuePage(opts: {
       opts.changed()
       await refresh(current)
     })
-  const close = (reason: 'completed' | 'not_planned', body: string) => {
+  const close = (said: { reason: IssueStateReason; body: string; internal?: boolean }) => {
     const [t, n] = [target.value, number.value]
-    return changeState(body, () => api.closeIssue(t, n, reason))
+    return changeState(said.body, said.internal, () => api.closeIssue(t, n, said.reason))
   }
-  const reopen = (body: string) => {
+  const reopen = (body: string, internal?: boolean) => {
     const [t, n] = [target.value, number.value]
-    return changeState(body, () => api.reopenIssue(t, n))
+    return changeState(body, internal, () => api.reopenIssue(t, n))
   }
 
   const saveTitle = (value: string) =>
@@ -195,11 +209,22 @@ export function useIssuePage(opts: {
       await refresh(current)
     })
 
+  const deleteComment = (id: string) =>
+    on(remove, async (current) => {
+      await api.deleteIssueComment(target.value, number.value, commentId(id))
+      if (!current()) return
+      comments.value = comments.value.filter((c) => `c${c.id}` !== id)
+      if (editingId.value === id) editingId.value = null
+      await refresh(current)
+    })
+
   const change = (action: ReturnType<typeof useAction>, request: () => Promise<unknown>) =>
     on(action, async (current) => {
       await request()
       await refresh(current)
     })
+  const setInternal = (internal: boolean) =>
+    change(visibility, () => api.updateIssue(target.value, number.value, { internal }))
   const addAssignee = (user: string) =>
     change(assign, () => api.addIssueAssignee(target.value, number.value, user))
   const removeAssignee = (user: string) =>
@@ -230,6 +255,7 @@ export function useIssuePage(opts: {
       events.value = []
       milestones.value = null
       comment.value = ''
+      commentInternal.value = false
       editingTitle.value = false
       editingId.value = null
       for (const a of actions) {
@@ -237,6 +263,9 @@ export function useIssuePage(opts: {
         a.error.value = ''
         a.missing.value = false
       }
+      milestone.error.value = takeNotice(
+        issueKey(target.value.owner, target.value.name, number.value),
+      )
       void load()
     },
     { immediate: true },
@@ -274,6 +303,7 @@ export function useIssuePage(opts: {
     labels,
     milestones,
     comment,
+    commentInternal,
     editingTitle,
     titleDraft,
     editingId,
@@ -281,6 +311,7 @@ export function useIssuePage(opts: {
     unsent,
     editable,
     editableComments,
+    deletableComments,
     canReopen,
     signedIn,
     candidates,
@@ -292,6 +323,10 @@ export function useIssuePage(opts: {
     assign,
     label,
     milestone,
+    visibility,
+    remove,
+    deleteComment,
+    setInternal,
     submitComment,
     close,
     reopen,

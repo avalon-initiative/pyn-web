@@ -96,17 +96,6 @@ const onDelete = (number: number) =>
 const setStatus = (s: IssueState) =>
   router.replace({ query: { ...route.query, state: s === 'open' ? undefined : s } })
 
-// The library form keeps its own fields, so they are read from the page.
-function onInput(event: Event) {
-  const form = (event.target as Element).closest('form')
-  if (!form) return
-  const value = (selector: string) => form.querySelector<HTMLInputElement>(selector)!.value
-  const old = list.items.value.find((m) => m.number === editing.value)
-  changed.value =
-    value('input:not([type=date])').trim() !== (old?.title ?? '') ||
-    value('textarea').trim() !== (old?.description ?? '') ||
-    value('input[type=date]') !== (old?.dueOn ?? '')
-}
 const unsent = () => editing.value !== null && changed.value && !save.busy.value
 useUnloadGuard(() => !!me.value && unsent())
 
@@ -171,7 +160,7 @@ watch(
       :title-error="exists ? save.error.value || undefined : undefined"
       :state-error="change.error.value || (list.loaded.value && list.error.value) || undefined"
       :delete-error="remove.error.value || undefined"
-      @input="onInput"
+      @dirty="changed = $event"
       @update:status="setStatus"
       @create="create"
       @update="update"

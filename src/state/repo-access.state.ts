@@ -9,6 +9,10 @@ export const MANAGE_ROLES = 'manage_roles'
 export const readerPermissions = (permissions: string[], visibility: string) =>
   visibility === 'public' && !permissions.includes('read') ? ['read', ...permissions] : permissions
 
+// A public repository gives everyone `read`, so only more than that shows a role there.
+export const hasRole = (permissions: string[], visibility: string | undefined) =>
+  permissions.some((p) => p !== 'read' || visibility === 'private')
+
 export const isRepoOwner = (owner: string, user: string, org: OrgInfo | null) =>
   !isActing() && (owner === user || isOrgOwner(org))
 

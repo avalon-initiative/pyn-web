@@ -29,17 +29,15 @@ export const labelBody = (l: NewLabel) => ({
   description: l.description,
 })
 
-// The library names no `duplicate`; it is shown as not planned.
-const toReason = (r: string | null | undefined) =>
-  r == null ? null : r === 'completed' ? 'completed' : 'not_planned'
+const visibilityOf = (internal: boolean) => (internal ? 'internal' : 'public')
 
 export const toIssueSummary = (i: Wire['IssueSummary'], target: RepoRef): IssueSummary => ({
   number: i.number,
   title: i.title,
   type: i.type,
   state: i.state,
-  stateReason: toReason(i.state_reason),
-  visibility: i.internal ? 'internal' : 'public',
+  stateReason: i.state_reason ?? null,
+  visibility: visibilityOf(i.internal),
   labels: i.labels.map(toLabel),
   author: i.author,
   assignees: i.assignees,
@@ -59,16 +57,21 @@ export const toIssue = (i: Wire['Issue'], target: RepoRef): Issue => ({
 })
 
 function toEvent(e: Wire['IssueEvent'], labels: IssueLabel[]): IssueEvent {
-  const base = { id: `e${e.id}`, kind: e.kind, actor: e.actor, at: e.at }
-  if (e.kind === 'labeled' && e.to)
-    return {
-      ...base,
-      label: labels.find((l) => l.name === e.to) ?? { id: 0, name: e.to, color: UNKNOWN_COLOR },
-    }
-  if (e.kind === 'assigned') return { ...base, assignee: e.subject ?? undefined }
-  if (e.kind === 'closed') return { ...base, reason: toReason(e.to) }
-  if (e.kind === 'retitled') return { ...base, from: e.from ?? '', to: e.to ?? '' }
-  return base
+  const name = e.kind === 'labeled' ? e.to : e.kind === 'unlabeled' ? e.from : null
+  return {
+    id: `e${e.id}`,
+    kind: e.kind,
+    actor: e.actor,
+    at: e.at,
+    from: e.from,
+    to: e.to,
+    visibility: visibilityOf(e.internal),
+    label: name
+      ? (labels.find((l) => l.name === name) ?? { id: 0, name, color: UNKNOWN_COLOR })
+      : undefined,
+    assignee: e.subject ?? undefined,
+    reason: e.kind === 'closed' ? (e.to as Wire['IssueCloseReason']) : undefined,
+  }
 }
 
 /** Comments and events in one list, oldest first. */
@@ -87,7 +90,7 @@ export function toTimeline(
         body: c.body,
         createdAt: c.created_at,
         editedAt: c.edited_at,
-        visibility: c.internal ? 'internal' : 'public',
+        visibility: visibilityOf(c.internal),
       },
     ]),
   ]
