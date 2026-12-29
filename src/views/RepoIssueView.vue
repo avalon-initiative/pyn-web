@@ -99,6 +99,11 @@ onBeforeRouteUpdate(mayLeave)
       @reopen="p.reopen"
       @assign="p.addAssignee"
       @unassign="p.removeAssignee"
+      :can-milestone="triage && !!p.milestones.value"
+      :milestones="p.milestones.value ?? undefined"
+      :milestone-busy="p.milestone.busy.value"
+      :milestone-error="p.milestone.error.value || undefined"
+      @set-milestone="p.setMilestone"
       @add-label="p.addLabel"
       @remove-label="p.removeLabel"
     />

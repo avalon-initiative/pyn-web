@@ -12,9 +12,18 @@ older server the issue pages say so.
 
 ## The list
 
-The list shows open issues; switch to closed ones above it, and filter by label or type. The filters and the search
+The list shows open issues; switch to closed ones above it, and filter by label, type or milestone. The filters and the search
 text are kept in the address, so a filtered list can be shared as a link. The search looks at titles, authors and
 numbers among the newest 1000 matching issues, and the page says when there are more.
+
+## Milestones
+
+**Milestones**, above the list, shows the repository's open or closed milestones with their due dates and progress.
+People who can check in create, edit, close, reopen and delete them, and set an issue's milestone on its page; an issue
+is in one milestone at most. Deleting a milestone keeps its issues. A milestone's own page lists its issues. Progress
+counts only the issues you can see. On a server without milestones these controls are not shown.
+
+The issue timeline does not show when an issue was added to or removed from a milestone.
 
 ## Opening and discussing
 

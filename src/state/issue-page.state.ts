@@ -4,13 +4,16 @@ import type {
   Issue,
   IssueLabel,
   IssueTimelineEntry,
+  Milestone,
   RepoRef,
 } from '@avalon-initiative/pyn-common-ui'
 import * as api from '../api/issues'
+import * as milestoneApi from '../api/milestones'
 import { allMembers } from '../api/repos'
 import type { Schemas } from '../api/schema'
 import { useAction } from './action.state'
 import { allPages, commentId, toIssue, toLabel, toTimeline } from './issue.state'
+import { toMilestone } from './milestone.state'
 
 type Server = Schemas['Issue']
 
@@ -30,6 +33,8 @@ export function useIssuePage(opts: {
   const events = ref<Schemas['IssueEvent'][]>([])
   const labels = ref<IssueLabel[]>([])
   const members = ref<string[]>([])
+  // Null without milestones: an older server, or they could not be read.
+  const milestones = ref<Milestone[] | null>(null)
 
   const comment = ref('')
   const editingTitle = ref(false)
@@ -44,7 +49,8 @@ export function useIssuePage(opts: {
   const state = useAction()
   const assign = useAction()
   const label = useAction()
-  const actions = [page, title, edit, post, state, assign, label]
+  const milestone = useAction()
+  const actions = [page, title, edit, post, state, assign, label, milestone]
   let seq = 0
 
   const issue = computed<Issue | null>(() =>
@@ -99,6 +105,18 @@ export function useIssuePage(opts: {
     ])
   }
 
+  // The open ones and the issue's own, which may be closed.
+  async function readMilestones(t: RepoRef, own?: number) {
+    try {
+      const open = await milestoneApi.allMilestones(t, 'open')
+      if (own !== undefined && !open.some((m) => m.number === own))
+        open.push(await milestoneApi.getMilestone(t, own))
+      return open.map((m) => toMilestone(m, t))
+    } catch {
+      return null
+    }
+  }
+
   const load = () =>
     on(page, async (current) => {
       const [t, n] = [target.value, number.value]
@@ -112,16 +130,20 @@ export function useIssuePage(opts: {
       comments.value = said
       events.value = happened
       labels.value = repoLabels.map(toLabel)
+      const read = await readMilestones(t, found.milestone?.number)
+      if (current()) milestones.value = read
     })
 
   // Rereads the issue and its timeline after a change.
   async function refresh(current: () => boolean) {
     const [t, n] = [target.value, number.value]
     const [found, [said, happened]] = await Promise.all([api.getIssue(t, n), readTimeline(t, n)])
+    const read = await readMilestones(t, found.milestone?.number)
     if (!current()) return
     server.value = found
     comments.value = said
     events.value = happened
+    milestones.value = read
   }
 
   async function postComment(current: () => boolean, body: string) {
@@ -187,6 +209,15 @@ export function useIssuePage(opts: {
   const removeLabel = (id: number) =>
     change(label, () => api.removeIssueLabel(target.value, number.value, id))
 
+  const setMilestone = (id: number | null) => {
+    const [t, n] = [target.value, number.value]
+    return change(milestone, () =>
+      id === null
+        ? milestoneApi.clearIssueMilestone(t, n)
+        : milestoneApi.setIssueMilestone(t, n, id),
+    )
+  }
+
   watch(editingId, () => (edit.error.value = ''))
   watch(editingTitle, () => (title.error.value = ''))
 
@@ -197,6 +228,7 @@ export function useIssuePage(opts: {
       server.value = null
       comments.value = []
       events.value = []
+      milestones.value = null
       comment.value = ''
       editingTitle.value = false
       editingId.value = null
@@ -240,6 +272,7 @@ export function useIssuePage(opts: {
     issue,
     timeline,
     labels,
+    milestones,
     comment,
     editingTitle,
     titleDraft,
@@ -258,6 +291,7 @@ export function useIssuePage(opts: {
     state,
     assign,
     label,
+    milestone,
     submitComment,
     close,
     reopen,
@@ -268,5 +302,6 @@ export function useIssuePage(opts: {
     removeAssignee,
     addLabel,
     removeLabel,
+    setMilestone,
   }
 }

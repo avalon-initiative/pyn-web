@@ -85,6 +85,8 @@ const REPO_PAGES = new Set([
   'issues',
   'issue-new',
   'issue',
+  'milestones',
+  'milestone',
   'settings-webhooks',
   'settings-storage',
   'settings-audit',

@@ -1,0 +1,181 @@
+import { flushPromises } from '@vue/test-utils'
+import {
+  PynIssueList,
+  PynIssuePage,
+  PynMilestoneList,
+  PynRepoShell,
+} from '@avalon-initiative/pyn-common-ui'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { repo as repoInfo } from './fixtures/landing-data'
+import { mountApp } from './helpers/app'
+import { json, stubFetch } from './helpers/http'
+
+const BASE = '/v1/repos/acme/game'
+const who = (user: string) => ({ user })
+const first = {
+  number: 1,
+  title: 'First release',
+  description: 'The gate.',
+  state: 'open',
+  due_on: '2020-01-01',
+  created_at: '2026-10-01T09:00:00Z',
+  updated_at: '2026-10-01T09:00:00Z',
+  open_issues: 1,
+  closed_issues: 3,
+}
+const issue = {
+  number: 4,
+  title: 'Drawbridge is grey',
+  type: 'bug',
+  state: 'open',
+  internal: false,
+  author: who('bob'),
+  created_at: '2026-10-01T09:00:00Z',
+  updated_at: '2026-10-01T09:00:00Z',
+  assignees: [],
+  labels: [],
+  milestone: { number: 1, title: 'First release' },
+  comments: 0,
+  body: '',
+}
+
+type Call = { url: string; method: string; body: unknown }
+
+/** `old` answers as a server with issues but no milestones; `taken` refuses a new title. */
+function stubServer({ old = false, taken = false, permissions = ['read', 'checkin'] } = {}) {
+  const calls: Call[] = []
+  let made = 0
+  stubFetch((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
+    calls.push({ url, method, body })
+    const [path, search = ''] = url.split('?')
+    if (path === '/v1/session')
+      return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
+    if (path === '/v1/setup') return json({ initialised: true })
+    if (path === '/v1/me') return json({ user: 'bob', admin: false })
+    if (path === '/v1/server') return json({ version: '0', revision: 'x' })
+    if (path === BASE) return json({ ...repoInfo, owner: 'acme', name: 'game' })
+    if (path === `${BASE}/me`) return json({ permissions })
+    const missing = json({ code: 'not_found', message: 'x' }, 404)
+    if (path === `${BASE}/issues`) {
+      const open = new URLSearchParams(search).get('state') !== 'closed'
+      return json({ issues: open ? [issue] : [], next_before: null, total: open ? 1 : 0 })
+    }
+    if (path === `${BASE}/issues/4`) return json(issue)
+    if (path.endsWith('/comments')) return json({ comments: [], next_after: null })
+    if (path.endsWith('/events')) return json({ events: [], next_after: null })
+    if (path === `${BASE}/labels`) return json([])
+    if (old) return missing
+    if (path === `${BASE}/milestones` && method === 'POST') {
+      if (taken) return json({ code: 'milestone_exists', message: 'taken' }, 409)
+      made++
+      return json({ ...first, number: 2 })
+    }
+    if (path === `${BASE}/milestones`) {
+      const open = new URLSearchParams(search).get('state') !== 'closed'
+      return json({
+        milestones: open ? [first] : [],
+        next_after: null,
+        total: open ? 1 + made : 0,
+      })
+    }
+    if (path === `${BASE}/milestones/1`) return json(first)
+    if (path === `${BASE}/issues/4/milestone`) return json({ ...issue, milestone: null })
+    return json({ code: 'milestone_not_found', message: 'no milestone' }, 404)
+  })
+  return calls
+}
+
+async function open(path: string, options = {}) {
+  const calls = stubServer(options)
+  const app = await mountApp(path)
+  await flushPromises()
+  return { ...app, calls }
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('milestones', () => {
+  it('lists the milestones with progress under the Issues tab', async () => {
+    const { w } = await open('/acme/game/milestones')
+    expect(w.findComponent(PynRepoShell).props('current')).toBe('issues')
+    expect(w.findAll('[data-milestone]')).toHaveLength(1)
+    expect(w.find('[data-numbers]').text()).toContain('75% complete')
+  })
+
+  it('offers no management without checkin', async () => {
+    const { w } = await open('/acme/game/milestones', { permissions: ['read'] })
+    expect(w.findComponent(PynMilestoneList).props('canEdit')).toBe(false)
+  })
+
+  it('creates a milestone and closes the form', async () => {
+    const { w, calls } = await open('/acme/game/milestones')
+    await w.find('[data-new-milestone]').trigger('click')
+    const list = w.findComponent(PynMilestoneList)
+    await list.find('form input').setValue('Next')
+    await list.find('form').trigger('submit')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      title: 'Next',
+      description: '',
+      due_on: null,
+    })
+    expect(list.props('editing')).toBe(null)
+  })
+
+  it('names a taken title under the field', async () => {
+    const { w } = await open('/acme/game/milestones', { taken: true })
+    const list = w.findComponent(PynMilestoneList)
+    list.vm.$emit('create', { title: 'First release', description: '', dueOn: null })
+    await flushPromises()
+    expect(list.props('titleError')).toBe('taken')
+    expect(list.props('saveError')).toBeUndefined()
+  })
+
+  it("shows a milestone's progress and only its issues", async () => {
+    const { w, calls } = await open('/acme/game/milestones/1')
+    expect(w.find('[data-milestone-summary]').text()).toContain('Overdue')
+    expect(w.find('[data-milestone-summary]').text()).toContain('75% complete, 1 open, 3 closed')
+    expect(w.findAll('[data-issue]')).toHaveLength(1)
+    expect(calls.map((c) => c.url)).toContain(`${BASE}/issues?milestone=1&state=open&limit=100`)
+  })
+
+  it('says a milestone is not there', async () => {
+    const { w } = await open('/acme/game/milestones/9')
+    expect(w.find('[data-milestone-summary]').exists()).toBe(false)
+    expect(w.text()).not.toContain('does not support milestones')
+  })
+
+  it('filters the issue list and links to the milestones', async () => {
+    const { w, calls } = await open('/acme/game/issues?milestone=none')
+    expect(calls.map((c) => c.url)).toContain(`${BASE}/issues?milestone=none&state=open&limit=100`)
+    expect(w.findComponent(PynIssueList).props('selectedMilestone')).toBe('none')
+    expect(w.find('a[href="/acme/game/milestones"]').exists()).toBe(true)
+  })
+
+  it('takes an issue out of its milestone', async () => {
+    const { w, calls } = await open('/acme/game/issues/4')
+    const page = w.findComponent(PynIssuePage)
+    expect(page.props('issue').milestone?.href).toBe('/acme/game/milestones/1')
+    page.vm.$emit('setMilestone', null)
+    await flushPromises()
+    expect(calls.map((c) => [c.method, c.url])).toContainEqual([
+      'DELETE',
+      `${BASE}/issues/4/milestone`,
+    ])
+  })
+
+  it('hides or explains on a server without milestones', async () => {
+    const list = await open('/acme/game/issues', { old: true })
+    expect(list.w.findAll('[data-issue]')).toHaveLength(1)
+    expect(list.w.find('a[href="/acme/game/milestones"]').exists()).toBe(false)
+    const page = await open('/acme/game/issues/4', { old: true })
+    expect(page.w.findComponent(PynIssuePage).props('canMilestone')).toBe(false)
+    expect(page.w.findComponent(PynIssuePage).props('milestones')).toBeUndefined()
+    for (const path of ['/acme/game/milestones', '/acme/game/milestones/1']) {
+      const { w } = await open(path, { old: true })
+      expect(w.text()).toContain('This server does not support milestones.')
+    }
+  })
+})

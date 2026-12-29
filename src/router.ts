@@ -43,6 +43,8 @@ import RepoFilesView from './views/RepoFilesView.vue'
 import RepoForkView from './views/RepoForkView.vue'
 import RepoHistoryView from './views/RepoHistoryView.vue'
 import RepoInsightsView from './views/RepoInsightsView.vue'
+import RepoMilestonesView from './views/RepoMilestonesView.vue'
+import RepoMilestoneView from './views/RepoMilestoneView.vue'
 import RepoIssueNewView from './views/RepoIssueNewView.vue'
 import RepoIssuesView from './views/RepoIssuesView.vue'
 import RepoIssueView from './views/RepoIssueView.vue'
@@ -251,6 +253,18 @@ export const routes: RouteRecordRaw[] = [
         path: 'issues/:number(\\d+)',
         name: 'issue',
         component: RepoIssueView,
+        meta: { public: true },
+      },
+      {
+        path: 'milestones',
+        name: 'milestones',
+        component: RepoMilestonesView,
+        meta: { public: true },
+      },
+      {
+        path: 'milestones/:number(\\d+)',
+        name: 'milestone',
+        component: RepoMilestoneView,
         meta: { public: true },
       },
       { path: 'pulls', name: 'pulls', component: RepoPullsView, meta: { public: true } },

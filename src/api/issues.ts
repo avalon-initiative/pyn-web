@@ -8,6 +8,7 @@ export type IssueQuery = {
   state?: 'open' | 'closed'
   type?: string
   label?: string
+  milestone?: string
   before?: number
   limit?: number
 }
