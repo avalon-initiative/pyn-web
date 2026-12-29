@@ -7,6 +7,7 @@ import { routes as builtInRoutes, makeRouter } from './router'
 import { publicPage, publicPageRoutes, validateExtension } from './state/extension.state'
 import type { PynExtension } from './types/extension.types'
 import { addNamespace, startLanguage } from './state/i18n.state'
+import { watchUserActions } from './state/operation.state'
 import { refHrefFor } from './state/refs.state'
 
 const namesOf = (rs: readonly RouteRecordRaw[]): string[] =>
@@ -20,6 +21,7 @@ export function createPynApp(ext: PynExtension = {}, history: RouterHistory = cr
   })
   if (ext.texts) addNamespace(ext.texts.namespace, ext.texts.languages)
   startLanguage()
+  watchUserActions()
   const router = makeRouter(history, [...publicPageRoutes(ext.publicPages), ...(ext.routes ?? [])])
   const app = createApp(App, {
     navItems: ext.navItems ?? [],

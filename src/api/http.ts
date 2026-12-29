@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch'
 import { reportAccessSession } from '../state/acting.state'
 import { csrfHeaders } from '../state/csrf.state'
+import { operationHeaders } from '../state/operation.state'
 import { reportPendingDeletion } from '../state/pending.state'
 import { reportEnrolmentRequired } from '../state/two-factor.state'
 import { noteWrite } from '../state/writes.state'
@@ -54,7 +55,11 @@ async function sameOriginFetch(req: Request): Promise<Response> {
 
 /** A JSON POST sent at once with `keepalive`, so it still goes out while the page unloads. */
 export async function postOnUnload(path: string, body: unknown): Promise<void> {
-  const headers = { 'Content-Type': 'application/json', ...csrfHeaders('POST', path) }
+  const headers = {
+    'Content-Type': 'application/json',
+    ...csrfHeaders('POST', path),
+    ...operationHeaders(),
+  }
   const init = { method: 'POST', keepalive: true, headers, body: JSON.stringify(body) }
   noteWrite('POST')
   const res = await globalThis.fetch(path, init)
@@ -75,7 +80,8 @@ export const api = createClient<paths>({
 
 api.use({
   onRequest({ request }) {
-    const headers = csrfHeaders(request.method, new URL(request.url).pathname)
+    const path = new URL(request.url).pathname
+    const headers = { ...csrfHeaders(request.method, path), ...operationHeaders() }
     for (const [k, v] of Object.entries(headers)) request.headers.set(k, v)
     noteWrite(request.method)
     return request

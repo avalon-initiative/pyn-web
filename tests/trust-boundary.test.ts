@@ -17,7 +17,7 @@ import { json, stubFetch } from './helpers/http'
 // Names a client must never invent: the server derives all of them from the session or token.
 const CLAIM =
   /^(user|username|actor|owner_id|role|roles|permissions?|admin|is_admin|entitlements?)$/i
-const ALLOWED_HEADERS = new Set(['accept', 'content-type', 'x-pyn-csrf'])
+const ALLOWED_HEADERS = new Set(['accept', 'content-type', 'x-pyn-csrf', 'x-operation-id'])
 const CREATED_TOKEN = {
   token: 'pyn_secret',
   info: {
@@ -200,13 +200,13 @@ describe('what the client can change', () => {
       expect(text, p).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/)
   })
 
-  it('uses no request header other than the CSRF token', () => {
+  it('uses no request header other than the CSRF token and the operation id', () => {
     for (const [p, source] of sources) {
       // Reading a header off a response sends nothing.
       const text = source.replace(/\bres\.headers\.get\([^)]*\)/g, '')
       const names = [...text.matchAll(/['"](X-[A-Za-z-]+|Authorization)['"]/g)].map((m) => m[1])
       expect(
-        names.filter((n) => n !== 'X-Pyn-CSRF'),
+        names.filter((n) => n !== 'X-Pyn-CSRF' && n !== 'X-Operation-Id'),
         p,
       ).toEqual([])
     }

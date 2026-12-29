@@ -15,6 +15,7 @@ re-checks every request. `tests/trust-boundary.test.ts` and `scripts/check_publi
 - The `X-Pyn-CSRF` header on state-changing requests, with the token the server returned at sign-in or from
   `GET /v1/session`. During an [access session](using/settings.md#acting-as-an-account) the token comes from
   `GET /v1/me` and is sent on reads too.
+- A random `X-Operation-Id`, one per thing the person did, which only groups the server's log lines.
 - The arguments of the action the person took (a path, a reason, a name, a role being granted to someone else).
 
 It never sends its own user name, role, permission, admin flag or entitlement as a claim; identity comes from the cookie.
