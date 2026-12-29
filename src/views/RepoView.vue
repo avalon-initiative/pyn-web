@@ -37,6 +37,7 @@ import {
   putWatch,
   repoMe,
 } from '../api/repos'
+import { listIssues } from '../api/issues'
 import { listPulls } from '../api/pulls'
 import { listTags } from '../api/tags'
 import { useAction } from '../state/action.state'
@@ -44,6 +45,7 @@ import { useBranches, useRefName, useViewing } from '../state/branch.state'
 import { compareChanges, useBranchCompare } from '../state/compare.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { useContributorCommits } from '../state/contributors.state'
+import { useT } from '../state/i18n.state'
 import { mayReadFreeze, useOwnerFreeze } from '../state/freeze.state'
 import { refusedSignedOut } from '../state/public.state'
 import { signInHref } from '../state/sign-in.state'
@@ -51,7 +53,7 @@ import { summaryCache } from '../state/summary-cache.state'
 import { useRepoStar } from '../state/repo-star.state'
 import { useRepoWatch } from '../state/repo-watch.state'
 import { canFork, forkButton, forkLinks, forkOf } from '../state/repo-fork.state'
-import { withRepoTabs } from '../state/repo-tabs.state'
+import { withIssuesTab, withRepoTabs } from '../state/repo-tabs.state'
 import { isRepoOwner, readerPermissions, sessionPermissions } from '../state/repo-access.state'
 import { isActing } from '../state/acting.state'
 import { lockHolders, railBranches } from '../state/repo-rail.state'
@@ -64,6 +66,7 @@ const STRIP_LOCKS = 50
 const MAX_PAGE = 200
 const CONTRIBUTOR_COMMITS = 200
 const FORK_MENU = 10
+const { t } = useT()
 const route = useRoute()
 const router = useRouter()
 const { user, admin, requestSignIn } = inject(sessionKey)!
@@ -100,6 +103,8 @@ const locks = ref<LockInfo[] | null>(null)
 const lockCount = ref<number | undefined>(undefined)
 const openPulls = ref<number | undefined>(undefined)
 const forks = ref<ForkLink[] | undefined>(undefined)
+const openIssues = ref<number | undefined>(undefined)
+const issuesSupported = ref<boolean | undefined>(undefined)
 const notFound = ref(false)
 const ownerAvatar = computed(() => repo.value?.owner_identity?.avatar_url ?? null)
 // A signed-out miss reads the same for a private and a missing repository.
@@ -247,6 +252,19 @@ async function loadPullCount() {
   }
 }
 
+// An older server has no issues route and answers 404.
+async function loadIssueCount() {
+  const t = target.value
+  try {
+    const { total } = await listIssues(t, { state: 'open', limit: 1 })
+    if (t !== target.value) return
+    openIssues.value = total
+    issuesSupported.value = true
+  } catch (e) {
+    if (t === target.value) issuesSupported.value = !(e instanceof ApiError && e.status === 404)
+  }
+}
+
 // Only a repository with forks asks for them; the first page fills the Fork menu.
 async function loadForks() {
   const t = target.value
@@ -269,10 +287,13 @@ watch(
     locks.value = null
     lockCount.value = undefined
     openPulls.value = undefined
+    openIssues.value = undefined
+    issuesSupported.value = undefined
     load().then(() => {
       if (permissions.value.includes('read')) {
         void loadLocks()
         void loadPullCount()
+        void loadIssueCount()
       }
       if (repo.value) void loadForks()
     })
@@ -324,17 +345,27 @@ provide(repoKey, {
   tagsHref,
   reloadTags: tagList.reload,
   reloadPulls: loadPullCount,
+  issuesSupported,
+  reloadIssues: loadIssueCount,
   compare: { props: compareProps, show: showCompare, open: openChange },
   reload: async () => void (await load()),
   contributors,
 })
 
 const tabs = computed(() =>
-  withRepoTabs(
-    repoShellTabs(permissions.value, isRepoOwner(owner.value, user.value, org.value), {
-      serverAdmin: admin.value,
-      insights: true,
-    }),
+  withIssuesTab(
+    withRepoTabs(
+      repoShellTabs(permissions.value, isRepoOwner(owner.value, user.value, org.value), {
+        serverAdmin: admin.value,
+        insights: true,
+      }),
+    ),
+    {
+      supported: issuesSupported.value,
+      open: openIssues.value,
+      label: t('issueViews.tab'),
+      countLabel: (count) => t('issueViews.openCount', { count }),
+    },
   ),
 )
 const facts = computed<RepoFact[]>(() => {

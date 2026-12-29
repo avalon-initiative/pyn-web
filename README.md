@@ -96,6 +96,9 @@ See [docs/trust-boundary.md](https://docs.pynlab.cloud/web/latest/trust-boundary
 | `/:owner/:name`                                                                        | files and lock state; `tree/<path>` for a folder, `blob/<path>` for a file, `edit/<path>` to edit it     |
 | `/:owner/:name/{locks,history,insights,branches,tags,fork}`                            | repository pages; tabs follow the caller's permissions from `GET /v1/repos/{owner}/{name}/me`            |
 | `/:owner/:name/commit/:hash`                                                           | one commit                                                                                               |
+| `/:owner/:name/issues`, `/:owner/:name/issues/new`                                     | issues, and a new one                                                                                    |
+| `/:owner/:name/issues/:number`                                                         | one issue                                                                                                |
+| `/:owner/:name/settings/labels`                                                        | the repository's issue labels (those who edit the policy)                                                |
 | `/:owner/:name/pulls`, `/:owner/:name/pulls/new`                                       | pull requests, and a new one                                                                             |
 | `/:owner/:name/pulls/:number`                                                          | one pull request; `/commits`, `/checks` and `/files` for its tabs                                        |
 | `/:owner/:name/settings`, `/:owner/:name/settings/{members,roles,rules,storage,audit}` | the repository's settings                                                                                |

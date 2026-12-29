@@ -2902,6 +2902,223 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/repos/{owner}/{name}/issue-settings': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Who may open issues */
+    get: operations['get_issue_settings']
+    /** Set who may open issues */
+    put: operations['set_issue_settings']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List issues
+     * @description Readable without credentials when the repository is public. Internal issues are listed and counted only for people
+     *     with a role.
+     */
+    get: operations['list_issues']
+    put?: never
+    /** Open an issue */
+    post: operations['create_issue']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues/{number}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** One issue */
+    get: operations['get_issue']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /** Edit an issue */
+    patch: operations['update_issue']
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues/{number}/assignees/{user}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Assign someone to an issue */
+    put: operations['add_issue_assignee']
+    post?: never
+    /** Take someone off an issue */
+    delete: operations['remove_issue_assignee']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues/{number}/close': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Close an issue */
+    post: operations['close_issue']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues/{number}/comments': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** The comments of an issue */
+    get: operations['list_issue_comments']
+    put?: never
+    /** Comment on an issue */
+    post: operations['create_issue_comment']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues/{number}/comments/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Delete a comment */
+    delete: operations['delete_issue_comment']
+    options?: never
+    head?: never
+    /** Edit a comment */
+    patch: operations['update_issue_comment']
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues/{number}/events': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** The timeline of an issue */
+    get: operations['issue_events']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues/{number}/labels/{label}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Put a label on an issue */
+    put: operations['add_issue_label']
+    post?: never
+    /** Take a label off an issue */
+    delete: operations['remove_issue_label']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues/{number}/reopen': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Reopen an issue */
+    post: operations['reopen_issue']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/labels': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** The labels of a repository */
+    get: operations['list_issue_labels']
+    put?: never
+    /** Create a label */
+    post: operations['create_issue_label']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/labels/{label}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Delete a label */
+    delete: operations['delete_issue_label']
+    options?: never
+    head?: never
+    /** Edit a label */
+    patch: operations['update_issue_label']
+    trace?: never
+  }
   '/v1/repos/{owner}/{name}/lines': {
     parameters: {
       query?: never
@@ -3769,7 +3986,7 @@ export interface paths {
      */
     get: operations['list_tags']
     put?: never
-    /** Create a tag at a commit */
+    /** Create a tag at a commit, or with `force` move one */
     post: operations['create_tag']
     delete?: never
     options?: never
@@ -5008,6 +5225,9 @@ export interface components {
        */
       take_over?: boolean
     }
+    CloseIssue: {
+      reason?: components['schemas']['IssueCloseReason'] | null
+    }
     CodeRequest: {
       /** @description Six digits from the authenticator app, or a recovery code where the route says so. */
       code: string
@@ -5104,7 +5324,7 @@ export interface components {
     CommitPage: {
       /** @description Newest first. */
       commits: components['schemas']['Commit'][]
-      /** @description Pass as `before` to fetch the next, older page; null on the last page. */
+      /** @description Opaque: pass as `before` to fetch the next, older page; null on the last page. */
       next_before: string | null
     }
     /**
@@ -5161,6 +5381,29 @@ export interface components {
        */
       hours: number
       role: components['schemas']['Role']
+    }
+    CreateIssue: {
+      /** @description At most 64 KiB. */
+      body?: string | null
+      /** @description Only people with a role may ask for this. */
+      internal?: boolean | null
+      /** @description One line, 1 to 256 characters. */
+      title: string
+      /** @description `epic`, `issue` (the default), `task` or `bug`. */
+      type?: string | null
+    }
+    CreateIssueComment: {
+      /** @description 1 byte to 64 KiB. */
+      body: string
+      /** @description Only people with a role may ask for this; a comment on an internal issue is hidden with it. */
+      internal?: boolean | null
+    }
+    CreateIssueLabel: {
+      /** @description Six hex digits. */
+      color: string
+      description?: string | null
+      /** @description 1 to 50 characters, unique in any letter case. */
+      name: string
     }
     CreateOrgRequest: {
       /** @description Normalised to a canonical name (trimmed, spaces become `-`, lowercased); shares the namespace with user names: 2 to 39 letters, digits, `-` or `_`, not reserved. The typed form becomes the display name when it differs. */
@@ -5261,6 +5504,8 @@ export interface components {
       scopes: string[]
     }
     CreateTagRequest: {
+      /** @description Move the tag if the name is taken, as `git push --force` does. A server without it answers `tag_exists`. */
+      force?: boolean
       /** @description An optional note kept with the tag. */
       message?: string | null
       /** @description Git ref rules apply: no spaces, none of `~ ^ : ? * [ \`, no `..`. */
@@ -5719,6 +5964,115 @@ export interface components {
       /** Format: date-time */
       used_at?: string | null
       used_by?: string | null
+    }
+    Issue: components['schemas']['IssueSummary'] & {
+      body: string
+    }
+    /** @enum {string} */
+    IssueCloseReason: 'completed' | 'not_planned' | 'duplicate'
+    IssueComment: {
+      author: components['schemas']['PublicIdentity']
+      body: string
+      /** Format: date-time */
+      created_at: string
+      /** Format: date-time */
+      edited_at?: string | null
+      /** Format: int64 */
+      id: number
+      /** @description Seen only by people with a role in the repository. */
+      internal: boolean
+    }
+    IssueCommentPage: {
+      /** @description Oldest first. */
+      comments: components['schemas']['IssueComment'][]
+      /**
+       * Format: int64
+       * @description Pass as `after` to fetch the next page; null on the last page.
+       */
+      next_after: number | null
+    }
+    IssueEvent: {
+      actor: components['schemas']['PublicIdentity']
+      /** Format: date-time */
+      at: string
+      /** @description The title, type, visibility or label before the change. */
+      from?: string | null
+      /** Format: int64 */
+      id: number
+      internal: boolean
+      /**
+       * @description `closed`, `reopened`, `retitled`, `retyped`, `visibility_changed`, `labeled`, `unlabeled`, `assigned`,
+       *     `unassigned`, `comment_deleted` or `body_edited` (by someone other than the author, or an administrator acting as them); more may be added.
+       */
+      kind: string
+      subject?: components['schemas']['PublicIdentity'] | null
+      /** @description The same after it, or the reason of a close. */
+      to?: string | null
+    }
+    IssueEventPage: {
+      /** @description Oldest first. */
+      events: components['schemas']['IssueEvent'][]
+      /** Format: int64 */
+      next_after: number | null
+    }
+    IssueLabel: {
+      /** @description Six hex digits. */
+      color: string
+      description: string
+      /** Format: int64 */
+      id: number
+      name: string
+    }
+    /**
+     * @description Who may open issues and comment.
+     * @enum {string}
+     */
+    IssueOpeners: 'everyone' | 'members' | 'nobody'
+    IssuePage: {
+      /** @description Newest first. */
+      issues: components['schemas']['IssueSummary'][]
+      /**
+       * Format: int64
+       * @description Pass as `before` to fetch the next, older page; null on the last page.
+       */
+      next_before: number | null
+      /**
+       * Format: int64
+       * @description The matching issues the caller can read, across every page.
+       */
+      total: number
+    }
+    IssueSettings: {
+      open_to: components['schemas']['IssueOpeners']
+    }
+    /** @enum {string} */
+    IssueState: 'open' | 'closed'
+    /** @description An issue as a list shows it. */
+    IssueSummary: {
+      assignees: components['schemas']['PublicIdentity'][]
+      author: components['schemas']['PublicIdentity']
+      /** Format: date-time */
+      closed_at?: string | null
+      closed_by?: components['schemas']['PublicIdentity'] | null
+      /**
+       * Format: int32
+       * @description The comments the caller can read.
+       */
+      comments: number
+      /** Format: date-time */
+      created_at: string
+      /** @description Seen only by people with a role in the repository. */
+      internal: boolean
+      labels: components['schemas']['IssueLabel'][]
+      /** Format: int64 */
+      number: number
+      state: components['schemas']['IssueState']
+      state_reason?: components['schemas']['IssueCloseReason'] | null
+      title: string
+      /** @description `epic`, `issue`, `task` or `bug`. */
+      type: string
+      /** Format: date-time */
+      updated_at: string
     }
     /** @description One programming language's share of a repository, detected from file names. */
     LanguageShare: {
@@ -6429,6 +6783,13 @@ export interface components {
       /** @description Commits the client already has, normally its branch heads; ids the repository does not know are ignored. */
       haves?: string[]
     }
+    /** @description The JSON of a meta frame of a packed push. */
+    PackedPushMeta: {
+      /** @description As `PushRequest.edited_from`; several frames add up, and a path may be named once. */
+      edited_from?: {
+        [key: string]: string | null
+      }
+    }
     /** @description A passkey or security key the account has registered. */
     Passkey: {
       /** @description The passkey can be synced to other devices. */
@@ -7046,6 +7407,15 @@ export interface components {
       branch?: string | null
       /** @description The commits, oldest first; the first is a child of the branch's head, each next one of the one before. */
       commits: components['schemas']['PushObject'][]
+      /**
+       * @description By exclusive path, one claim per push about the target branch: the blob id of the target's content that the push's
+       *     first change of the path on that line replaced, or null for no file (for a merge resolution, the target side's).
+       *     The push is `stale_base` unless that is what the branch has, or a stored version made after it. A path left out
+       *     claims nothing. Send it only to a server with `push_edited_from`.
+       */
+      edited_from?: {
+        [key: string]: string | null
+      }
       /** @description The trees the commits need that the server may not have. Blobs are uploaded beforehand through the object routes. */
       trees: components['schemas']['PushObject'][]
     }
@@ -7779,6 +8149,8 @@ export interface components {
        *     https, or localhost). Without it, only authenticator apps are offered.
        */
       passkeys?: boolean
+      /** @description A push may say what its exclusive edits were made from (`edited_from`), and the server checks it. */
+      push_edited_from?: boolean
       /**
        * @description The first push to a repository with no commits is accepted whole, as an import: merges, unrelated roots and
        *     policy changes on side branches included, with no lock asked for. An older server refuses such a push.
@@ -8135,7 +8507,7 @@ export interface components {
       commit?: string | null
       state: components['schemas']['PullReviewState']
     }
-    /** @description A tag: an immutable name pointing at a commit. It never moves; deleting it frees the name. */
+    /** @description A tag: a name pointing at a commit. It moves only when forced; deleting it frees the name. */
     Tag: {
       /** @description The commit the tag points at. */
       commit: string
@@ -8218,7 +8590,7 @@ export interface components {
        */
       level: string
       /**
-       * @description Repository permissions: `metadata`, `contents`, `locks`, `policy`, `members`, `administration` or `audit`.
+       * @description Repository permissions: `metadata`, `contents`, `locks`, `policy`, `members`, `administration`, `audit` or `issues`.
        *     Organization permissions, for an organization owner: `org_members`, `org_teams`, `org_administration` or
        *     `org_audit`. Account permissions, for the caller's own account as owner: `account_profile`,
        *     `account_ssh_keys` or `account_locks`.
@@ -8356,6 +8728,21 @@ export interface components {
       link?: string | null
       /** @description Trimmed; 1 to 200 characters without control characters. */
       title?: string | null
+    }
+    UpdateIssue: {
+      body?: string | null
+      /** @description Changed by people who may triage only. */
+      internal?: boolean | null
+      title?: string | null
+      type?: string | null
+    }
+    UpdateIssueComment: {
+      body: string
+    }
+    UpdateIssueLabel: {
+      color?: string | null
+      description?: string | null
+      name?: string | null
     }
     /** @description The organization profile text; each field that is blank or left out is cleared. */
     UpdateOrgProfileRequest: {
@@ -16830,6 +17217,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description server_busy: a long write to the repository or an account rename holds the deletion up; nothing changed; Retry-After says how many seconds to wait */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   update_repo: {
@@ -17632,7 +18028,7 @@ export interface operations {
       query?: {
         /** @description list the commits this branch contains; the default branch if omitted */
         branch?: string
-        /** @description return commits older than this commit (an id or unique abbreviation) */
+        /** @description the previous page's `next_before`, with the same filters, or a commit (an id or unique abbreviation) to list what follows it */
         before?: string
         /** @description page size, default 50, max 200 */
         limit?: number
@@ -18296,7 +18692,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description fork_forbidden: a private source that does not allow forks; not_namespace_owner, not_org_member or repo_create_forbidden for the target owner; or a token without manage_roles or limited to repositories */
+      /** @description fork_forbidden: a private source that does not allow forks; not_namespace_owner, not_org_member or repo_create_forbidden for the target owner; or a token without manage_roles, without contents:read for a private source, or limited to repositories */
       403: {
         headers: {
           [name: string]: unknown
@@ -18332,13 +18728,13 @@ export interface operations {
         branch?: string
         /** @description a branch, tag or commit id (or unique abbreviation) to read at, tried in that order; excludes branch */
         ref?: string
-        /** @description one path's revisions, oldest first unless order says otherwise, paged; excludes filter */
+        /** @description one path's revisions, newest first, paged; excludes filter */
         path?: string
-        /** @description `oldest` (the default) or `newest`, the order of one path's revisions; with path only */
+        /** @description `newest`, the only order of one path's revisions; with path only */
         order?: string
         /** @description glob over paths for repository history; no slash matches at any depth */
         filter?: string
-        /** @description the previous page's next_cursor, for repository history and for path */
+        /** @description the previous page's next_cursor, for repository history and for path; a filtered or long page may be empty and still give one */
         before?: string
         /** @description page size, default 50, max 200 */
         limit?: number
@@ -18735,6 +19131,985 @@ export interface operations {
         content?: never
       }
       400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  get_issue_settings: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueSettings']
+        }
+      }
+    }
+  }
+  set_issue_settings: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IssueSettings']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueSettings']
+        }
+      }
+      /** @description forbidden: needs the manage_roles permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  list_issues: {
+    parameters: {
+      query?: {
+        /** @description open or closed; both if omitted */
+        state?: string
+        /** @description epic, issue, task or bug */
+        type?: string
+        /** @description only this account's issues */
+        author?: string
+        /** @description only issues assigned to this account */
+        assignee?: string
+        /** @description only issues with the label of this name */
+        label?: string
+        /** @description the `next_before` of the previous page */
+        before?: number
+        /** @description 1 to 100, default 30 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssuePage']
+        }
+      }
+      /** @description invalid_request for an unknown state or type */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  create_issue: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateIssue']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description invalid_request: bad title, body or type */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issues_restricted: the repository limits who may open issues, or an internal issue was asked for without a role */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  get_issue: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description issue_not_found, also for an internal issue the caller cannot see */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  update_issue: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateIssue']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description forbidden: not the author and no checkin permission; visibility needs it */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  add_issue_assignee: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+        /** @description someone with a role in the repository */
+        user: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description invalid_request: no role here, or 10 assignees already */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  remove_issue_assignee: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+        /** @description the assignee */
+        user: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  close_issue: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CloseIssue']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description forbidden: not the author and no checkin permission, or closed by someone else; issues_restricted: the repository's setting (reopening) */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  list_issue_comments: {
+    parameters: {
+      query?: {
+        /** @description the `next_after` of the previous page */
+        after?: number
+        /** @description 1 to 100, default 30 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueCommentPage']
+        }
+      }
+      /** @description issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  create_issue_comment: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateIssueComment']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueComment']
+        }
+      }
+      /** @description issues_restricted */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  delete_issue_comment: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+        /** @description the comment's id */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found or issue_comment_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  update_issue_comment: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+        /** @description the comment's id */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateIssueComment']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueComment']
+        }
+      }
+      /** @description forbidden: not the author; issues_restricted: a writer editing someone else's comment, or the repository's setting */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found or issue_comment_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  issue_events: {
+    parameters: {
+      query?: {
+        /** @description the `next_after` of the previous page */
+        after?: number
+        /** @description 1 to 100, default 30 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueEventPage']
+        }
+      }
+      /** @description issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  add_issue_label: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+        /** @description the label's id */
+        label: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description invalid_request: 50 labels at most */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found or label_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  remove_issue_label: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+        /** @description the label's id */
+        label: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found or label_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  reopen_issue: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description forbidden: not the author and no checkin permission, or closed by someone else; issues_restricted: the repository's setting (reopening) */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  list_issue_labels: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description by name; 1000 at most */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueLabel'][]
+        }
+      }
+    }
+  }
+  create_issue_label: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateIssueLabel']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueLabel']
+        }
+      }
+      /** @description invalid_request: bad name, color or description, or 1000 labels already */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description forbidden: needs the edit_policy permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description label_exists */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  delete_issue_label: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the label's id */
+        label: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description taken off every issue */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description forbidden: needs the edit_policy permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description label_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  update_issue_label: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the label's id */
+        label: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateIssueLabel']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueLabel']
+        }
+      }
+      /** @description forbidden: needs the edit_policy permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description label_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description label_exists */
+      409: {
         headers: {
           [name: string]: unknown
         }
@@ -20882,7 +22257,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description path_collision when the write adds another spelling of a path the branch has; branch_exists when a new branch name clashes with an existing branch; not_fast_forward when the pushed history does not contain the branch's head, or its first commit is not on the branch (or a racing push won, or a commit landed while a first push to an empty repository was checked); merge_conflict when a merge commit leaves a diverged exclusive path unresolved; lock_required for an exclusive file the push changes, or adds back after the branch deleted it, without the pusher's live lock; lock_held for an exclusive path someone else holds a live lock on, or that a merge commit or a move onto known commits takes while someone else holds it; stale_base; storage_limit_reached; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
+      /** @description path_collision when the write adds another spelling of a path the branch has; branch_exists when a new branch name clashes with an existing branch; not_fast_forward when the pushed history does not contain the branch's head, or its first commit is not on the branch (or a racing push won, or a commit landed while a first push to an empty repository was checked); merge_conflict when a merge commit leaves a diverged exclusive path unresolved; lock_required for an exclusive file the push changes, or adds back after the branch deleted it, without the pusher's live lock; lock_held for an exclusive path someone else holds a live lock on, or that a merge commit or a move onto known commits takes while someone else holds it; stale_base, also for an `edited_from` claim that is not the content replaced or a version made after it; storage_limit_reached; review_required when the default branch needs approvals and the caller is not a repository administrator; policy_changed when a policy commit or a review rule change landed while the write was checked (send it again) */
       409: {
         headers: {
           [name: string]: unknown
@@ -20946,7 +22321,7 @@ export interface operations {
       }
       cookie?: never
     }
-    /** @description a pack (docs/concepts/commits.md#packed-transfer): blob, chunk, assemble, tree and commit frames */
+    /** @description a pack (docs/concepts/commits.md#packed-transfer): blob, chunk, assemble, tree, commit and PackedPushMeta meta frames */
     requestBody: {
       content: {
         'application/x-pyn-pack': number[]
@@ -20961,7 +22336,7 @@ export interface operations {
           'application/json': components['schemas']['PushResponse']
         }
       }
-      /** @description invalid_request for a body that is not a pack, a cut-short or malformed one, an unknown frame kind or a meta frame; push_invalid for a frame that does not hash to its id, an assembly that does not give its id, and as for /push; invalid_path as for /push; object_missing for a blob neither sent nor stored or a chunk an assembly lacks; invalid_rules */
+      /** @description invalid_request for a body that is not a pack, a cut-short or malformed one, an unknown frame kind, or a meta frame that is not a PackedPushMeta; push_invalid for a frame that does not hash to its id, an assembly that does not give its id, and as for /push; invalid_path as for /push; object_missing for a blob neither sent nor stored or a chunk an assembly lacks; invalid_rules */
       400: {
         headers: {
           [name: string]: unknown
@@ -21720,7 +23095,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description tag_exists: the name is taken, or is a folder of another tag's name; a tag is never moved */
+      /** @description tag_exists: the name is taken, or is a folder of another tag's name; a tag moves only with `force` */
       409: {
         headers: {
           [name: string]: unknown
