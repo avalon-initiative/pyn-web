@@ -2,18 +2,29 @@
 import {
   ISSUE_TYPES,
   PynIssueList,
+  PynViewAction,
+  PynViewHeader,
   PynViewNotice,
   PynViewSummary,
   repoPath,
 } from '@avalon-initiative/pyn-common-ui'
-import type { IssueLabel, IssueState, IssueSummary } from '@avalon-initiative/pyn-common-ui'
+import type {
+  IssueLabel,
+  IssueState,
+  IssueSummary,
+  MilestoneRef,
+} from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listIssues, listLabels } from '../api/issues'
+import { allMilestones } from '../api/milestones'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { useT } from '../state/i18n.state'
 import { searchIssues, toIssueSummary, toLabel } from '../state/issue.state'
+
+// Set on a milestone's own page, which shows only its issues.
+const props = defineProps<{ fixedMilestone?: number }>()
 
 const PAGE_SIZE = 30
 // The search runs in the browser, so it reads at most this many pages of the newest.
@@ -29,6 +40,14 @@ const queryText = (v: unknown) => (typeof v === 'string' ? v : '')
 const status = computed<IssueState>(() => (route.query.state === 'closed' ? 'closed' : 'open'))
 const labelName = computed(() => queryText(route.query.label))
 const type = computed(() => queryText(route.query.type) || null)
+const selectedMilestone = computed(() => {
+  const v = queryText(route.query.milestone)
+  if (props.fixedMilestone !== undefined || !v) return null
+  if (v === 'none') return v
+  return /^\d+$/.test(v) ? Number(v) : null
+})
+// Null without milestones: an older server, or they could not be read.
+const milestones = ref<MilestoneRef[] | null>(null)
 const query = ref(queryText(route.query.q))
 const page = ref(1)
 const all = ref<IssueSummary[]>([])
@@ -58,7 +77,12 @@ let seq = 0
 async function load() {
   const mine = ++seq
   const repo = target.value
-  const filter = { label: labelName.value || undefined, type: type.value ?? undefined }
+  const only = props.fixedMilestone ?? selectedMilestone.value
+  const filter = {
+    label: labelName.value || undefined,
+    type: type.value ?? undefined,
+    milestone: only === null ? undefined : String(only),
+  }
   const state = status.value
   loading.value = true
   all.value = []
@@ -85,7 +109,10 @@ async function load() {
         listIssues(repo, { ...filter, state: other, limit: 1 }),
       ])
       if (mine !== seq) return
-      all.value = shown.out
+      all.value =
+        props.fixedMilestone === undefined
+          ? shown.out
+          : shown.out.map((i) => ({ ...i, milestone: null }))
       total.value = shown.count
       otherTotal.value = rest.total
       capped.value = shown.more
@@ -107,11 +134,28 @@ async function loadLabels() {
   }
 }
 
+async function loadMilestones() {
+  const repo = target.value
+  milestones.value = null
+  if (props.fixedMilestone !== undefined) return
+  try {
+    const [open, closed] = await Promise.all([
+      allMilestones(repo, 'open'),
+      allMilestones(repo, 'closed'),
+    ])
+    if (repo === target.value) milestones.value = [...open, ...closed]
+  } catch {
+    // Without them there is no milestone filter or link.
+  }
+}
+
 const go = (change: Record<string, string | undefined>) =>
   router.replace({ query: { ...route.query, ...change } })
 const setStatus = (s: IssueState) => go({ state: s === 'open' ? undefined : s })
 const setLabel = (id: number | null) => go({ label: labels.value.find((l) => l.id === id)?.name })
 const setType = (v: string | null) => go({ type: v ?? undefined })
+const setMilestone = (v: number | 'none' | null) =>
+  go({ milestone: v === null ? undefined : String(v) })
 
 watch(query, (q) => {
   page.value = 1
@@ -121,9 +165,16 @@ watch(
   () => route.query.q,
   (q) => (query.value = queryText(q)),
 )
-watch(target, () => void loadLabels(), { immediate: true })
 watch(
-  [target, status, labelName, type],
+  target,
+  () => {
+    void loadLabels()
+    void loadMilestones()
+  },
+  { immediate: true },
+)
+watch(
+  [target, status, labelName, type, selectedMilestone, () => props.fixedMilestone],
   () => {
     page.value = 1
     total.value = 0
@@ -140,6 +191,11 @@ watch(
     t('issueViews.unsupported')
   }}</PynViewSummary>
   <template v-else>
+    <PynViewHeader v-if="milestones" :title="t('issueViews.tab')">
+      <PynViewAction :href="repoPath(target, 'milestones')">{{
+        t('milestoneViews.title')
+      }}</PynViewAction>
+    </PynViewHeader>
     <PynViewNotice v-if="capped" tone="info">{{
       t('issueViews.capped', { shown: all.length, total })
     }}</PynViewNotice>
@@ -152,6 +208,8 @@ watch(
       :labels="labels"
       :selected-label="selectedLabel"
       :types="ISSUE_TYPES"
+      :milestones="milestones ?? undefined"
+      :selected-milestone="selectedMilestone"
       :selected-type="type"
       :page="page"
       :page-size="PAGE_SIZE"
@@ -161,6 +219,7 @@ watch(
       @update:status="setStatus"
       @select-label="setLabel"
       @select-type="setType"
+      @select-milestone="setMilestone"
       @update:page="page = $event"
     />
   </template>

@@ -9,6 +9,7 @@ import type {
   RepoRef,
 } from '@avalon-initiative/pyn-common-ui'
 import type { Schemas } from '../api/schema'
+import { milestoneHref } from './milestone.state'
 
 type Wire = Schemas
 
@@ -42,6 +43,9 @@ export const toIssueSummary = (i: Wire['IssueSummary'], target: RepoRef): IssueS
   labels: i.labels.map(toLabel),
   author: i.author,
   assignees: i.assignees,
+  milestone: i.milestone
+    ? { ...i.milestone, href: milestoneHref(target, i.milestone.number) }
+    : null,
   commentCount: i.comments,
   createdAt: i.created_at,
   updatedAt: i.updated_at,

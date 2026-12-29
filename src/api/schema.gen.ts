@@ -3066,6 +3066,43 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/repos/{owner}/{name}/issues/{number}/milestone': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Take an issue out of its milestone */
+    delete: operations['clear_issue_milestone']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues/{number}/milestone/{milestone}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Put an issue in a milestone
+     * @description An issue is in one milestone at most: this moves it out of any other.
+     */
+    put: operations['set_issue_milestone']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/repos/{owner}/{name}/issues/{number}/reopen': {
     parameters: {
       query?: never
@@ -3285,6 +3322,46 @@ export interface paths {
     options?: never
     head?: never
     patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/milestones': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The milestones of a repository
+     * @description By due date, the undated last. The counts hold the issues the caller can read.
+     */
+    get: operations['list_milestones']
+    put?: never
+    /** Create a milestone */
+    post: operations['create_milestone']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/milestones/{milestone}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** One milestone */
+    get: operations['get_milestone']
+    put?: never
+    post?: never
+    /** Delete a milestone */
+    delete: operations['delete_milestone']
+    options?: never
+    head?: never
+    /** Edit, close or reopen a milestone */
+    patch: operations['update_milestone']
     trace?: never
   }
   '/v1/repos/{owner}/{name}/objects': {
@@ -5405,6 +5482,14 @@ export interface components {
       /** @description 1 to 50 characters, unique in any letter case. */
       name: string
     }
+    CreateMilestone: {
+      /** @description At most 4096 bytes. */
+      description?: string | null
+      /** Format: date */
+      due_on?: string | null
+      /** @description 1 to 256 characters, unique in any letter case. */
+      title: string
+    }
     CreateOrgRequest: {
       /** @description Normalised to a canonical name (trimmed, spaces become `-`, lowercased); shares the namespace with user names: 2 to 39 letters, digits, `-` or `_`, not reserved. The typed form becomes the display name when it differs. */
       name: string
@@ -5763,6 +5848,8 @@ export interface components {
       pull_request?: number | null
       /** @description The administrator's reason; present only with `repo_disabled` and `repo_read_only`. */
       reason?: string | null
+      /** @description The id of the refused request, as in `X-Request-Id` and the server's logs. */
+      request_id?: string | null
     }
     /**
      * @description The body of one webhook delivery. `type` and `data` go together: see the payload schemas named
@@ -5995,14 +6082,15 @@ export interface components {
       actor: components['schemas']['PublicIdentity']
       /** Format: date-time */
       at: string
-      /** @description The title, type, visibility or label before the change. */
+      /** @description The title, type, visibility, label or milestone before the change. */
       from?: string | null
       /** Format: int64 */
       id: number
       internal: boolean
       /**
        * @description `closed`, `reopened`, `retitled`, `retyped`, `visibility_changed`, `labeled`, `unlabeled`, `assigned`,
-       *     `unassigned`, `comment_deleted` or `body_edited` (by someone other than the author, or an administrator acting as them); more may be added.
+       *     `unassigned`, `milestoned`, `demilestoned`, `comment_deleted` or `body_edited` (by someone other than the author,
+       *     or an administrator acting as them); more may be added.
        */
       kind: string
       subject?: components['schemas']['PublicIdentity'] | null
@@ -6022,6 +6110,12 @@ export interface components {
       /** Format: int64 */
       id: number
       name: string
+    }
+    /** @description The milestone an issue is in. */
+    IssueMilestone: {
+      /** Format: int64 */
+      number: number
+      title: string
     }
     /**
      * @description Who may open issues and comment.
@@ -6064,6 +6158,7 @@ export interface components {
       /** @description Seen only by people with a role in the repository. */
       internal: boolean
       labels: components['schemas']['IssueLabel'][]
+      milestone?: components['schemas']['IssueMilestone'] | null
       /** Format: int64 */
       number: number
       state: components['schemas']['IssueState']
@@ -6395,7 +6490,7 @@ export interface components {
       /** @description The base branch's commit the caller saw; a different head is `409 merge_stale`. */
       expect_target?: string | null
       fast_forward?: components['schemas']['MergeFastForward'] | null
-      /** @description The merge commit's message; `Merge pull request #N from <head>` if omitted. */
+      /** @description The merge commit's message; `Merge pull request !N from <head>` if omitted. */
       message?: string | null
     }
     /** @description What a merge does, or did. */
@@ -6452,6 +6547,40 @@ export interface components {
        * @description The revision that holds this version; null for the virtual base of a criss-cross merge.
        */
       revision: number | null
+    }
+    /** @description A milestone of a repository; numbered apart from issues and pull requests. */
+    Milestone: {
+      /** Format: date-time */
+      closed_at?: string | null
+      /** Format: int64 */
+      closed_issues: number
+      /** Format: date-time */
+      created_at: string
+      description: string
+      /** Format: date */
+      due_on?: string | null
+      /** Format: int64 */
+      number: number
+      /**
+       * Format: int64
+       * @description The issues the caller can read.
+       */
+      open_issues: number
+      state: components['schemas']['IssueState']
+      title: string
+      /** Format: date-time */
+      updated_at: string
+    }
+    MilestonePage: {
+      /** @description By due date, the undated last, then by number. */
+      milestones: components['schemas']['Milestone'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+      /**
+       * Format: int64
+       * @description The milestones in the asked state, across every page.
+       */
+      total: number
     }
     /** @description Chunk digests to check against the server's object store. */
     MissingObjectsRequest: {
@@ -8151,6 +8280,8 @@ export interface components {
       passkeys?: boolean
       /** @description A push may say what its exclusive edits were made from (`edited_from`), and the server checks it. */
       push_edited_from?: boolean
+      /** @description A push may carry commits that change no file; an older server refuses them. */
+      push_empty_commits?: boolean
       /**
        * @description The first push to a repository with no commits is accepted whole, as an import: merges, unrelated roots and
        *     policy changes on side branches included, with no lock asked for. An older server refuses such a push.
@@ -8743,6 +8874,16 @@ export interface components {
       color?: string | null
       description?: string | null
       name?: string | null
+    }
+    UpdateMilestone: {
+      description?: string | null
+      /**
+       * Format: date
+       * @description `null` removes the date.
+       */
+      due_on?: string | null
+      state?: components['schemas']['IssueState'] | null
+      title?: string | null
     }
     /** @description The organization profile text; each field that is blank or left out is cleared. */
     UpdateOrgProfileRequest: {
@@ -19214,6 +19355,8 @@ export interface operations {
         assignee?: string
         /** @description only issues with the label of this name */
         label?: string
+        /** @description a milestone's number, `none`, or `*` for any */
+        milestone?: string
         /** @description the `next_before` of the previous page */
         before?: number
         /** @description 1 to 100, default 30 */
@@ -19238,7 +19381,7 @@ export interface operations {
           'application/json': components['schemas']['IssuePage']
         }
       }
-      /** @description invalid_request for an unknown state or type */
+      /** @description invalid_request for an unknown state, type or milestone */
       400: {
         headers: {
           [name: string]: unknown
@@ -19838,6 +19981,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
     }
   }
   remove_issue_label: {
@@ -19877,6 +20029,123 @@ export interface operations {
       }
       /** @description issue_not_found or label_not_found */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  clear_issue_milestone: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  set_issue_milestone: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+        /** @description the milestone's number */
+        milestone: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found or milestone_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
         headers: {
           [name: string]: unknown
         }
@@ -20587,6 +20856,272 @@ export interface operations {
       }
       /** @description server_busy: no slot for a costly request freed in time; request_timeout: the request took too long; Retry-After says how many seconds to wait */
       503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  list_milestones: {
+    parameters: {
+      query?: {
+        /** @description open (the default), closed or all */
+        state?: string
+        /** @description the `next_after` of the previous page */
+        after?: string
+        /** @description 1 to 100, default 30 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MilestonePage']
+        }
+      }
+      /** @description invalid_request for an unknown state or cursor */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  create_milestone: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateMilestone']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Milestone']
+        }
+      }
+      /** @description invalid_request: bad title, description or date, or 1000 milestones already */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description milestone_exists */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  get_milestone: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the milestone's number */
+        milestone: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Milestone']
+        }
+      }
+      /** @description milestone_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  delete_milestone: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the milestone's number */
+        milestone: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description its issues stay, in no milestone */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description milestone_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  update_milestone: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the milestone's number */
+        milestone: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateMilestone']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Milestone']
+        }
+      }
+      /** @description invalid_request: bad title, description or date */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description milestone_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description milestone_exists */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
         headers: {
           [name: string]: unknown
         }
@@ -22275,7 +22810,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description push_unsupported: a commit with more than two parents or the same parent twice, a submodule, an empty commit, the removal of the policy file from the default branch, or a policy change on a merged branch (not in the first push to a repository with no commits) */
+      /** @description push_unsupported: a commit with more than two parents or the same parent twice, a submodule, the removal of the policy file from the default branch, or a policy change on a merged branch (not in the first push to a repository with no commits) */
       422: {
         headers: {
           [name: string]: unknown

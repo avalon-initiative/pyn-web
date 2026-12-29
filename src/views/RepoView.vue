@@ -74,6 +74,8 @@ const owner = computed(() => String(route.params.owner))
 const name = computed(() => String(route.params.name))
 const section = computed(() => {
   const [first, ...rest] = route.path.split('/').slice(3)
+  // Milestones belong to the Issues tab.
+  if (first === 'milestones') return 'issues'
   return first === 'tree' || first === 'blob' || first === 'edit' || first === 'commit'
     ? ''
     : [first, ...rest].filter(Boolean).join('/')
