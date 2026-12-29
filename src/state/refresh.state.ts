@@ -1,5 +1,5 @@
 import { getCurrentInstance, onUnmounted } from 'vue'
-import { newOperation } from './operation.state'
+import { outsideOperation } from './operation.state'
 
 export const REFRESH_MS = 15_000
 export const FOCUS_GAP_MS = 30_000
@@ -64,8 +64,7 @@ export function startRefresh(
 
   // A refresh nobody asked for is not part of the last user action.
   function unprompted() {
-    newOperation()
-    void run()
+    void outsideOperation(run)
   }
 
   function tick() {

@@ -14,6 +14,17 @@ export const operationId = () => id
 /** Starts a new user action, or with `earlier` goes back to one that is being finished. */
 export const newOperation = (earlier?: string) => void (id = earlier ?? uuid())
 
+/** Sends what `start` requests before its first await under a new id, leaving the current one in place. */
+export function outsideOperation<T>(start: () => T): T {
+  const current = id
+  id = uuid()
+  try {
+    return start()
+  } finally {
+    id = current
+  }
+}
+
 export const operationHeaders = (): Record<string, string> => ({ 'X-Operation-Id': id })
 
 function onInput(e: Event) {

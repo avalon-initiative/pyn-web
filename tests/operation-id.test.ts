@@ -67,4 +67,20 @@ describe('the operation id', () => {
     refresher.stop()
     expect(sent[1]).not.toBe(sent[0])
   })
+
+  it('stays with an action when a refresh ticks between its requests', async () => {
+    vi.useFakeTimers()
+    server()
+    const refresher = startRefresh(get, { every: 1000 })
+    await refresher.run()
+    sent = []
+    click()
+    await get()
+    await vi.advanceTimersByTimeAsync(1000)
+    await get()
+    refresher.stop()
+    expect(sent).toHaveLength(3)
+    expect(sent[1]).not.toBe(sent[0])
+    expect(sent[2]).toBe(sent[0])
+  })
 })
