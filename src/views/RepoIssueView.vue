@@ -13,12 +13,13 @@ import { canWrite } from '../state/freeze.state'
 import { useT } from '../state/i18n.state'
 import { useIssuePage } from '../state/issue-page.state'
 import { commentOrder } from '../state/preferences.state'
+import { hasRole } from '../state/repo-access.state'
 import { SECURITY_PATH, twoFactorDue } from '../state/two-factor.state'
 import { useUnloadGuard } from '../state/unload-guard.state'
 import NotFoundView from './NotFoundView.vue'
 
 const { t } = useT()
-const { target, permissions, frozen, issuesSupported, reloadIssues } = inject(repoKey)!
+const { target, repo, permissions, frozen, issuesSupported, reloadIssues } = inject(repoKey)!
 const me = inject(sessionKey)!.user
 const route = useRoute()
 const number = computed(() => Number(route.params.number))
@@ -33,6 +34,10 @@ const p = useIssuePage({
   frozen,
   changed: () => void reloadIssues?.(),
 })
+
+const canPostInternal = computed(
+  () => p.signedIn.value && hasRole(permissions.value, repo.value?.visibility),
+)
 
 useUnloadGuard(() => !!me.value && p.unsent.value)
 
@@ -61,6 +66,7 @@ onBeforeRouteUpdate(mayLeave)
     <PynViewError v-if="p.page.error.value">{{ p.page.error.value }}</PynViewError>
     <PynIssuePage
       v-model:comment="p.comment.value"
+      v-model:comment-internal="p.commentInternal.value"
       v-model:editing-title="p.editingTitle.value"
       v-model:title-draft="p.titleDraft.value"
       v-model:editing-id="p.editingId.value"
@@ -77,6 +83,13 @@ onBeforeRouteUpdate(mayLeave)
       :edit-saving="p.edit.busy.value"
       :edit-error="p.edit.error.value || undefined"
       :can-comment="p.signedIn.value"
+      :can-post-internal="canPostInternal"
+      :can-set-internal="triage"
+      :internal-busy="p.visibility.busy.value"
+      :internal-error="p.visibility.error.value || undefined"
+      :deletable-comments="p.deletableComments.value"
+      :comment-deleting="p.remove.busy.value"
+      :comment-delete-error="p.remove.error.value || undefined"
       :comment-saving="p.post.busy.value"
       :comment-error="p.post.error.value || undefined"
       :can-close="p.editable.value"
@@ -95,8 +108,10 @@ onBeforeRouteUpdate(mayLeave)
       @save-body="p.saveBody"
       @save-comment="p.saveComment"
       @submit-comment="p.submitComment"
-      @close="p.close($event.reason, $event.body)"
+      @close="p.close"
       @reopen="p.reopen"
+      @set-internal="p.setInternal"
+      @delete-comment="p.deleteComment"
       @assign="p.addAssignee"
       @unassign="p.removeAssignee"
       :can-milestone="triage && !!p.milestones.value"

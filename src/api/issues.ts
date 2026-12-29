@@ -51,11 +51,15 @@ export const listIssueEvents = (r: RepoRef, n: number, after?: number) =>
     }),
   )
 
-export const commentIssue = (r: RepoRef, n: number, body: string) =>
+export const commentIssue = (r: RepoRef, n: number, body: Wire['CreateIssueComment']) =>
   call<Wire['IssueComment']>(
-    api.POST('/v1/repos/{owner}/{name}/issues/{number}/comments', {
-      ...at(r, n),
-      body: { body },
+    api.POST('/v1/repos/{owner}/{name}/issues/{number}/comments', { ...at(r, n), body }),
+  )
+
+export const deleteIssueComment = (r: RepoRef, n: number, id: number) =>
+  call<void>(
+    api.DELETE('/v1/repos/{owner}/{name}/issues/{number}/comments/{id}', {
+      params: { path: { ...r, number: n, id } },
     }),
   )
 

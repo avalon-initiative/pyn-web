@@ -1,21 +1,48 @@
 <script setup lang="ts">
 import { PynIssueForm, PynViewSummary, repoPath } from '@avalon-initiative/pyn-common-ui'
-import type { NewIssue } from '@avalon-initiative/pyn-common-ui'
+import type { Milestone, NewIssue } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { createIssue } from '../api/issues'
+import { allMilestones, setIssueMilestone } from '../api/milestones'
 import { useAction } from '../state/action.state'
 import { repoKey } from '../state/context.state'
+import { describeError } from '../state/error.state'
+import { canWrite } from '../state/freeze.state'
 import { useT } from '../state/i18n.state'
+import { issueKey, leaveNotice } from '../state/issue-notice.state'
 import { useLeaveGuard } from '../state/leave-guard.state'
+import { toMilestone } from '../state/milestone.state'
+import { hasRole } from '../state/repo-access.state'
 
 const { t } = useT()
-const { target, issuesSupported, reloadIssues } = inject(repoKey)!
+const { target, repo, permissions, frozen, issuesSupported, reloadIssues } = inject(repoKey)!
 const router = useRouter()
 const create = useAction()
 const title = ref('')
 const body = ref('')
 const listHref = computed(() => repoPath(target.value, 'issues'))
+
+const member = computed(() => hasRole(permissions.value, repo.value?.visibility))
+const triage = computed(() => canWrite(permissions.value.includes('checkin'), frozen.value))
+const milestones = ref<Milestone[]>([])
+const milestone = ref<number | null>(null)
+watch(
+  [() => target.value.owner, () => target.value.name, triage],
+  async () => {
+    const to = target.value
+    milestones.value = []
+    milestone.value = null
+    if (!triage.value) return
+    try {
+      const open = await allMilestones(to, 'open')
+      if (to === target.value) milestones.value = open.map((m) => toMilestone(m, to))
+    } catch {
+      // Without them no milestone is offered.
+    }
+  },
+  { immediate: true },
+)
 
 const guard = useLeaveGuard(t('issueViews.discard'))
 watch([title, body], ([a, b]) => guard.mark(!!(a.trim() || b.trim())))
@@ -23,8 +50,24 @@ watch([title, body], ([a, b]) => guard.mark(!!(a.trim() || b.trim())))
 function submit(issue: NewIssue) {
   const to = target.value
   return create.attempt(async () => {
-    const made = await createIssue(to, { title: issue.title, body: issue.body, type: issue.type })
+    const made = await createIssue(to, {
+      title: issue.title,
+      body: issue.body,
+      type: issue.type,
+      internal: issue.internal,
+    })
     guard.settle()
+    if (issue.milestone !== undefined) {
+      try {
+        await setIssueMilestone(to, made.number, issue.milestone)
+      } catch (e) {
+        // The issue exists: going to it, not staying, keeps a retry from opening another.
+        leaveNotice(
+          issueKey(to.owner, to.name, made.number),
+          t('issueViews.milestoneNotSet', { error: describeError(e) }),
+        )
+      }
+    }
     void reloadIssues?.()
     await router.push(repoPath(to, `issues/${made.number}`))
   })
@@ -39,6 +82,9 @@ function submit(issue: NewIssue) {
     v-else
     v-model:title="title"
     v-model:body="body"
+    v-model:milestone="milestone"
+    :can-set-internal="member"
+    :milestones="milestones"
     :busy="create.busy.value"
     :error="create.error.value || undefined"
     :cancel-href="listHref"

@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { PynIssuePage, PynRepoShell } from '@avalon-initiative/pyn-common-ui'
+import { PynIssueForm, PynIssuePage, PynRepoShell } from '@avalon-initiative/pyn-common-ui'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toTimeline } from '../src/state/issue.state'
 import { repo as repoInfo } from './fixtures/landing-data'
@@ -27,7 +27,13 @@ const issue = {
 type Call = { url: string; method: string; body: unknown }
 
 /** A server with one open issue; `old` answers as one without issues, `refuse` fails closes and edits. */
-function stubServer({ old = false, refuse = false, permissions = ['read', 'checkin'] } = {}) {
+function stubServer({
+  old = false,
+  refuse = false,
+  permissions = ['read', 'checkin'],
+  internal = false,
+  visibility = 'private',
+} = {}) {
   const calls: Call[] = []
   const said: unknown[] = []
   stubFetch((url: string, init?: RequestInit) => {
@@ -40,25 +46,38 @@ function stubServer({ old = false, refuse = false, permissions = ['read', 'check
     if (path === '/v1/setup') return json({ initialised: true })
     if (path === '/v1/me') return json({ user: 'bob', admin: false })
     if (path === '/v1/server') return json({ version: '0', revision: 'x' })
-    if (path === BASE) return json({ ...repoInfo, owner: 'acme', name: 'game' })
+    if (path === BASE) return json({ ...repoInfo, owner: 'acme', name: 'game', visibility })
     if (path === `${BASE}/me`) return json({ permissions })
     const missing = json({ code: 'not_found', message: 'x' }, 404)
     if (old) return missing
     if (path === `${BASE}/issues` && method === 'POST') return json({ ...issue, number: 5 })
+    if (path === `${BASE}/milestones`) {
+      const first = { number: 2, title: 'Gate', description: '', state: 'open', due_on: null }
+      return json({
+        milestones: [{ ...first, open_issues: 0, closed_issues: 0 }],
+        next_after: null,
+      })
+    }
+    if (path === `${BASE}/issues/5/milestone/2`) return refuse ? missing : json(issue)
+    if (path.startsWith(`${BASE}/issues/4/comments/`) && method === 'DELETE') {
+      said.length = 0
+      return new Response(null, { status: 204 })
+    }
     if (path === `${BASE}/issues`) {
       const open = new URLSearchParams(search).get('state') !== 'closed'
       return json({ issues: open ? [issue] : [], next_before: null, total: open ? 1 : 0 })
     }
     if (refuse && (method === 'PATCH' || path.endsWith('/close')))
       return json({ code: 'conflict', message: 'refused' }, 409)
-    if (path === `${BASE}/issues/4` || path === `${BASE}/issues/5`) return json(issue)
+    if (path === `${BASE}/issues/4` || path === `${BASE}/issues/5`)
+      return json({ ...issue, internal })
     if (path === `${BASE}/issues/4/close`) return json({ ...issue, state: 'closed' })
     if (path.endsWith('/comments') && method === 'POST') {
       const made = {
         id: 1,
         author: who('bob'),
-        ...body,
         internal: false,
+        ...body,
         created_at: issue.created_at,
       }
       said.push(made)
@@ -115,6 +134,78 @@ describe('issues', () => {
       [`${BASE}/issues/4/close`, { reason: 'completed' }],
     ])
   })
+
+  const posts = (calls: Call[]) =>
+    calls.filter((c) => c.method === 'POST').map((c) => [c.url, c.body])
+  const teamOnly = (w: Awaited<ReturnType<typeof open>>['w']) =>
+    w.find<HTMLInputElement>('[data-new-comment] input[type="checkbox"]')
+
+  it.each([
+    ['a comment', '[data-new-comment] [data-submit]', []],
+    ['a close', '[data-state-button]', [[`${BASE}/issues/4/close`, { reason: 'completed' }]]],
+  ])('sends a team-only draft as team only with %s', async (_, button, after) => {
+    const { w, calls } = await open('/acme/game/issues/4')
+    await w.find('[data-new-comment] textarea').setValue('secret')
+    await teamOnly(w).setValue(true)
+    await w.find(button).trigger(button.endsWith('[data-submit]') ? 'submit' : 'click')
+    await flushPromises()
+    expect(posts(calls)).toEqual([
+      [`${BASE}/issues/4/comments`, { body: 'secret', internal: true }],
+      ...after,
+    ])
+  })
+
+  it('keeps a comment on a team-only issue team only, and drops the switch on moving', async () => {
+    const { w, calls, router } = await open('/acme/game/issues/4', { internal: true })
+    await w.find('[data-new-comment] textarea').setValue('secret')
+    await w.find('[data-new-comment]').trigger('submit')
+    await flushPromises()
+    expect(posts(calls)[0][1]).toEqual({ body: 'secret', internal: true })
+    w.findComponent(PynIssuePage).vm.$emit('update:commentInternal', true)
+    await router.push('/acme/game/issues/5')
+    await flushPromises()
+    expect(w.findComponent(PynIssuePage).props('commentInternal')).toBe(false)
+  })
+
+  it('offers the team-only switch to those with a role only', async () => {
+    const { w } = await open('/acme/game/issues/4', {
+      permissions: ['read'],
+      visibility: 'public',
+    })
+    expect(w.findComponent(PynIssuePage).props('canSetInternal')).toBe(false)
+    expect(w.findComponent(PynIssuePage).props('canPostInternal')).toBe(false)
+    expect(w.findComponent(PynIssuePage).props('deletableComments')).toEqual([])
+  })
+
+  it('makes an issue team only and deletes a comment', async () => {
+    const { w, calls } = await open('/acme/game/issues/4')
+    const page = w.findComponent(PynIssuePage)
+    page.vm.$emit('submitComment', 'oops')
+    await flushPromises()
+    expect(page.props('deletableComments')).toEqual(['c1'])
+    page.vm.$emit('deleteComment', 'c1')
+    page.vm.$emit('setInternal', true)
+    await flushPromises()
+    const sent = calls.map((c) => [c.method, c.url, c.body])
+    expect(sent).toContainEqual(['DELETE', `${BASE}/issues/4/comments/1`, undefined])
+    expect(sent).toContainEqual(['PATCH', `${BASE}/issues/4`, { internal: true }])
+    expect(page.props('timeline')).toEqual([])
+  })
+
+  it.each([false, true])(
+    'opens a team-only issue in a milestone (refused: %s)',
+    async (refused) => {
+      const { w, router, calls } = await open('/acme/game/issues/new', { refuse: refused })
+      const form = w.findComponent(PynIssueForm)
+      form.vm.$emit('submit', { title: 'Gate', body: '', internal: true, milestone: 2 })
+      await flushPromises()
+      expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ internal: true })
+      expect(calls.map((c) => c.url)).toContain(`${BASE}/issues/5/milestone/2`)
+      expect(router.currentRoute.value.path).toBe('/acme/game/issues/5')
+      const error = w.findComponent(PynIssuePage).props('milestoneError')
+      expect(!!error).toBe(refused)
+    },
+  )
 
   it('shows the posted comment when closing then fails', async () => {
     const { w } = await open('/acme/game/issues/4', { refuse: true })
@@ -174,7 +265,7 @@ describe('issues', () => {
       [{ ...bug, color: '#d73a4a' }],
     )
     expect(timeline).toMatchObject([
-      { id: 'e1', reason: 'not_planned' },
+      { id: 'e1', reason: 'duplicate', visibility: 'public' },
       { id: 'c2', visibility: 'internal' },
       { id: 'e2', label: { id: 7, color: '#d73a4a' } },
     ])

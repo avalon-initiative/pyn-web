@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import {
   PynIssueList,
   PynIssuePage,
+  PynMilestoneHeader,
   PynMilestoneList,
   PynRepoShell,
 } from '@avalon-initiative/pyn-common-ui'
@@ -205,15 +206,34 @@ describe('milestones', () => {
 
   it("shows a milestone's progress and only its issues", async () => {
     const { w, calls } = await open('/acme/game/milestones/1')
-    expect(w.find('[data-milestone-summary]').text()).toContain('Overdue')
-    expect(w.find('[data-milestone-summary]').text()).toContain('75% complete, 1 open, 3 closed')
+    const header = w.findComponent(PynMilestoneHeader)
+    expect(header.text()).toContain('Overdue')
+    expect(header.text()).toContain('75%')
+    expect(header.props('canEdit')).toBe(true)
     expect(w.findAll('[data-issue]')).toHaveLength(1)
     expect(calls.map((c) => c.url)).toContain(`${BASE}/issues?milestone=1&state=open&limit=100`)
   })
 
+  it('closes a milestone from its page and asks before dropping an edit', async () => {
+    const patch = () => json({ ...first, state: 'closed' })
+    const { w, router, calls } = await open('/acme/game/milestones/1', { patch })
+    const header = w.findComponent(PynMilestoneHeader)
+    header.vm.$emit('close', 1)
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ state: 'closed' })
+    expect(header.props('milestone').state).toBe('closed')
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    header.vm.$emit('update:editing', true)
+    await flushPromises()
+    await header.find('form input').setValue('Renamed')
+    await router.push('/acme/game/issues')
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.path).toBe('/acme/game/milestones/1')
+  })
+
   it('says a milestone is not there', async () => {
     const { w } = await open('/acme/game/milestones/9')
-    expect(w.find('[data-milestone-summary]').exists()).toBe(false)
+    expect(w.findComponent(PynMilestoneHeader).exists()).toBe(false)
     expect(w.text()).not.toContain('does not support milestones')
   })
 

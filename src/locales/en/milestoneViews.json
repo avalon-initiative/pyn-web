@@ -1,11 +1,5 @@
 {
   "title": "Milestones",
   "all": "All milestones",
-  "unsupported": "This server does not support milestones. An administrator can upgrade it to use them.",
-  "open": "Open",
-  "closed": "Closed",
-  "noDue": "No due date",
-  "due": "Due by {date}",
-  "overdue": "Overdue, due by {date}",
-  "progress": "{percent}% complete, {open} open, {closed} closed"
+  "unsupported": "This server does not support milestones. An administrator can upgrade it to use them."
 }

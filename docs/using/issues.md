@@ -23,7 +23,7 @@ People who can check in create, edit, close, reopen and delete them, and set an 
 is in one milestone at most. Deleting a milestone keeps its issues. A milestone's own page lists its issues. Progress
 counts only the issues you can see. On a server without milestones these controls are not shown.
 
-The issue timeline does not show when an issue was added to or removed from a milestone.
+A milestone's own page shows its due date and progress; there too it is edited, closed and reopened.
 
 ## Opening and discussing
 
@@ -32,8 +32,14 @@ one and comment, unless the repository limits that to people with a role or turn
 refuses.
 
 On the issue page its author and people who can check in may edit the title and description, close it as completed or
-not planned, and reopen it. You can edit your own comments. People who can check in also set labels and assignees;
+not planned or a duplicate, and reopen it. You can edit your own comments, and people who can check in delete any. People who can check in also set labels and assignees;
 those who manage members can assign anyone with a role, others can assign themselves.
+
+## Team-only
+
+An issue or a comment can be team-only: seen only by people with a role in the repository. They can mark a new issue or
+comment team-only, and people who can check in can change an issue either way. Comments on a team-only issue are
+team-only. On a public repository, someone whose role only lets them read is not offered the switch.
 
 ## Labels
 
