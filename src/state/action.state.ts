@@ -7,7 +7,7 @@ import { withFreshCheck } from './fresh.state'
 /** Busy flag and error text around a user-triggered request. */
 /** A request whose 401 means a wrong password or code, not an ended session, passes `false`; `describe` words its errors. */
 export function useAction(expiring = true, describe: (e: unknown) => string = describeError) {
-  const session = inject(sessionKey)
+  const session = inject(sessionKey, undefined)
   const busy = ref(false)
   const error = ref('')
   // The server answered 404: nothing there, or nothing the viewer may see.

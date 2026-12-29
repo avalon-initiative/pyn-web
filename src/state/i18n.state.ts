@@ -2,7 +2,7 @@ import { createI18n } from 'vue-i18n'
 import { watch } from 'vue'
 import type { Composer } from 'vue-i18n'
 import type { Ref } from 'vue'
-import { followPynLocale } from '@avalon-initiative/pyn-common-ui'
+import { addPynMessages, followPynLocale } from '@avalon-initiative/pyn-common-ui'
 import en from '../locales/en.json'
 import type { Translate } from '../types/i18n.types'
 import type { MessageTree } from '../types/messages.types'
@@ -47,6 +47,8 @@ function instance(): Composer {
     warnHtmlMessage: false,
   }).global as unknown as Composer
   composer = own
+  // The library's list chip says "Internal"; the rest says "Team only".
+  addPynMessages('en', { issueList: { internal: own.t('issueViews.teamOnly') } })
   for (const [lang, tree] of Object.entries(translationFiles(translations))) addLanguage(lang, tree)
   return own
 }

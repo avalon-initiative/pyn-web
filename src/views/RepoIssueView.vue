@@ -2,6 +2,7 @@
 import {
   PynIssuePage,
   PynLoading,
+  PynSignInPrompt,
   PynViewError,
   PynViewSummary,
 } from '@avalon-initiative/pyn-common-ui'
@@ -14,6 +15,7 @@ import { useT } from '../state/i18n.state'
 import { useIssuePage } from '../state/issue-page.state'
 import { commentOrder } from '../state/preferences.state'
 import { hasRole } from '../state/repo-access.state'
+import { signInHref } from '../state/sign-in.state'
 import { SECURITY_PATH, twoFactorDue } from '../state/two-factor.state'
 import { useUnloadGuard } from '../state/unload-guard.state'
 import NotFoundView from './NotFoundView.vue'
@@ -121,6 +123,14 @@ onBeforeRouteUpdate(mayLeave)
       @set-milestone="p.setMilestone"
       @add-label="p.addLabel"
       @remove-label="p.removeLabel"
-    />
+    >
+      <template v-if="!me" #comment>
+        <PynSignInPrompt
+          :message="t('issueViews.signInToComment')"
+          :sign-in-href="signInHref(route.fullPath)"
+          :heading-level="2"
+        />
+      </template>
+    </PynIssuePage>
   </template>
 </template>

@@ -33,6 +33,8 @@ function stubServer({
   permissions = ['read', 'checkin'],
   internal = false,
   visibility = 'private',
+  anonymous = false,
+  listInternal = false,
 } = {}) {
   const calls: Call[] = []
   const said: unknown[] = []
@@ -41,6 +43,7 @@ function stubServer({
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
     calls.push({ url, method, body })
     const [path, search = ''] = url.split('?')
+    if (path === '/v1/session' && anonymous) return json({ code: 'unauthorized' }, 401)
     if (path === '/v1/session')
       return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
     if (path === '/v1/setup') return json({ initialised: true })
@@ -65,7 +68,11 @@ function stubServer({
     }
     if (path === `${BASE}/issues`) {
       const open = new URLSearchParams(search).get('state') !== 'closed'
-      return json({ issues: open ? [issue] : [], next_before: null, total: open ? 1 : 0 })
+      return json({
+        issues: open ? [{ ...issue, internal: listInternal }] : [],
+        next_before: null,
+        total: open ? 1 : 0,
+      })
     }
     if (refuse && (method === 'PATCH' || path.endsWith('/close')))
       return json({ code: 'conflict', message: 'refused' }, 409)
@@ -121,6 +128,36 @@ describe('issues', () => {
     const { w } = await open('/acme/game/issues', { old: true })
     expect(tabs(w).map((t) => t.section)).not.toContain('issues')
     expect(w.text()).toContain('This server does not support issues.')
+  })
+
+  it('asks a signed-out visitor to sign in to comment', async () => {
+    const { w } = await open('/acme/game/issues/4', {
+      anonymous: true,
+      visibility: 'public',
+      permissions: ['read'],
+    })
+    expect(w.text()).toContain('Sign in to comment.')
+    expect(w.find('[data-new-comment]').exists()).toBe(false)
+    const link = w.findAll('a').find((a) => a.attributes('href')?.includes('issues%2F4'))
+    expect(link?.attributes('href')).toMatch(/^\/login\?/)
+  })
+
+  it('shows no sign-in prompt to someone signed in', async () => {
+    const { w } = await open('/acme/game/issues/4')
+    expect(w.text()).not.toContain('Sign in to comment.')
+  })
+
+  it('calls a team-only issue "Team only" in the list', async () => {
+    const { w } = await open('/acme/game/issues', { listInternal: true })
+    expect(w.find('[data-issue]').text()).toContain('Team only')
+    expect(w.find('[data-issue]').text()).not.toContain('Internal')
+  })
+
+  it('opens pages without an injection warning', async () => {
+    const warn = vi.spyOn(console, 'warn')
+    await open('/acme/game/issues/4')
+    expect(warn.mock.calls.flat().join(' ')).not.toContain('Symbol(session)')
+    warn.mockRestore()
   })
 
   it('posts the typed comment before closing', async () => {
