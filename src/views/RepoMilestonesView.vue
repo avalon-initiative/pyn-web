@@ -8,18 +8,22 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import type { IssueState, Milestone, NewMilestone } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import type { RouteLocationNormalized } from 'vue-router'
 import { ApiError } from '../api/client'
 import * as api from '../api/milestones'
 import { useAction } from '../state/action.state'
-import { repoKey } from '../state/context.state'
+import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
 import { useT } from '../state/i18n.state'
 import { milestoneBody, toMilestone } from '../state/milestone.state'
 import { usePagedList } from '../state/paged.state'
+import { SECURITY_PATH, twoFactorDue } from '../state/two-factor.state'
+import { useUnloadGuard } from '../state/unload-guard.state'
 
 const { t } = useT()
 const { target, permissions, frozen } = inject(repoKey)!
+const me = inject(sessionKey)!.user
 const route = useRoute()
 const router = useRouter()
 
@@ -31,6 +35,9 @@ const save = useAction()
 const change = useAction()
 const remove = useAction()
 const exists = ref(false)
+const changed = ref(false)
+// Bumped on each repo or tab switch.
+let view = 0
 
 async function read(state: IssueState, after?: string, limit?: number) {
   const repo = target.value
@@ -65,26 +72,60 @@ const write = (request: () => Promise<unknown>) => {
       throw e
     }
     await reload()
+    change.error.value = ''
   })
 }
 const create = (m: NewMilestone) => write(() => api.createMilestone(target.value, milestoneBody(m)))
 const update = (m: NewMilestone & { number: number }) =>
   write(() => api.updateMilestone(target.value, m.number, milestoneBody(m)))
-const setState = (number: number, state: IssueState) =>
-  change.attempt(async () => {
+async function setState(number: number, state: IssueState) {
+  const from = view
+  await change.attempt(async () => {
     await api.updateMilestone(target.value, number, { state })
     await reload()
   })
+  if (from !== view) change.error.value = ''
+}
 const onDelete = (number: number) =>
   remove.attempt(async () => {
     await api.deleteMilestone(target.value, number)
     await reload()
+    change.error.value = ''
   })
 
 const setStatus = (s: IssueState) =>
   router.replace({ query: { ...route.query, state: s === 'open' ? undefined : s } })
 
+// The library form keeps its own fields, so they are read from the page.
+function onInput(event: Event) {
+  const form = (event.target as Element).closest('form')
+  if (!form) return
+  const value = (selector: string) => form.querySelector<HTMLInputElement>(selector)!.value
+  const old = list.items.value.find((m) => m.number === editing.value)
+  changed.value =
+    value('input:not([type=date])').trim() !== (old?.title ?? '') ||
+    value('textarea').trim() !== (old?.description ?? '') ||
+    value('input[type=date]') !== (old?.dueOn ?? '')
+}
+const unsent = () => editing.value !== null && changed.value && !save.busy.value
+useUnloadGuard(() => !!me.value && unsent())
+
+/** Asks before a changed form is dropped; the new-milestone form stays open across tabs. */
+function mayLeave(to: RouteLocationNormalized) {
+  const samePage =
+    to.name === 'milestones' && ['owner', 'name'].every((k) => to.params[k] === route.params[k])
+  const kept = samePage && (editing.value === 'new' || to.query.state === route.query.state)
+  const sentAway = !me.value || (!!twoFactorDue.value && to.path === SECURITY_PATH)
+  if (kept || sentAway || !unsent()) return true
+  if (!window.confirm(t('issueViews.discard'))) return false
+  editing.value = null
+  return true
+}
+onBeforeRouteLeave(mayLeave)
+onBeforeRouteUpdate(mayLeave)
+
 watch(editing, () => {
+  changed.value = false
   save.error.value = ''
   exists.value = false
 })
@@ -99,6 +140,7 @@ watch(
 watch(
   [target, status],
   () => {
+    view++
     change.error.value = ''
     list.reset()
     void list.load()
@@ -129,6 +171,7 @@ watch(
       :title-error="exists ? save.error.value || undefined : undefined"
       :state-error="change.error.value || (list.loaded.value && list.error.value) || undefined"
       :delete-error="remove.error.value || undefined"
+      @input="onInput"
       @update:status="setStatus"
       @create="create"
       @update="update"

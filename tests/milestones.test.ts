@@ -42,7 +42,12 @@ const issue = {
 type Call = { url: string; method: string; body: unknown }
 
 /** `old` answers as a server with issues but no milestones; `taken` refuses a new title. */
-function stubServer({ old = false, taken = false, permissions = ['read', 'checkin'] } = {}) {
+function stubServer({
+  old = false,
+  taken = false,
+  permissions = ['read', 'checkin'],
+  patch = undefined as (() => Response | Promise<Response>) | undefined,
+} = {}) {
   const calls: Call[] = []
   let made = 0
   stubFetch((url: string, init?: RequestInit) => {
@@ -80,6 +85,7 @@ function stubServer({ old = false, taken = false, permissions = ['read', 'checki
         total: open ? 1 + made : 0,
       })
     }
+    if (path === `${BASE}/milestones/1` && method === 'PATCH' && patch) return patch()
     if (path === `${BASE}/milestones/1`) return json(first)
     if (path === `${BASE}/issues/4/milestone`) return json({ ...issue, milestone: null })
     return json({ code: 'milestone_not_found', message: 'no milestone' }, 404)
@@ -131,6 +137,70 @@ describe('milestones', () => {
     await flushPromises()
     expect(list.props('titleError')).toBe('taken')
     expect(list.props('saveError')).toBeUndefined()
+  })
+
+  it('asks before dropping a changed edit form', async () => {
+    const { w, router } = await open('/acme/game/milestones')
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const list = w.findComponent(PynMilestoneList)
+    const tab = () => w.find('[data-status-tab="closed"]').trigger('click')
+    await w.find('[data-edit="1"]').trigger('click')
+    await list.find('form input').setValue('Renamed')
+    await tab()
+    await flushPromises()
+    await router.push('/acme/game/issues')
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(router.currentRoute.value.fullPath).toBe('/acme/game/milestones')
+    expect(list.find<HTMLInputElement>('form input').element.value).toBe('Renamed')
+    confirm.mockReturnValue(true)
+    await tab()
+    await flushPromises()
+    expect(router.currentRoute.value.query.state).toBe('closed')
+    expect(list.props('editing')).toBe(null)
+  })
+
+  it('leaves an unchanged form, and a new one across tabs, without asking', async () => {
+    const { w, router } = await open('/acme/game/milestones')
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const list = w.findComponent(PynMilestoneList)
+    await w.find('[data-new-milestone]').trigger('click')
+    await list.find('form input').setValue('Next')
+    await w.find('[data-status-tab="closed"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.state).toBe('closed')
+    expect(confirm).not.toHaveBeenCalled()
+    await router.push('/acme/game/issues')
+    expect(confirm).toHaveBeenCalledTimes(1)
+    await list.find('form input').setValue('')
+    await router.push('/acme/game/issues')
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.path).toBe('/acme/game/issues')
+  })
+
+  it('drops a failed close once another change succeeds', async () => {
+    const patch = () => json({ code: 'internal', message: 'no luck' }, 500)
+    const { w } = await open('/acme/game/milestones', { patch })
+    const list = w.findComponent(PynMilestoneList)
+    list.vm.$emit('close', 1)
+    await flushPromises()
+    expect(list.props('stateError')).toContain('no luck')
+    list.vm.$emit('create', { title: 'Next', description: '', dueOn: null })
+    await flushPromises()
+    expect(list.props('stateError')).toBeUndefined()
+  })
+
+  it('ignores a close that fails after the tab is switched', async () => {
+    let answer!: (r: Response) => void
+    const patch = () => new Promise<Response>((resolve) => (answer = resolve))
+    const { w } = await open('/acme/game/milestones', { patch })
+    const list = w.findComponent(PynMilestoneList)
+    list.vm.$emit('close', 1)
+    await flushPromises()
+    await w.find('[data-status-tab="closed"]').trigger('click')
+    await flushPromises()
+    answer(json({ code: 'internal', message: 'no luck' }, 500))
+    await flushPromises()
+    expect(list.props('stateError')).toBeUndefined()
   })
 
   it("shows a milestone's progress and only its issues", async () => {
