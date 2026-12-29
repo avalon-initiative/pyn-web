@@ -347,9 +347,11 @@ describe('PynHistory', () => {
     restored_from,
   })
 
-  it('shows commit, path, author and message', () => {
+  it('shows commit, author and message, with the changed paths in a dialog', async () => {
     const w = mount(PynHistory, { props: { revisions: [rev(3, 'x/y.ts', 1)] } })
     expect(w.text()).toContain('a'.repeat(10))
+    expect(w.text()).not.toContain('x/y.ts')
+    await w.find('[data-changed-files]').trigger('click')
     expect(w.text()).toContain('x/y.ts')
     expect(w.text()).toContain('alice')
     expect(w.text()).toContain('m3')
@@ -440,15 +442,15 @@ describe('history view', () => {
     )
     const { w } = await mountView(fn)
     expect(historyUrls(fn)[0]).toBe('/v1/repos/alice/game/history')
-    const paths = () => w.findAll('[aria-label="Changed paths"] li')
-    expect(paths()).toHaveLength(2)
+    const files = () => w.find('[data-file-summary]').text()
+    expect(files()).toContain('2+ files')
     await w
       .findAll('button')
       .find((b) => b.text() === 'Load more')!
       .trigger('click')
     await flushPromises()
     expect(historyUrls(fn)[1]).toBe('/v1/repos/alice/game/history?before=c1')
-    expect(paths()).toHaveLength(3)
+    expect(files()).toContain('3 files')
     expect(w.text()).not.toContain('Load more')
   })
 

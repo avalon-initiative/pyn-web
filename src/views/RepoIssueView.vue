@@ -1,0 +1,106 @@
+<script setup lang="ts">
+import {
+  PynIssuePage,
+  PynLoading,
+  PynViewError,
+  PynViewSummary,
+} from '@avalon-initiative/pyn-common-ui'
+import { computed, inject } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
+import type { RouteLocationNormalized } from 'vue-router'
+import { repoKey, sessionKey } from '../state/context.state'
+import { canWrite } from '../state/freeze.state'
+import { useT } from '../state/i18n.state'
+import { useIssuePage } from '../state/issue-page.state'
+import { commentOrder } from '../state/preferences.state'
+import { SECURITY_PATH, twoFactorDue } from '../state/two-factor.state'
+import { useUnloadGuard } from '../state/unload-guard.state'
+import NotFoundView from './NotFoundView.vue'
+
+const { t } = useT()
+const { target, permissions, frozen, issuesSupported, reloadIssues } = inject(repoKey)!
+const me = inject(sessionKey)!.user
+const route = useRoute()
+const number = computed(() => Number(route.params.number))
+const triage = computed(() => canWrite(permissions.value.includes('checkin'), frozen.value))
+
+const p = useIssuePage({
+  target,
+  number,
+  me,
+  triage,
+  canList: computed(() => triage.value && permissions.value.includes('manage_users')),
+  frozen,
+  changed: () => void reloadIssues?.(),
+})
+
+useUnloadGuard(() => !!me.value && p.unsent.value)
+
+/** Leaving drops text that was not sent, so it asks, except where the app itself sends the person. */
+function mayLeave(to: RouteLocationNormalized) {
+  const same =
+    to.name === 'issue' &&
+    ['owner', 'name', 'number'].every((k) => to.params[k] === route.params[k])
+  const sentAway = !me.value || (!!twoFactorDue.value && to.path === SECURITY_PATH)
+  return same || sentAway || !p.unsent.value || window.confirm(t('issueViews.discard'))
+}
+onBeforeRouteLeave(mayLeave)
+onBeforeRouteUpdate(mayLeave)
+</script>
+
+<template>
+  <PynViewSummary v-if="issuesSupported === false">{{
+    t('issueViews.unsupported')
+  }}</PynViewSummary>
+  <NotFoundView v-else-if="!p.issue.value && p.page.missing.value && issuesSupported" />
+  <PynViewError v-else-if="!p.issue.value && p.page.error.value && issuesSupported">{{
+    p.page.error.value
+  }}</PynViewError>
+  <PynLoading v-else-if="!p.issue.value" variant="block" />
+  <template v-else>
+    <PynViewError v-if="p.page.error.value">{{ p.page.error.value }}</PynViewError>
+    <PynIssuePage
+      v-model:comment="p.comment.value"
+      v-model:editing-title="p.editingTitle.value"
+      v-model:title-draft="p.titleDraft.value"
+      v-model:editing-id="p.editingId.value"
+      v-model:edit-draft="p.editDraft.value"
+      :issue="p.issue.value"
+      :owner="target.owner"
+      :name="target.name"
+      :timeline="p.timeline.value"
+      :order="commentOrder"
+      :editable="p.editable.value"
+      :editable-comments="p.editableComments.value"
+      :title-saving="p.title.busy.value"
+      :title-error="p.title.error.value || undefined"
+      :edit-saving="p.edit.busy.value"
+      :edit-error="p.edit.error.value || undefined"
+      :can-comment="p.signedIn.value"
+      :comment-saving="p.post.busy.value"
+      :comment-error="p.post.error.value || undefined"
+      :can-close="p.editable.value"
+      :can-reopen="p.canReopen.value"
+      :state-saving="p.state.busy.value"
+      :state-error="p.state.error.value || undefined"
+      :can-assign="triage"
+      :assignee-candidates="p.candidates.value"
+      :assignees-busy="p.assign.busy.value"
+      :assignees-error="p.assign.error.value || undefined"
+      :can-label="triage"
+      :labels="p.labels.value"
+      :labels-busy="p.label.busy.value"
+      :labels-error="p.label.error.value || undefined"
+      @save-title="p.saveTitle"
+      @save-body="p.saveBody"
+      @save-comment="p.saveComment"
+      @submit-comment="p.submitComment"
+      @close="p.close($event.reason, $event.body)"
+      @reopen="p.reopen"
+      @assign="p.addAssignee"
+      @unassign="p.removeAssignee"
+      @add-label="p.addLabel"
+      @remove-label="p.removeLabel"
+    />
+  </template>
+</template>

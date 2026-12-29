@@ -1,0 +1,8 @@
+{
+  "tab": "Issues",
+  "openCount": "{count} open",
+  "unsupported": "This server does not support issues. An administrator can upgrade it to use them.",
+  "capped": "Showing the newest {shown} of {total} issues.",
+  "labelsTab": "Labels",
+  "discard": "Discard what you have written and not sent?"
+}

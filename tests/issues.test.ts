@@ -1,0 +1,182 @@
+import { flushPromises } from '@vue/test-utils'
+import { PynIssuePage, PynRepoShell } from '@avalon-initiative/pyn-common-ui'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { toTimeline } from '../src/state/issue.state'
+import { repo as repoInfo } from './fixtures/landing-data'
+import { mountApp } from './helpers/app'
+import { json, stubFetch } from './helpers/http'
+
+const BASE = '/v1/repos/acme/game'
+const who = (user: string) => ({ user })
+const bug = { id: 7, name: 'bug', color: 'd73a4a', description: '' }
+const issue = {
+  number: 4,
+  title: 'Drawbridge is grey',
+  type: 'bug',
+  state: 'open',
+  internal: false,
+  author: who('bob'),
+  created_at: '2026-10-01T09:00:00Z',
+  updated_at: '2026-10-01T09:00:00Z',
+  assignees: [],
+  labels: [bug],
+  comments: 0,
+  body: 'It renders grey.',
+}
+
+type Call = { url: string; method: string; body: unknown }
+
+/** A server with one open issue; `old` answers as one without issues, `refuse` fails closes and edits. */
+function stubServer({ old = false, refuse = false, permissions = ['read', 'checkin'] } = {}) {
+  const calls: Call[] = []
+  const said: unknown[] = []
+  stubFetch((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
+    calls.push({ url, method, body })
+    const [path, search = ''] = url.split('?')
+    if (path === '/v1/session')
+      return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
+    if (path === '/v1/setup') return json({ initialised: true })
+    if (path === '/v1/me') return json({ user: 'bob', admin: false })
+    if (path === '/v1/server') return json({ version: '0', revision: 'x' })
+    if (path === BASE) return json({ ...repoInfo, owner: 'acme', name: 'game' })
+    if (path === `${BASE}/me`) return json({ permissions })
+    const missing = json({ code: 'not_found', message: 'x' }, 404)
+    if (old) return missing
+    if (path === `${BASE}/issues` && method === 'POST') return json({ ...issue, number: 5 })
+    if (path === `${BASE}/issues`) {
+      const open = new URLSearchParams(search).get('state') !== 'closed'
+      return json({ issues: open ? [issue] : [], next_before: null, total: open ? 1 : 0 })
+    }
+    if (refuse && (method === 'PATCH' || path.endsWith('/close')))
+      return json({ code: 'conflict', message: 'refused' }, 409)
+    if (path === `${BASE}/issues/4` || path === `${BASE}/issues/5`) return json(issue)
+    if (path === `${BASE}/issues/4/close`) return json({ ...issue, state: 'closed' })
+    if (path.endsWith('/comments') && method === 'POST') {
+      const made = {
+        id: 1,
+        author: who('bob'),
+        ...body,
+        internal: false,
+        created_at: issue.created_at,
+      }
+      said.push(made)
+      return json(made)
+    }
+    if (path.endsWith('/comments')) return json({ comments: said, next_after: null })
+    if (path.endsWith('/events')) return json({ events: [], next_after: null })
+    if (path === `${BASE}/labels`) return json([bug])
+    return missing
+  })
+  return calls
+}
+
+async function open(path: string, options = {}) {
+  const calls = stubServer(options)
+  const app = await mountApp(path)
+  await flushPromises()
+  return { ...app, calls }
+}
+
+const tabs = (w: Awaited<ReturnType<typeof open>>['w']) =>
+  w.findComponent(PynRepoShell).props('tabs') as { section: string; count?: number }[]
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('issues', () => {
+  it('has a tab with the open count and lists the issues', async () => {
+    const { w } = await open('/acme/game/issues')
+    expect(tabs(w).find((t) => t.section === 'issues')?.count).toBe(1)
+    expect(w.findAll('[data-issue]')).toHaveLength(1)
+    expect(w.text()).toContain('Drawbridge is grey')
+  })
+
+  it('sends the status and label filters to the server', async () => {
+    const { calls } = await open('/acme/game/issues?state=closed&label=bug')
+    const asked = calls.map((c) => c.url)
+    expect(asked).toContain(`${BASE}/issues?label=bug&state=closed&limit=100`)
+  })
+
+  it('hides the tab and explains on a server without issues', async () => {
+    const { w } = await open('/acme/game/issues', { old: true })
+    expect(tabs(w).map((t) => t.section)).not.toContain('issues')
+    expect(w.text()).toContain('This server does not support issues.')
+  })
+
+  it('posts the typed comment before closing', async () => {
+    const { w, calls } = await open('/acme/game/issues/4')
+    await w.find('[data-new-comment] textarea').setValue('done')
+    await w.find('[data-state-button]').trigger('click')
+    await flushPromises()
+    const sent = calls.filter((c) => c.method === 'POST')
+    expect(sent.map((c) => [c.url, c.body])).toEqual([
+      [`${BASE}/issues/4/comments`, { body: 'done' }],
+      [`${BASE}/issues/4/close`, { reason: 'completed' }],
+    ])
+  })
+
+  it('shows the posted comment when closing then fails', async () => {
+    const { w } = await open('/acme/game/issues/4', { refuse: true })
+    await w.find('[data-new-comment] textarea').setValue('posted once')
+    await w.find('[data-state-button]').trigger('click')
+    await flushPromises()
+    const page = w.findComponent(PynIssuePage)
+    expect(page.props('timeline')).toMatchObject([{ id: 'c1' }])
+    expect(page.props('comment')).toBe('')
+    expect(page.props('stateError')).toBeTruthy()
+  })
+
+  it('asks before unsent text is dropped for the same number elsewhere', async () => {
+    const ask = vi.fn(() => false)
+    vi.stubGlobal('confirm', ask)
+    const { w, router } = await open('/acme/game/issues/4')
+    await w.find('[data-new-comment] textarea').setValue('half written')
+    for (const path of ['/acme/other/issues/4', '/other/game/issues/4']) await router.push(path)
+    expect(ask).toHaveBeenCalledTimes(2)
+    expect(router.currentRoute.value.path).toBe('/acme/game/issues/4')
+  })
+
+  it('drops an edit failure when another edit is opened', async () => {
+    const { w } = await open('/acme/game/issues/4', { refuse: true })
+    const page = w.findComponent(PynIssuePage)
+    page.vm.$emit('update:editingId', 'body')
+    page.vm.$emit('saveBody', 'new')
+    page.vm.$emit('update:editingTitle', true)
+    page.vm.$emit('saveTitle', 'new')
+    await flushPromises()
+    expect(page.props('editError')).toBeTruthy()
+    expect(page.props('titleError')).toBeTruthy()
+    page.vm.$emit('update:editingId', null)
+    page.vm.$emit('update:editingTitle', false)
+    await flushPromises()
+    expect(page.props('editError')).toBeUndefined()
+    expect(page.props('titleError')).toBeUndefined()
+  })
+
+  it('opens a new issue and goes to it', async () => {
+    const { w, router, calls } = await open('/acme/game/issues/new')
+    await w.find('[data-issue-form] input').setValue('Moat leaks')
+    await w.find('[data-issue-form]').trigger('submit')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ title: 'Moat leaks' })
+    expect(router.currentRoute.value.path).toBe('/acme/game/issues/5')
+  })
+
+  it('merges comments and events by time, naming the label of an event', () => {
+    const at = (h: number) => `2026-10-01T0${h}:00:00Z`
+    const timeline = toTimeline(
+      [{ id: 2, author: who('bob'), body: 'hi', internal: true, created_at: at(2) }],
+      [
+        { id: 2, kind: 'labeled', actor: who('bob'), at: at(3), internal: false, to: 'bug' },
+        { id: 1, kind: 'closed', actor: who('bob'), at: at(1), internal: false, to: 'duplicate' },
+      ],
+      [{ ...bug, color: '#d73a4a' }],
+    )
+    expect(timeline).toMatchObject([
+      { id: 'e1', reason: 'not_planned' },
+      { id: 'c2', visibility: 'internal' },
+      { id: 'e2', label: { id: 7, color: '#d73a4a' } },
+    ])
+  })
+})

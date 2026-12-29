@@ -43,6 +43,10 @@ import RepoFilesView from './views/RepoFilesView.vue'
 import RepoForkView from './views/RepoForkView.vue'
 import RepoHistoryView from './views/RepoHistoryView.vue'
 import RepoInsightsView from './views/RepoInsightsView.vue'
+import RepoIssueNewView from './views/RepoIssueNewView.vue'
+import RepoIssuesView from './views/RepoIssuesView.vue'
+import RepoIssueView from './views/RepoIssueView.vue'
+import RepoLabelsView from './views/RepoLabelsView.vue'
 import RepoLocksView from './views/RepoLocksView.vue'
 import RepoMembersView from './views/RepoMembersView.vue'
 import RepoRolesView from './views/RepoRolesView.vue'
@@ -241,6 +245,14 @@ export const routes: RouteRecordRaw[] = [
       },
       { path: 'branches', name: 'branches', component: RepoBranchesView },
       { path: 'tags', name: 'tags', component: RepoTagsView, meta: { public: true } },
+      { path: 'issues', name: 'issues', component: RepoIssuesView, meta: { public: true } },
+      { path: 'issues/new', name: 'issue-new', component: RepoIssueNewView },
+      {
+        path: 'issues/:number(\\d+)',
+        name: 'issue',
+        component: RepoIssueView,
+        meta: { public: true },
+      },
       { path: 'pulls', name: 'pulls', component: RepoPullsView, meta: { public: true } },
       { path: 'pulls/new', name: 'pull-new', component: RepoPullNewView, meta: { wide: true } },
       { path: 'fork', name: 'fork', component: RepoForkView },
@@ -267,6 +279,7 @@ export const routes: RouteRecordRaw[] = [
           { path: 'invites', redirect: settingsRedirect('members') },
           { path: 'policy', redirect: policyRedirect },
           { path: 'rules', name: 'settings-rules', component: RepoRulesView },
+          { path: 'labels', name: 'settings-labels', component: RepoLabelsView },
           { path: 'storage', name: 'settings-storage', component: RepoStorageView },
           { path: 'webhooks', name: 'settings-webhooks', component: RepoWebhooksView },
           { path: 'audit', name: 'settings-audit', component: RepoAuditView },

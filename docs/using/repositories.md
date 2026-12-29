@@ -10,7 +10,7 @@ A repository page opens on its files. The header shows the name, its visibility,
 long a lock lasts), your role, and Watch, Fork and Star buttons. Watch has three levels: all activity, locks only, or
 ignore.
 
-The tabs below are **Code**, **Pull requests**, **Locks**, **Branches**, **History** and
+The tabs below are **Code**, **Issues** (where the server has [issues](issues.md)), **Pull requests**, **Locks**, **Branches**, **History** and
 **Insights**, plus **Settings** when you may manage the repository. Pull requests and Locks show how many are open or held. When
 someone holds a lock, a yellow strip under the tabs names them, with a link to the [Locks tab](locks.md).
 
@@ -73,7 +73,7 @@ change it later, as below under [Settings](#settings).
 
 ## History
 
-**History** lists the commits on the branch, newest first. Filter by a path pattern (such as `*.ts`; a trailing `/`
+**History** lists the commits on the branch, newest first, with the changed files of each in a dialog. Filter by a path pattern (such as `*.ts`; a trailing `/`
 matches a folder), by author, or by a time range; open a file's history from the file's History link and the list
 narrows to that path. A commit's hash opens the commit with its changes, and each entry also links to the repository,
 or the file, as it was at that commit.

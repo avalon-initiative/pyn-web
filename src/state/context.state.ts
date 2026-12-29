@@ -67,6 +67,10 @@ export interface RepoContext {
   /** The tags page. */
   tagsHref?: ComputedRef<string>
   reloadTags?: () => Promise<void>
+  /** False on a server without issues; undefined until the open count is read. */
+  issuesSupported?: Ref<boolean | undefined>
+  /** Rereads the open issue count after an issue was opened, closed or reopened. */
+  reloadIssues?: () => Promise<void>
   /** Rereads the open pull request count after a pull request opened, merged, closed or reopened. */
   reloadPulls?: () => Promise<void>
   /** The branch comparison; the landing page places it under its toolbar, other pages above their content. */
