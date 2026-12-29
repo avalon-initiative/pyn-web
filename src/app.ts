@@ -1,12 +1,13 @@
 import { createApp } from 'vue'
 import { createWebHistory } from 'vue-router'
 import type { RouteRecordRaw, RouterHistory } from 'vue-router'
-import { navItems as builtInNav } from '@avalon-initiative/pyn-common-ui'
+import { navItems as builtInNav, refHrefKey } from '@avalon-initiative/pyn-common-ui'
 import App from './App.vue'
 import { routes as builtInRoutes, makeRouter } from './router'
 import { publicPage, publicPageRoutes, validateExtension } from './state/extension.state'
 import type { PynExtension } from './types/extension.types'
 import { addNamespace, startLanguage } from './state/i18n.state'
+import { refHrefFor } from './state/refs.state'
 
 const namesOf = (rs: readonly RouteRecordRaw[]): string[] =>
   rs.flatMap((r) => [...(typeof r.name === 'string' ? [r.name] : []), ...namesOf(r.children ?? [])])
@@ -19,7 +20,8 @@ export function createPynApp(ext: PynExtension = {}, history: RouterHistory = cr
   })
   if (ext.texts) addNamespace(ext.texts.namespace, ext.texts.languages)
   startLanguage()
-  return createApp(App, {
+  const router = makeRouter(history, [...publicPageRoutes(ext.publicPages), ...(ext.routes ?? [])])
+  const app = createApp(App, {
     navItems: ext.navItems ?? [],
     accountMenuItems: ext.accountMenuItems ?? [],
     support: ext.support !== false,
@@ -29,5 +31,7 @@ export function createPynApp(ext: PynExtension = {}, history: RouterHistory = cr
     footerLinks: ext.footerLinks ?? [],
     banner: ext.banner,
     inviteAction: ext.inviteAction,
-  }).use(makeRouter(history, [...publicPageRoutes(ext.publicPages), ...(ext.routes ?? [])]))
+  }).use(router)
+  app.provide(refHrefKey, refHrefFor(router))
+  return app
 }

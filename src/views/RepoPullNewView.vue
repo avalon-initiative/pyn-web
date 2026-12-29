@@ -75,7 +75,7 @@ async function submit(p: NewPullRequest) {
   <PynViewNotice v-if="exists" tone="warning" title="A pull request already exists">
     An open pull request already proposes these branches.
     <PynViewAction v-if="existing" :href="existing.href">
-      View pull request #{{ existing.number }}
+      View pull request !{{ existing.number }}
     </PynViewAction>
   </PynViewNotice>
   <PynPullRequestForm
