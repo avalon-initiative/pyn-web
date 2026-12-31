@@ -1,0 +1,15 @@
+# Navigation mockups
+
+Design reference for avalon-initiative/pyn#2978. The decisions are avalon-initiative/pyn#2976 and avalon-initiative/pyn#2977; where a picture and a decision differ, the decision wins. Names, counts and colours are placeholders.
+
+| Page | Mockup |
+| --- | --- |
+| Home | [Main.png](Main.png) |
+| Organization | [Org.png](Org.png) |
+| Repository, code | [OptionB.png](OptionB.png) |
+| Repository, issues | [OptionBIssues.png](OptionBIssues.png) |
+| Sidebar collapsed (the card opens beside the hovered icon) | [Rail.png](Rail.png) |
+| Settings | [Settings.png](Settings.png) |
+| Phone drawer | [Phone.png](Phone.png) |
+
+Not chosen: [every section as a top tab, with only the global rail added](rejected-all-tabs.png).
