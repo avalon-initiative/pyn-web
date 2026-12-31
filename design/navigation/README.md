@@ -8,7 +8,8 @@ Design reference for avalon-initiative/pyn#2978. The decisions are avalon-initia
 | Organization | [Org.png](Org.png) |
 | Repository, code | [OptionB.png](OptionB.png) |
 | Repository, issues | [OptionBIssues.png](OptionBIssues.png) |
-| Sidebar collapsed (the card opens beside the hovered icon) | [Rail.png](Rail.png) |
+| Pop-out from a sidebar item, grown out of the item | [Hover.png](Hover.png) |
+| Sidebar collapsed, pop-out from an icon | [Rail.png](Rail.png) |
 | Settings | [Settings.png](Settings.png) |
 | Phone drawer | [Phone.png](Phone.png) |
 
