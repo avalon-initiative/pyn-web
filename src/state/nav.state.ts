@@ -193,7 +193,7 @@ const popOut = (sections: SettingsSection[]): NavItem[] | undefined =>
     ? sections.map((s) => ({ id: `settings:${s.id}`, label: s.label, href: s.href }))
     : undefined
 
-/** The Planning item and its pages; only Boards without issues on the server. */
+/** The Planning item and its pages; Boards stays beside it until it exists, as a pop-out cannot mark it. */
 function planning(t: Translate, repo: RepoNav): NavItem[] {
   const boards = later('boards', t('appNav.boards'), 'board')
   if (!repo.issues) return [boards]
@@ -211,14 +211,8 @@ function planning(t: Translate, repo: RepoNav): NavItem[] {
   children.push(page('epics', t('appNav.epics'), 'issue'))
   if (repo.milestones) children.push(page('milestones', t('appNav.milestones'), 'milestone'))
   children.push(page('labels', t('appNav.labels'), 'tag'))
-  return [
-    {
-      ...page('issues', t('appNav.planning'), 'board'),
-      id: 'planning',
-      ...count,
-      children: [...children, boards],
-    },
-  ]
+  const item = { ...page('issues', t('appNav.planning'), 'board'), id: 'planning', ...count }
+  return [{ ...item, children }, boards]
 }
 
 export function repoGroups(t: Translate, repo: RepoNav): NavGroup[] {

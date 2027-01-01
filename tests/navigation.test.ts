@@ -83,7 +83,7 @@ describe('repository navigation', () => {
     const { w } = await open('/acme/game')
     expect(rail(w).props('current')).toBe('repos')
     expect(groups(w)).toEqual([
-      [undefined, ['Code', 'Planning']],
+      [undefined, ['Code', 'Planning', 'Boards']],
       ['Build', ['Pipelines']],
       ['Understand', ['Insights', 'Policy']],
       ['Manage', ['Settings']],
@@ -142,7 +142,6 @@ describe('repository navigation', () => {
       'Epics',
       'Milestones',
       'Labels',
-      'Boards',
     ])
     const settings = items.find((i) => i.id === 'settings')
     expect(settings?.children?.map((c) => c.label) ?? []).not.toContain('Labels')
