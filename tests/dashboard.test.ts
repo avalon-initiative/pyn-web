@@ -62,7 +62,7 @@ const MY_ISSUE = {
     state: 'open',
     internal: false,
     labels: [],
-    author: { username: 'alice' },
+    author: { user: 'alice' },
     assignees: [],
     comments: 0,
     created_at: '2026-11-28T09:00:00Z',
