@@ -130,6 +130,11 @@ describe('repository navigation', () => {
     expect(sidebar(w).exists()).toBe(true)
     expect(w.find('a[href="/_/locks"]').exists()).toBe(false)
   })
+
+  it('gives a signed-out visitor no rail for a repository that cannot be seen', async () => {
+    const { w } = await open('/acme/secret', { user: '' })
+    expect(rail(w).exists()).toBe(false)
+  })
 })
 
 describe('organization navigation', () => {
