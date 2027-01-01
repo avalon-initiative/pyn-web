@@ -14,6 +14,7 @@ import type { ServerPull } from '../types/pull.types'
 import { reviewerCandidates } from './pull.state'
 import type { pullAbilities } from './pull.state'
 import type { PullScope, Stale } from './pull-scope.state'
+import { refreshWorkCounts } from './my-work.state'
 
 export type PullReviewApi = Pick<
   typeof pullsApi,
@@ -170,6 +171,7 @@ export function usePullReview(opts: {
         await opts.onHeadMoved(e, stale)
         throw e
       }
+      void refreshWorkCounts()
       if (stale()) return
       pending.value = []
       reviewing.value = false
@@ -180,6 +182,7 @@ export function usePullReview(opts: {
   const onDismiss = (d: { review: number; message: string }) =>
     scope.forPull(dismiss, async (stale) => {
       await api.dismissReview(target.value, number.value, d.review, d.message)
+      void refreshWorkCounts()
       if (stale()) return
       dismissing.value = null
       await opts.reloadReviews(stale, (e) => e.kind === 'review_dismissed' && e.review === d.review)
@@ -191,6 +194,7 @@ export function usePullReview(opts: {
       const n = number.value
       if (change === 'request') await api.requestReviewers(t, n, [user])
       else await api.removeReviewer(t, n, user)
+      void refreshWorkCounts()
       const kind = change === 'request' ? 'review_requested' : 'review_request_removed'
       await opts.reloadReviews(stale, (e) => e.kind === kind && e.subject?.user === user)
     })

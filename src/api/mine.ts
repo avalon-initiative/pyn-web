@@ -11,5 +11,7 @@ export const listMyIssues = (query: MineQuery = {}) =>
 
 export const listMyPulls = (query: MineQuery = {}) =>
   call<Schemas['MyPullRequestPage']>(
-    api.GET('/v1/me/pulls', { params: { query: { ...query, state: 'open' } } }),
+    api.GET('/v1/me/pulls', {
+      params: { query: { ...query, relation: 'assigned_or_review_requested', state: 'open' } },
+    }),
   )

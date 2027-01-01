@@ -1526,7 +1526,7 @@ export interface paths {
     }
     /**
      * List your pull requests
-     * @description Those waiting for your review, or those you opened, across every repository whose own pull request list would answer
+     * @description Those waiting for your review, those you opened, or those assigned to you or waiting for your review, across every repository whose own pull request list would answer
      *     the credential.
      */
     get: operations['my_pulls']
@@ -3609,6 +3609,41 @@ export interface paths {
     head?: never
     /** Change an open pull request's title, body or draft flag */
     patch: operations['update_pull']
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/pulls/{number}/assignee-candidates': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Who can be assigned to a pull request */
+    get: operations['pull_assignee_candidates']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/pulls/{number}/assignees/{user}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Assign someone to a pull request in any state */
+    put: operations['add_pull_assignee']
+    post?: never
+    /** Take someone off a pull request */
+    delete: operations['remove_pull_assignee']
+    options?: never
+    head?: never
+    patch?: never
     trace?: never
   }
   '/v1/repos/{owner}/{name}/pulls/{number}/close': {
@@ -7402,6 +7437,9 @@ export interface components {
       | 'review_dismissed'
       | 'review_requested'
       | 'review_request_removed'
+      | 'assigned'
+      | 'unassigned'
+      | 'unknown'
     /** @description A comment on one line of the pull request's diff. */
     PullLineComment: {
       /** @description Markdown, up to 64 KiB. */
@@ -7469,6 +7507,8 @@ export interface components {
     PullRequestState: 'open' | 'merged' | 'closed'
     /** @description A pull request as a list shows it. */
     PullRequestSummary: {
+      /** @description In the order assigned; only people who hold a role in the repository. Absent from an older server. */
+      assignees?: components['schemas']['PublicIdentity'][]
       author: components['schemas']['PublicIdentity']
       /** @description The branch that moves when it merges. */
       base: string
@@ -7804,7 +7844,10 @@ export interface components {
       name?: string | null
     }
     RegisterRequest: {
-      /** @description Required when the server is open and verifies email addresses (`RegistrationInfo.email_verification`). */
+      /**
+       * @description Required when `RegistrationInfo.email_verification` is true, unless the invitation code was mailed to the
+       *     address, which then fills it in.
+       */
       email?: string | null
       /** @description Required when the server is invite only. */
       invite?: string | null
@@ -7823,8 +7866,9 @@ export interface components {
       /** @description With `open` registration: an administrator approves each new account after it is verified. Reported as above. */
       approval?: boolean
       /**
-       * @description With `open` registration: sign-up needs an email address, and the account stays inactive until its
-       *     link is followed. `/v1/registration` reports false in other modes; `/v1/admin/registration` does not.
+       * @description Sign-up needs an email address, and the account stays inactive until its link is followed (or the invitation
+       *     mailed there proved it). `/v1/registration` reports what is in force now: `open` registration with
+       *     verification, or `invite` with `PYN_EMAIL_VERIFICATION=true`. `/v1/admin/registration` reports the setting.
        */
       email_verification?: boolean
       registration: components['schemas']['RegistrationMode']
@@ -14075,9 +14119,9 @@ export interface operations {
   my_pulls: {
     parameters: {
       query?: {
-        /** @description review_requested (the default) or authored */
+        /** @description review_requested (the default), authored or assigned_or_review_requested */
         relation?: string
-        /** @description open, merged or closed; if omitted, open for review_requested and every state for authored */
+        /** @description open, merged or closed; if omitted, every state for authored and open for the others */
         state?: string
         /** @description the `next_after` of the previous page */
         after?: string
@@ -21864,6 +21908,8 @@ export interface operations {
         head?: string
         /** @description only this account's pull requests */
         author?: string
+        /** @description only pull requests assigned to this account */
+        assignee?: string
         /** @description the `next_before` of the previous page */
         before?: number
         /** @description 1 to 100, default 30 */
@@ -22056,6 +22102,168 @@ export interface operations {
       }
       /** @description pull_request_not_open */
       409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  pull_assignee_candidates: {
+    parameters: {
+      query?: {
+        /** @description keeps accounts whose name or visible display name starts with this text, ignoring case; at most 64 characters */
+        q?: string
+        /** @description return accounts after this account name */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description active accounts with a role here, never with an email address, role or hidden field */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueAssigneeCandidates']
+        }
+      }
+      /** @description invalid_request for a search over 64 characters */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  add_pull_assignee: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+        /** @description someone with a role in the repository */
+        user: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullRequest']
+        }
+      }
+      /** @description invalid_request: no role here, or 10 assignees already */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  remove_pull_assignee: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the pull request's number */
+        number: number
+        /** @description the assignee */
+        user: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PullRequest']
+        }
+      }
+      /** @description needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description pull_request_not_found */
+      404: {
         headers: {
           [name: string]: unknown
         }
@@ -22266,6 +22474,8 @@ export interface operations {
         after?: string
         /** @description 1 to 100, default 30 */
         limit?: number
+        /** @description include `assigned` and `unassigned` events, default false */
+        assignments?: boolean
       }
       header?: never
       path: {

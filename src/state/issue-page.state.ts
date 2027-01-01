@@ -16,6 +16,7 @@ import { useAction } from './action.state'
 import { issueKey, takeNotice } from './issue-notice.state'
 import { allPages, commentId, toIssue, toLabel, toTimeline } from './issue.state'
 import { toMilestone } from './milestone.state'
+import { refreshWorkCounts } from './my-work.state'
 
 type Server = Schemas['Issue']
 
@@ -182,6 +183,7 @@ export function useIssuePage(opts: {
         throw e
       }
       opts.changed()
+      void refreshWorkCounts()
       await refresh(current)
     })
   const close = (said: { reason: IssueStateReason; body: string; internal?: boolean }) => {
@@ -225,10 +227,15 @@ export function useIssuePage(opts: {
     })
   const setInternal = (internal: boolean) =>
     change(visibility, () => api.updateIssue(target.value, number.value, { internal }))
+  const reassign = (request: () => Promise<unknown>) =>
+    change(assign, async () => {
+      await request()
+      void refreshWorkCounts()
+    })
   const addAssignee = (user: string) =>
-    change(assign, () => api.addIssueAssignee(target.value, number.value, user))
+    reassign(() => api.addIssueAssignee(target.value, number.value, user))
   const removeAssignee = (user: string) =>
-    change(assign, () => api.removeIssueAssignee(target.value, number.value, user))
+    reassign(() => api.removeIssueAssignee(target.value, number.value, user))
   const addLabel = (id: number) =>
     change(label, () => api.addIssueLabel(target.value, number.value, id))
   const removeLabel = (id: number) =>

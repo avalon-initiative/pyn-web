@@ -29,6 +29,7 @@ import {
   toPull,
   toPullCommit,
   toPullEvent,
+  toPullEvents,
   toPullSummary,
   withPullStatus,
 } from '../src/state/pull.state'
@@ -1150,6 +1151,35 @@ describe('pull request page', () => {
     ])
     const out = await mountAt('/acme/game/pulls/7', RepoPullView, routes(detail()), { user: '' })
     expect(out.w.findComponent(PynCommentForm).exists()).toBe(false)
+  })
+
+  it.each([
+    ['merging', {}, 'merge', 'never'],
+    ['marking ready', { draft: true }, 'ready', undefined],
+    ['reopening', { state: 'closed' }, 'reopen', undefined],
+    ['reviewing', {}, 'review', { state: 'approve', body: '' }],
+    ['dismissing a review', {}, 'dismiss', { review: 3, message: 'Outdated' }],
+  ])('rereads the counts of your work after %s', async (_, extra, event, payload) => {
+    const { w, calls } = await mountAt(
+      '/acme/game/pulls/7',
+      RepoPullView,
+      routes(detail(extra), (_u, init) =>
+        (init?.method ?? 'GET') === 'GET' ? undefined : { ...detail(), id: 'e9' },
+      ),
+    )
+    w.findComponent(PynPullRequestPage).vm.$emit(event, payload)
+    await flushPromises()
+    expect(calls.map((c) => c.url)).toContain(
+      '/v1/me/pulls?limit=1&relation=assigned_or_review_requested&state=open',
+    )
+  })
+
+  it('leaves assignment and unknown events out of the timeline', () => {
+    const event = { actor: who('al'), at: '2026-12-01T00:00:00Z' }
+    const kinds = ['comment', 'assigned', 'unassigned', 'unknown'] as const
+    expect(toPullEvents(kinds.map((kind, i) => ({ ...event, id: `e${i}`, kind })))).toMatchObject([
+      { id: 'e0' },
+    ])
   })
 
   it('merges with the method and the commits the page loaded', async () => {

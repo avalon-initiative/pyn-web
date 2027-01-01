@@ -1,10 +1,12 @@
 import {
+  PynButton,
   PynDashboardActivity,
   PynDashboardAssigned,
   PynDashboardFirstRun,
   PynDashboardLocks,
   PynDashboardNotices,
   PynOrgInvitations,
+  PynViewNotice,
 } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -71,7 +73,8 @@ const MY_ISSUE = {
 }
 const OLD_SERVER = {
   'GET /v1/me/issues?limit=5&state=open': () => json({ code: 'not_found', message: 'x' }, 404),
-  'GET /v1/me/pulls?limit=5&state=open': () => json({ code: 'not_found', message: 'x' }, 404),
+  'GET /v1/me/pulls?limit=5&relation=assigned_or_review_requested&state=open': () =>
+    json({ code: 'not_found', message: 'x' }, 404),
 }
 
 type Answers = Record<string, () => Response>
@@ -83,7 +86,8 @@ function stub(over: Answers = {}) {
     'GET /v1/me/locks': () => json({ locks: [LOCK], next_after: null }),
     'GET /v1/me/issues?limit=5&state=open': () =>
       json({ issues: [MY_ISSUE], total: 7, next_after: null }),
-    'GET /v1/me/pulls?limit=5&state=open': () => json({ pulls: [], total: 0, next_after: null }),
+    'GET /v1/me/pulls?limit=5&relation=assigned_or_review_requested&state=open': () =>
+      json({ pulls: [], total: 0, next_after: null }),
     'GET /v1/announcements?limit=4': () => json({ announcements: [NOTE], next_before: null }),
     'GET /v1/me/activity?limit=10': () => json({ entries: [act(9)], next_before: null }),
     ...over,
@@ -297,15 +301,45 @@ describe('dashboard panels', () => {
     const w = await mountDashboard()
     const assigned = w.findComponent(PynDashboardAssigned)
     const expiring = w.findComponent(PynDashboardLocks)
-    expect(assigned.props('error')).toBeTruthy()
+    expect(assigned.props('error')).toBeFalsy()
+    expect(assigned.props('issues')).toHaveLength(1)
     expect(expiring.props('error')).toBeTruthy()
     expect(w.findComponent(PynDashboardActivity).exists()).toBe(true)
+    expect(w.findComponent(PynViewNotice).text()).toContain('your locks')
     down = false
-    assigned.vm.$emit('retry')
+    w.findComponent(PynViewNotice).findComponent(PynButton).trigger('click')
     await flushPromises()
+    expect(w.findComponent(PynViewNotice).exists()).toBe(false)
     expect(w.findComponent(PynDashboardAssigned).props('error')).toBeFalsy()
     expect(w.findComponent(PynDashboardLocks).props('error')).toBeFalsy()
     expect(w.findComponent(PynDashboardLocks).props('locks')).toEqual([LOCK])
+  })
+})
+
+describe('Assigned panel failures', () => {
+  const PULLS = 'GET /v1/me/pulls?limit=5&relation=assigned_or_review_requested&state=open'
+  const ISSUES = 'GET /v1/me/issues?limit=5&state=open'
+  // What a server without the `assigned_or_review_requested` relation answers.
+  const refused = () => json({ code: 'invalid_request', message: 'unknown relation' }, 400)
+
+  it('keeps the loaded groups and names the one that failed', async () => {
+    stub({ [PULLS]: refused })
+    const w = await mountDashboard()
+    const assigned = w.findComponent(PynDashboardAssigned)
+    expect(assigned.props('error')).toBeFalsy()
+    expect(assigned.props('issues')).toHaveLength(1)
+    expect(assigned.props('locks')).toEqual([LOCK])
+    const notice = w.findComponent(PynViewNotice).text()
+    expect(notice).toContain('your pull requests.')
+    expect(notice).not.toContain('issues')
+  })
+
+  it('fails the whole panel only when all three lists fail', async () => {
+    const down = () => json({ code: 'oops', message: 'down' }, 500)
+    stub({ [ISSUES]: down, [PULLS]: down, 'GET /v1/me/locks': down })
+    const w = await mountDashboard()
+    expect(w.findComponent(PynDashboardAssigned).props('error')).toBe('down')
+    expect(w.findComponent(PynViewNotice).exists()).toBe(false)
   })
 })
 
