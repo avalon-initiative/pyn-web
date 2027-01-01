@@ -33,6 +33,8 @@ export interface HistoryQuery {
   limit?: number
   author?: string
   since?: string
+  /** What `limit` counts; omitted is revisions. */
+  unit?: 'commit'
 }
 
 export type AuditPage = Schemas['AuditPage']

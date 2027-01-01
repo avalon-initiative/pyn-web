@@ -17,6 +17,7 @@ import { useRefName } from '../state/branch.state'
 import { useRefPicker } from '../state/ref-picker.state'
 import { commitPath } from '../state/commit.state'
 import { createAndSelect, useBranchDialog } from '../state/branch-dialog.state'
+import { useHistoryCommitUnit } from '../state/capabilities.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
 import {
@@ -72,7 +73,24 @@ const restoring = useRestore(
 // Only an exclusive path can be restored; its current version is the newest row, known while nothing filters rows out.
 const modes = ref<Record<string, string>>({})
 const unfiltered = computed(() => !filter.value && !author.value && range.value === 'all')
-const headOf = (p: string) => revisions.value.find((r) => r.path === p)
+// A commit listing only some of its files hides the head of any path not listed by then.
+const headOf = (p: string) => {
+  const at = revisions.value.findIndex((r) => r.path === p)
+  return at >= 0 && at < headsEnd.value ? revisions.value[at] : undefined
+}
+// The end of the newest such commit's rows.
+const headsEnd = computed(() => {
+  const rows = revisions.value
+  const listed = new Map<string, number>()
+  for (const r of rows) if (r.commit) listed.set(r.commit, (listed.get(r.commit) ?? 0) + 1)
+  const capped = (commit?: string | null) =>
+    !!commit && (fileCounts.value?.[commit] ?? 0) > listed.get(commit)!
+  const first = rows.findIndex((r) => capped(r.commit))
+  if (first < 0) return rows.length
+  let end = first
+  while (rows[end]?.commit === rows[first]!.commit) end++
+  return end
+})
 const restorable = (rev: Revision) => {
   const head = headOf(rev.path)
   return (
@@ -123,21 +141,31 @@ const range = ref<HistoryRange>(path.value ? 'all' : asRange(route.query.range))
 const authors = ref<string[] | null>(null)
 const revisions = ref<HistoryPage['revisions']>([])
 const cursor = ref<string | null>(null)
+// Set only when pages are counted in commits.
+const fileCounts = ref<Record<string, number>>()
 const { busy, error, attempt } = useAction()
 const loading = ref(true)
 let seq = 0
 // Fixed per first page so later pages share the same window.
 let since: string | undefined
+let unit: 'commit' | undefined
 
 async function load(more = false) {
   const mine = ++seq
   if (!more) since = rangeSince(range.value)
   const ok = await attempt(async () => {
+    if (!more) {
+      const { supported, ready } = useHistoryCommitUnit()
+      await ready
+      if (mine !== seq) return
+      unit = supported.value ? 'commit' : undefined
+    }
     const page = await fetchHistory(target.value, {
       path: path.value,
       ref: branch.value,
       filter: filter.value,
       before: more ? cursor.value : null,
+      ...(unit ? { unit, limit: 30 } : {}),
       ...(path.value ? {} : { author: author.value, since }),
     }).catch((e) => {
       if (mine === seq && viewing?.fail(e)) return null
@@ -147,12 +175,17 @@ async function load(more = false) {
     viewing?.see(page.ref)
     revisions.value = more ? [...revisions.value, ...page.revisions] : page.revisions
     cursor.value = page.next_cursor
+    const counts = unit
+      ? Object.fromEntries((page.commits ?? []).map((c) => [c.id, c.revision_count ?? 0]))
+      : undefined
+    fileCounts.value = more && counts ? { ...fileCounts.value, ...counts } : counts
     void loadModes(page.revisions)
   })
   if (mine !== seq) return
   if (!ok && !more) {
     revisions.value = []
     cursor.value = null
+    fileCounts.value = undefined
   }
   loading.value = false
 }
@@ -250,6 +283,7 @@ onMounted(() => {
     :user="author"
     :range="path ? undefined : range"
     :has-more="cursor !== null"
+    :file-counts="fileCounts"
     :loading="loading"
     :busy="busy"
     :error="error"
