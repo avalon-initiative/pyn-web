@@ -9,6 +9,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { jsonLater as json, stubFetch } from './helpers/http'
 import { mountApp } from './helpers/app'
+import { translate } from '../src/state/i18n.state'
 
 const repo = {
   id: 'r1',
@@ -76,7 +77,7 @@ describe('repository navigation', () => {
     expect(rail(w).props('current')).toBe('repos')
     expect(groups(w)).toEqual([
       [undefined, ['Code']],
-      ['Plan', ['Issues', 'Milestones', 'Boards']],
+      [translate('appNav.workHeading'), ['Issues', 'Milestones', 'Boards']],
       ['Build', ['Pipelines']],
       ['Understand', ['Insights', 'Policy']],
       ['Manage', ['Settings']],
@@ -114,7 +115,7 @@ describe('organization navigation', () => {
     expect(groups(w).map(([heading]) => heading)).toEqual([
       undefined,
       'acme',
-      'Plan',
+      translate('appNav.workHeading'),
       'People',
       'Manage',
     ])
