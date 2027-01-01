@@ -1,6 +1,6 @@
 ---
 title: 'A repository'
-description: 'Browsing and editing files, branches, tags and history, the policy file, and the Insights tab.'
+description: 'Browsing and editing files, branches, tags and history, the policy file, and the Insights page.'
 audience: user
 ---
 
@@ -10,9 +10,10 @@ A repository page opens on its files. The header shows the name, its visibility,
 long a lock lasts), your role, and Watch, Fork and Star buttons. Watch has three levels: all activity, locks only, or
 ignore.
 
-The tabs below are **Code**, **Issues** (where the server has [issues](issues.md)), **Pull requests**, **Locks**, **Branches**, **History** and
-**Insights**, plus **Settings** when you may manage the repository. Pull requests and Locks show how many are open or held. When
-someone holds a lock, a yellow strip under the tabs names them, with a link to the [Locks tab](locks.md).
+The code pages have the tabs **Code**, **Pull requests**, **Locks**, **Branches** and **History**. Pull requests and Locks
+show how many are open or held. The rest is in the [sidebar](getting-around.md#the-sidebar): [issues](issues.md) (where
+the server has them), **Insights**, the policy file and, when you may manage the repository, **Settings**. When someone
+holds a lock, a yellow strip names them, with a link to the [Locks tab](locks.md).
 
 ## Code: files
 
@@ -92,11 +93,11 @@ What the modes mean and what the server enforces:
 
 ## Insights
 
-The **Insights** tab is an overview of the default branch:
+The **Insights** page is an overview of the default branch:
 
 ![The Insights tab: counts of commits, contributors, files, active locks and stored bytes; a chart of commits per week over 12 weeks; commits by contributor; and cards for locked files, recent activity, storage and repository details.](../images/insights.png)
 
-_The Insights tab._
+_The Insights page._
 
 - The headline numbers of the repository.
 - **Commits** per week over the last 12 weeks, and who made them. Only the newest 2000 commits of that time are

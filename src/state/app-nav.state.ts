@@ -151,7 +151,14 @@ export function useAppNav(opts: {
           title: name,
           subtitle: t('appNav.settingsSubtitle'),
           avatarUrl: org.avatarUrl,
-          groups: groupsOf([you, ...sectionGroups(sections)]),
+          // The first settings group has no heading of its own and would read as the personal pages.
+          groups: groupsOf([
+            you,
+            ...sectionGroups(sections).map((g) => ({
+              ...g,
+              heading: g.heading ?? t('appNav.settings'),
+            })),
+          ]),
           current: route.path.split('/')[4] || 'settings',
           back: { href: orgPath(name), label: t('appNav.backToOrganization') },
         },

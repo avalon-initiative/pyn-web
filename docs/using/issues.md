@@ -7,7 +7,7 @@ audience: user
 # Issues and labels
 
 Issues are written `#N` and pull requests `!N`, numbered apart from each other; text such as descriptions and commit
-messages links both. The **Issues** tab, with the count of open ones, appears when the server supports issues; on an
+messages links both. **Issues** in the repository's sidebar, with the count of open ones, appears when the server supports issues; on an
 older server the issue pages say so.
 
 ## The list
