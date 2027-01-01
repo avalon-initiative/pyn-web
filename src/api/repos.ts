@@ -342,6 +342,7 @@ export const fetchHistory = async (r: RepoRef, q: HistoryQuery = {}): Promise<Hi
           before: blank(q.before),
           ref: blank(q.ref),
           limit: q.limit,
+          unit: q.unit,
           author: q.author ? [q.author] : undefined,
           since: blank(q.since),
         },

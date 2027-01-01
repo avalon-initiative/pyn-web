@@ -18,7 +18,8 @@ import {
 } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
+import { resetCapabilities } from '../src/state/capabilities.state'
 import { createMemoryHistory } from 'vue-router'
 import { ApiError } from '../src/api/client'
 import { describeError } from '../src/state/error.state'
@@ -392,6 +393,7 @@ describe('PynHistory', () => {
 })
 
 describe('history view', () => {
+  beforeEach(resetCapabilities)
   const page = (ids: number[], next: string | null) => ({
     revisions: ids.map((id) => ({
       id,
@@ -406,7 +408,9 @@ describe('history view', () => {
   })
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
   const historyUrls = (fn: ReturnType<typeof vi.fn>) =>
-    fn.mock.calls.map((c) => String(c[0])).filter((u) => !u.includes('/history/authors'))
+    fn.mock.calls
+      .map((c) => String(c[0]))
+      .filter((u) => u.includes('/history') && !u.includes('/history/authors'))
 
   async function mountView(fn: ReturnType<typeof vi.fn>, url = '/alice/game/history') {
     vi.stubGlobal('fetch', fn)
@@ -452,6 +456,35 @@ describe('history view', () => {
     expect(historyUrls(fn)[1]).toBe('/v1/repos/alice/game/history?before=c1')
     expect(files()).toContain('3 files')
     expect(w.text()).not.toContain('Load more')
+  })
+
+  it('pages by commit where the server can, keeping the totals of every page', async () => {
+    const commits = (id: string, n: number) => [{ id, subject: 's', revision_count: n }]
+    const row = (id: number, commit: string) => ({ ...page([id], null).revisions[0], commit })
+    const fn = vi.fn((url: string) =>
+      Promise.resolve(
+        reply(
+          url.includes('/capabilities')
+            ? { history_commit_unit: true }
+            : url.includes('/authors')
+              ? { authors: [] }
+              : url.includes('before=')
+                ? { revisions: [row(1, 'b')], commits: commits('b', 1), next_cursor: null }
+                : { revisions: [row(2, 'a')], commits: commits('a', 150), next_cursor: 'c1' },
+        ),
+      ),
+    )
+    const { w } = await mountView(fn)
+    await w
+      .findAll('button')
+      .find((b) => b.text() === 'Load more')!
+      .trigger('click')
+    await flushPromises()
+    expect(historyUrls(fn)).toEqual([
+      '/v1/repos/alice/game/history?limit=30&unit=commit',
+      '/v1/repos/alice/game/history?before=c1&limit=30&unit=commit',
+    ])
+    expect(w.findComponent(PynHistory).props('fileCounts')).toEqual({ a: 150, b: 1 })
   })
 
   it("keeps a file's history newest first across pages", async () => {
@@ -531,7 +564,7 @@ describe('history view', () => {
   it('shows only the subject of a multi-paragraph message behind a toggle until the body is expanded', async () => {
     const body = page([1], null)
     body.revisions[0].message = 'Fix the loader\n\nLonger explanation of the fix.'
-    const { w } = await mountView(vi.fn().mockResolvedValue(reply(body)))
+    const { w } = await mountView(vi.fn(() => Promise.resolve(reply(body))))
     expect(w.find('li').text()).toContain('Fix the loader')
     const toggle = w.find('button[aria-controls]')
     expect(toggle.attributes('aria-expanded')).toBe('false')
@@ -621,9 +654,9 @@ describe('history view', () => {
   })
 
   it('shows the server message for a bad pattern', async () => {
-    const fn = vi
-      .fn()
-      .mockResolvedValue(reply({ code: 'invalid_request', message: 'bad glob: [' }, 400))
+    const fn = vi.fn(() =>
+      Promise.resolve(reply({ code: 'invalid_request', message: 'bad glob: [' }, 400)),
+    )
     const { w } = await mountView(fn, '/alice/game/history?filter=%5B')
     expect(w.find('[role=alert]').text()).toBe('bad glob: [')
   })
