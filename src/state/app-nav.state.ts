@@ -108,14 +108,15 @@ export function useAppNav(opts: {
     }
   }
 
-  function repository(): AppNav {
+  function repository(): AppNav | null {
     const repo = repoNav.value
     const base: AppNav = { global: items.value, railCurrent: 'repos', alone: false }
     const here =
       repo &&
       sameName(repo.owner, String(route.params.owner)) &&
       sameName(repo.name, String(route.params.name))
-    if (!repo || !here || !repo.read) return base
+    // Signed out, a repository that cannot be seen looks like any other page.
+    if (!repo || !here || !repo.read) return user.value ? base : null
     if (route.path.split('/')[3] === 'settings')
       return {
         ...base,
