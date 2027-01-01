@@ -72,6 +72,15 @@ An organization's pages are listed in the sidebar, depending on your role:
 - **Teams** and **People**: for members.
 - **Usage**, **Audit** and **Settings**: for owners.
 
+## Teams
+
+A team page lists the team leads first. Team leads and organization owners can add and remove members, make a member a
+team lead (**Make Team Lead**) or a lead a member (**Make Member**), and change the team's name and description. A team
+can have several leads. Adding someone gives them the team's access to its repositories. Only organization owners create
+and delete teams or change their roles on repositories. A new team has no members.
+
+A server without team leads shows no roles, and only owners can make changes.
+
 ## Organization settings
 
 Owners see these settings pages:

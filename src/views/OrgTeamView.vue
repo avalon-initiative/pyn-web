@@ -1,5 +1,4 @@
 <script setup lang="ts">
-/* eslint-disable pyn-texts/no-raw-text */
 import {
   PynTeamDelete,
   PynTeamDetail,
@@ -10,6 +9,7 @@ import {
   teamPath,
   type TeamFormValue,
   type TeamInfo,
+  type TeamMemberRole,
   PynViewError,
   PynLoading,
 } from '@avalon-initiative/pyn-common-ui'
@@ -18,12 +18,22 @@ import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
 import { allOrgMembers } from '../api/orgs'
-import { addTeamMember, deleteTeam, getTeam, removeTeamMember, updateTeam } from '../api/teams'
+import {
+  addTeamMember,
+  deleteTeam,
+  getTeam,
+  removeTeamMember,
+  setTeamMemberRole,
+  updateTeam,
+} from '../api/teams'
 import { useAction } from '../state/action.state'
-import { orgKey } from '../state/context.state'
+import { orgKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
+import { useT } from '../state/i18n.state'
 
 const { name, org, frozen } = inject(orgKey)!
+const { user: me } = inject(sessionKey)!
+const { t } = useT()
 const route = useRoute()
 const router = useRouter()
 const slug = computed(() => String(route.params.team))
@@ -32,7 +42,11 @@ const orgMembers = ref<string[]>([])
 const loaded = ref(false)
 const adding = ref(false)
 const notFound = ref(false)
-const owner = computed(() => canWrite(isOrgOwner(org.value), frozen.value))
+// An older server sends no `can_*`: organization owners alone, as before.
+const may = (can: boolean | undefined) => canWrite(can ?? isOrgOwner(org.value), frozen.value)
+const manage = computed(() => may(team.value?.can_manage_members))
+const editable = computed(() => may(team.value?.can_edit))
+const deletable = computed(() => may(team.value?.can_delete))
 const page = useAction()
 const members = useAction()
 const edit = useAction()
@@ -50,7 +64,7 @@ const load = async () => {
 }
 
 const loadMembers = async () => {
-  if (owner.value) orgMembers.value = (await allOrgMembers(name.value)).map((m) => m.user)
+  if (manage.value) orgMembers.value = (await allOrgMembers(name.value)).map((m) => m.user)
 }
 
 const change = (action: () => Promise<void>) =>
@@ -66,10 +80,15 @@ const add = (user: string) =>
   })
 const remove = (user: string) => change(() => removeTeamMember(name.value, slug.value, user))
 
+// The signed-in lead goes last: removing themselves first would refuse the rest.
 const removeMany = (users: string[]) =>
   change(async () => {
-    for (const u of users) await removeTeamMember(name.value, slug.value, u)
+    const ordered = [...users].sort((a, b) => Number(a === me.value) - Number(b === me.value))
+    for (const u of ordered) await removeTeamMember(name.value, slug.value, u)
   })
+
+const setRole = (user: string, role: TeamMemberRole) =>
+  change(() => setTeamMemberRole(name.value, slug.value, user, role))
 
 const save = (t: TeamFormValue) =>
   edit.attempt(async () => {
@@ -109,30 +128,30 @@ watch(
       v-model:adding="adding"
       :team="team"
       :candidates="candidates"
-      :owner="owner"
+      :owner="manage"
       :busy="members.busy.value"
       :error="members.error.value"
       @add="add"
       @remove="remove"
       @remove-many="removeMany"
+      @set-role="setRole"
     />
-    <template v-if="owner">
-      <PynTeamForm
+    <PynTeamForm
+      v-if="editable"
+      :key="team.id"
+      :team="team"
+      :busy="edit.busy.value"
+      :error="edit.error.value"
+      @submit="save"
+    />
+    <PynSettingsSection v-if="deletable" :title="t('teamView.dangerZone')" danger plain>
+      <PynTeamDelete
         :key="team.id"
-        :team="team"
-        :busy="edit.busy.value"
-        :error="edit.error.value"
-        @submit="save"
+        :slug="team.slug"
+        :busy="del.busy.value"
+        :error="del.error.value"
+        @remove="destroy"
       />
-      <PynSettingsSection title="Danger Zone" danger plain>
-        <PynTeamDelete
-          :key="team.id"
-          :slug="team.slug"
-          :busy="del.busy.value"
-          :error="del.error.value"
-          @remove="destroy"
-        />
-      </PynSettingsSection>
-    </template>
+    </PynSettingsSection>
   </template>
 </template>

@@ -73,11 +73,11 @@ describe('PynTeamList', () => {
 const newTeam = (w: ReturnType<typeof mount>) =>
   w
     .findAll('button')
-    .find((b) => b.text() === 'New team')!
+    .find((b) => b.text() === 'New Team')!
     .trigger('click')
 
 describe('PynTeamForm', () => {
-  it('opens from New team and emits the name and description', async () => {
+  it('opens from New Team and emits the name and description', async () => {
     const w = mount(PynTeamForm, { props: { error: 'taken' } })
     expect(w.find('form').exists()).toBe(false)
     await newTeam(w)
@@ -189,10 +189,10 @@ describe('team views', () => {
     const owner = mountAs('owner')
     await flushPromises()
     expect(owner.text()).toContain('Artists')
-    expect(owner.text()).toContain('New team')
+    expect(owner.text()).toContain('New Team')
     const member = mountAs('member')
     await flushPromises()
-    expect(member.text()).not.toContain('New team')
+    expect(member.text()).not.toContain('New Team')
   })
 
   it('creates a team and goes to it', async () => {
@@ -332,6 +332,76 @@ describe('team views', () => {
     })
     await flushPromises()
     expect(w.text()).not.toContain('Members')
+  })
+
+  const mountTeam = async (team: object, role: 'owner' | 'member', user = 'alice') => {
+    const calls = stub((k) => {
+      if (k === 'GET /v1/orgs/studio/teams/artists') return json(team)
+      if (k === 'GET /v1/orgs/studio/members')
+        return json({ members: [{ user: 'dave', role: 'member' }], next_after: null })
+      if (k.startsWith('PUT') || k.startsWith('DELETE'))
+        return Promise.resolve(new Response(null, { status: 204 }))
+      return undefined
+    })
+    const router = makeRouter(createMemoryHistory())
+    await router.push('/studio/-/teams/artists')
+    const provide = {
+      [sessionKey as symbol]: { ...session, user: ref(user) },
+      [orgKey as symbol]: orgCtx(role),
+    }
+    const w = mount(OrgTeamView, { global: { plugins: [router], provide } })
+    await flushPromises()
+    return { w, calls }
+  }
+  const led = {
+    ...teams[0],
+    member_roles: [
+      { user: 'bob', role: 'lead' },
+      { user: 'carol', role: 'member' },
+    ],
+    can_manage_members: true,
+    can_edit: true,
+    can_delete: false,
+  }
+
+  it('lets a team lead manage members and edit the team, but not delete it', async () => {
+    const { w, calls } = await mountTeam(led, 'member', 'bob')
+    expect(w.findComponent(PynTeamForm).exists()).toBe(true)
+    expect(w.findComponent(PynTeamDelete).exists()).toBe(false)
+    const button = w.find('button[aria-label="Make Team Lead: carol"]')
+    await button.trigger('click')
+    await flushPromises()
+    expect(calls).toContain('PUT /v1/orgs/studio/teams/artists/members/carol/role')
+    const put = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith('/role'))!
+    expect(put[1]?.body).toBe('{"role":"lead"}')
+  })
+
+  it('removes the signed-in lead last', async () => {
+    const { w, calls } = await mountTeam(led, 'member', 'bob')
+    w.findComponent(PynTeamDetail).vm.$emit('removeMany', ['bob', 'carol'])
+    await flushPromises()
+    expect(calls.filter((c) => c.startsWith('DELETE'))).toEqual([
+      'DELETE /v1/orgs/studio/teams/artists/members/carol',
+      'DELETE /v1/orgs/studio/teams/artists/members/bob',
+    ])
+  })
+
+  it('offers no controls to a member the server gives none', async () => {
+    const none = { ...led, can_manage_members: false, can_edit: false }
+    const { w, calls } = await mountTeam(none, 'member')
+    expect(w.findComponent(PynTeamDetail).findAll('button')).toHaveLength(0)
+    expect(w.findComponent(PynTeamForm).exists()).toBe(false)
+    expect(calls).not.toContain('GET /v1/orgs/studio/members')
+  })
+
+  it('keeps owner-only controls on a server without team leads', async () => {
+    const asOwner = await mountTeam(teams[0], 'owner')
+    expect(asOwner.w.findComponent(PynTeamForm).exists()).toBe(true)
+    expect(asOwner.w.findComponent(PynTeamDelete).exists()).toBe(true)
+    expect(asOwner.w.find('[data-member-role]').exists()).toBe(false)
+    const asMember = await mountTeam(teams[0], 'member')
+    expect(asMember.w.findComponent(PynTeamDetail).findAll('button')).toHaveLength(0)
+    expect(asMember.w.findComponent(PynTeamForm).exists()).toBe(false)
   })
 
   describe('repository members', () => {

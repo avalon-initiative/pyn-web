@@ -2046,6 +2046,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/orgs/{org}/teams/{team}/members/{user}/role': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Set a team member's role */
+    put: operations['set_team_member_role']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/orgs/{org}/two-factor': {
     parameters: {
       query?: never
@@ -5523,6 +5540,12 @@ export interface components {
       /** @description Set when the message goes on after its first paragraph. */
       has_body: boolean
       id: string
+      /**
+       * Format: int64
+       * @description Only on `/history` with `unit=commit`: how many of the commit's versions match, those left out of `revisions`
+       *     too.
+       */
+      revision_count?: number | null
       /** @description Git's subject: the message's first paragraph joined on single spaces, cut to 1024 bytes on a character boundary. */
       subject: string
       /** @description Set when the subject is longer than `subject`. */
@@ -6211,9 +6234,16 @@ export interface components {
        *     or an administrator acting as them); more may be added.
        */
       kind: string
+      milestone?: components['schemas']['IssueEventMilestone'] | null
       subject?: components['schemas']['PublicIdentity'] | null
       /** @description The same after it, or the reason of a close. */
       to?: string | null
+    }
+    /** @description A milestone as an event names it; it may since be deleted. */
+    IssueEventMilestone: {
+      /** Format: int64 */
+      id: number
+      scope: components['schemas']['MilestoneScope']
     }
     IssueEventPage: {
       /** @description Oldest first. */
@@ -6232,7 +6262,10 @@ export interface components {
     /** @description The milestone an issue is in. */
     IssueMilestone: {
       /** Format: int64 */
+      id: number
+      /** Format: int64 */
       number: number
+      scope: components['schemas']['MilestoneScope']
       title: string
     }
     /**
@@ -6681,6 +6714,11 @@ export interface components {
       description: string
       /** Format: date */
       due_on?: string | null
+      /**
+       * Format: int64
+       * @description Never given twice; `number` is what requests name, within its scope.
+       */
+      id: number
       /** Format: int64 */
       number: number
       /**
@@ -6688,6 +6726,7 @@ export interface components {
        * @description The issues the caller can read.
        */
       open_issues: number
+      scope: components['schemas']['MilestoneScope']
       state: components['schemas']['IssueState']
       title: string
       /** Format: date-time */
@@ -6704,6 +6743,11 @@ export interface components {
        */
       total: number
     }
+    /**
+     * @description Who owns a milestone.
+     * @enum {string}
+     */
+    MilestoneScope: 'repository' | 'organization'
     /** @description Chunk digests to check against the server's object store. */
     MissingObjectsRequest: {
       /** @description SHA-256 hex of each chunk's bytes; at most 10000. */
@@ -8436,6 +8480,8 @@ export interface components {
     ServerCapabilities: {
       /** @description `POST /v1/tokens` makes agent tokens; an older server ignores `agent` and makes an ordinary token. */
       agent_tokens?: boolean
+      /** @description `/history` takes `unit=commit`; an older server ignores it and counts `limit` in revisions. */
+      history_commit_unit?: boolean
       /** @description The server accepts pushed commits and serves fetches (`/push`, `/fetch`), so a client may keep commits locally. */
       local_commits: boolean
       /** @description The server takes and serves packed transfers (`/push/packed`, `/fetch/packed`); false from an older server. */
@@ -8617,6 +8663,9 @@ export interface components {
     }
     SetRoleRequest: {
       permissions: string[]
+    }
+    SetTeamMemberRoleRequest: {
+      role: components['schemas']['TeamMemberRole']
     }
     SetTeamRoleRequest: {
       role: components['schemas']['Role']
@@ -8833,11 +8882,19 @@ export interface components {
     }
     /** @description A team of an organization with its members and repository roles. */
     TeamInfo: {
+      /** @description Whether the caller may delete the team. */
+      can_delete?: boolean
+      /** @description Whether the caller, with this credential, may change the name and description. */
+      can_edit?: boolean
+      /** @description Whether the caller may add and remove members and set their roles. */
+      can_manage_members?: boolean
       /** Format: date-time */
       created_at: string
       description: string
       /** @description Stable id: never changes and is never issued again after a delete, so key data on it, not the slug. */
       id: string
+      /** @description The same people with their team roles, leads first, then by user name. */
+      member_roles?: components['schemas']['TeamMember'][]
       /** @description User names, ordered. */
       members: string[]
       name: string
@@ -8845,6 +8902,15 @@ export interface components {
       repos: components['schemas']['TeamRepo'][]
       slug: string
     }
+    TeamMember: {
+      role: components['schemas']['TeamMemberRole']
+      user: string
+    }
+    /**
+     * @description A member's management role in a team; it gives no repository access.
+     * @enum {string}
+     */
+    TeamMemberRole: 'lead' | 'member'
     /** @description A repository where a team holds a role. */
     TeamRepo: {
       /** @description `owner/name`. */
@@ -16173,7 +16239,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description not_org_owner, or a token without the organization grant */
+      /** @description not_org_owner (neither an owner nor a lead of the team), or a token without the organization grant */
       403: {
         headers: {
           [name: string]: unknown
@@ -16216,7 +16282,7 @@ export interface operations {
         }
         content?: never
       }
-      /** @description not_org_owner, or a token without the organization grant */
+      /** @description not_org_owner (neither an owner nor a lead of the team), or a token without the organization grant */
       403: {
         headers: {
           [name: string]: unknown
@@ -16268,7 +16334,63 @@ export interface operations {
         }
         content?: never
       }
-      /** @description not_org_owner, or a token without the organization grant */
+      /** @description not_org_owner (neither an owner nor a lead of the team), or a token without the organization grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, team_not_found or team_member_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  set_team_member_role: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the team's slug */
+        team: string
+        /** @description the member's user name */
+        user: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetTeamMemberRoleRequest']
+      }
+    }
+    responses: {
+      /** @description setting the role already held changes nothing */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description invalid_request: the role is lead or member */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner (neither an owner nor a lead of the team), or a token without the organization grant */
       403: {
         headers: {
           [name: string]: unknown
@@ -19218,8 +19340,10 @@ export interface operations {
         filter?: string
         /** @description the previous page's next_cursor, for repository history and for path; a filtered or long page may be empty and still give one */
         before?: string
-        /** @description page size, default 50, max 200 */
+        /** @description page size in revisions, or in commits with `unit=commit`; default 50, max 200 */
         limit?: number
+        /** @description what limit counts: `revision`, the default, or `commit`: no commit is split between pages, each lists at most 100 revisions and its `commits` entry has `revision_count`, and a page ends early once it lists about 2000 revisions (follow `next_cursor`); pass before back with the unit that gave it */
+        unit?: string
         /** @description keep revisions written by this account name (as in the revision's `author`); repeatable, any of them matches; repository history only */
         author?: string[]
         /** @description keep revisions made at or after this RFC 3339 instant; repository history only */
@@ -19246,7 +19370,7 @@ export interface operations {
           'application/json': components['schemas']['HistoryPage']
         }
       }
-      /** @description invalid_request for a bad filter, cursor, order or timestamp, order without path, path combined with filter, path combined with author, since or until, or ref with branch; ambiguous_commit for a ref abbreviating several commits */
+      /** @description invalid_request for a bad filter, cursor, order, unit or timestamp, order without path, path combined with filter, path combined with author, since or until, or ref with branch; ambiguous_commit for a ref abbreviating several commits */
       400: {
         headers: {
           [name: string]: unknown
@@ -19696,7 +19820,7 @@ export interface operations {
         assignee?: string
         /** @description only issues with the label of this name */
         label?: string
-        /** @description a milestone's number, `none`, or `*` for any */
+        /** @description a repository milestone's number (or `repository:<number>`, `organization:<number>`), `none`, or `*` for any */
         milestone?: string
         /** @description words to find in titles, descriptions and comments: `"a phrase"`, `or`, `-excluded`; best matches first; at most 256 characters and 16 words */
         q?: string
@@ -21372,7 +21496,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description its issues stay, in no milestone */
+      /** @description its issues stay, in no milestone, each with a `demilestoned` event */
       204: {
         headers: {
           [name: string]: unknown
