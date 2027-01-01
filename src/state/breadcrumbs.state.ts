@@ -84,6 +84,7 @@ const REPO_PAGES = new Set([
   'issues',
   'issue-new',
   'issue',
+  'epics',
   'labels',
   'milestones',
   'milestone',

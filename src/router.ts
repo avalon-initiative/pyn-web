@@ -255,6 +255,13 @@ export const routes: RouteRecordRaw[] = [
       { path: 'branches', name: 'branches', component: RepoBranchesView },
       { path: 'tags', name: 'tags', component: RepoTagsView, meta: { public: true } },
       { path: 'labels', name: 'labels', component: RepoLabelsView, meta: { public: true } },
+      {
+        path: 'epics',
+        name: 'epics',
+        component: RepoIssuesView,
+        props: { fixedType: 'epic' },
+        meta: { public: true },
+      },
       { path: 'issues', name: 'issues', component: RepoIssuesView, meta: { public: true } },
       { path: 'issues/new', name: 'issue-new', component: RepoIssueNewView },
       {

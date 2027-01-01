@@ -42,7 +42,7 @@ not matched it to an account.
 - **Home** and the pages about the whole server list Home, My locks, Repositories, Organizations and Explore, with your
   recent repositories and a search over all of them.
 - A **repository** has a rail of icons for those destinations and a sidebar of its own: Code and Planning (Issues,
-  Milestones, Labels and Boards); under Build, Pipelines; under Understand, Insights and Policy; under Manage, Settings. Boards
+  Epics, Milestones, Labels and Boards); under Build, Pipelines; under Understand, Insights and Policy; under Manage, Settings. Boards
   and Pipelines are marked **Later** until they exist.
 - An **organization** has one sidebar: Home and My locks on top, then the organization's pages.
 - Inside **settings** the sidebar lists the settings pages, with a link back.

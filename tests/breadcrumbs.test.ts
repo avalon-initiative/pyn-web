@@ -102,6 +102,7 @@ const table: [string, string, ...(string | undefined)[]][] = [
   ['/alice/game/settings/roles', 'settings-roles'],
   ['/alice/game/settings/rules', 'settings-rules'],
   ['/alice/game/labels', 'labels'],
+  ['/alice/game/epics', 'epics'],
   ['/alice/game/settings/webhooks', 'settings-webhooks'],
   ['/alice/game/settings/storage', 'settings-storage'],
   ['/alice/game/settings/audit', 'settings-audit'],

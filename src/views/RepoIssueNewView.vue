@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { PynIssueForm, PynViewSummary, repoPath } from '@avalon-initiative/pyn-common-ui'
+import {
+  ISSUE_TYPES,
+  PynIssueForm,
+  PynViewSummary,
+  repoPath,
+} from '@avalon-initiative/pyn-common-ui'
 import type { Milestone, NewIssue } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -22,7 +27,10 @@ const route = useRoute()
 const create = useAction()
 const title = ref('')
 const body = ref('')
-const listHref = computed(() => repoPath(target.value, 'issues'))
+// The Epics page asks for its type in the address.
+const asked = ISSUE_TYPES.find((v) => v === route.query.type)
+const type = ref<string>(asked ?? 'issue')
+const listHref = computed(() => repoPath(target.value, asked === 'epic' ? 'epics' : 'issues'))
 
 const member = computed(() => hasRole(permissions.value, repo.value?.visibility))
 const triage = computed(() => canWrite(permissions.value.includes('checkin'), frozen.value))
@@ -86,6 +94,7 @@ function submit(issue: NewIssue) {
     v-else
     v-model:title="title"
     v-model:body="body"
+    v-model:type="type"
     v-model:milestone="milestone"
     :can-set-internal="member"
     :milestones="milestones"

@@ -118,6 +118,15 @@ describe('issues', () => {
     expect(w.text()).toContain('Drawbridge is grey')
   })
 
+  it('lists only epics on the Epics page and opens a new one as an epic', async () => {
+    const { w, calls, router } = await open('/acme/game/epics')
+    expect(calls.map((c) => c.url)).toContain(`${BASE}/issues?type=epic&state=open&limit=100`)
+    expect(w.find('a[href="/acme/game/issues/new"]').exists()).toBe(false)
+    await router.push(w.find('a[href="/acme/game/issues/new?type=epic"]').attributes('href')!)
+    await flushPromises()
+    expect(w.findComponent(PynIssueForm).props('type')).toBe('epic')
+  })
+
   it('sends the status and label filters to the server', async () => {
     const { calls } = await open('/acme/game/issues?state=closed&label=bug')
     const asked = calls.map((c) => c.url)

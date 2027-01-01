@@ -26,7 +26,7 @@ import { POLICY_PATH } from './policy.state'
 import { withOrgWebhooks, withRepoTabs, withRepoWebhooks } from './repo-tabs.state'
 
 /** Repository pages with no tabs; the others belong to the code. */
-const NOT_CODE = new Set(['issues', 'milestones', 'labels', 'insights', 'settings'])
+const NOT_CODE = new Set(['issues', 'epics', 'milestones', 'labels', 'insights', 'settings'])
 const HOME_REPOS = 10
 
 /** The tabs of the code pages. */
@@ -208,6 +208,7 @@ function planning(t: Translate, repo: RepoNav): NavItem[] {
     badgeLabel: t('appNav.issueCount', { count: repo.openIssues ?? 0 }),
   }
   const children: NavItem[] = [{ ...page('issues', t('appNav.issues'), 'issue'), ...count }]
+  children.push(page('epics', t('appNav.epics'), 'issue'))
   if (repo.milestones) children.push(page('milestones', t('appNav.milestones'), 'milestone'))
   children.push(page('labels', t('appNav.labels'), 'tag'))
   return [

@@ -111,7 +111,14 @@ describe('repository navigation', () => {
   it('keeps the tabs to the code pages', async () => {
     const { w, router } = await open('/acme/game')
     expect(tabs(w)).toEqual(['Code', 'Pull requests', 'Locks', 'Branches', 'History'])
-    for (const path of ['issues', 'milestones', 'labels', 'insights', 'settings/storage']) {
+    for (const path of [
+      'issues',
+      'epics',
+      'milestones',
+      'labels',
+      'insights',
+      'settings/storage',
+    ]) {
       await router.push(`/acme/game/${path}`)
       await flushPromises()
       expect(tabs(w), path).toBeUndefined()
@@ -132,6 +139,7 @@ describe('repository navigation', () => {
     const planning = items.find((i) => i.id === 'planning')!
     expect(planning.children!.map((c) => c.label)).toEqual([
       'Issues',
+      'Epics',
       'Milestones',
       'Labels',
       'Boards',
