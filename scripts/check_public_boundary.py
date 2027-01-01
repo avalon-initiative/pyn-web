@@ -17,6 +17,8 @@ HOSTED_TERMS = re.compile(
     re.I,
 )
 HOSTED_EXEMPT = {SELF, "src/api/schema.gen.ts", "package-lock.json", "tests/trust-boundary.test.ts"}
+# The sidebar's group of issue and board pages, decision pyn#2976.
+HOSTED_ALLOWED_LINES = {"src/locales/en/appNav.json": '"workHeading": "Plan",'}
 SECRET_NAME = re.compile(r"(^|/)(\.env(\..*)?|\.netrc|id_(rsa|dsa|ecdsa|ed25519)|.*\.(pem|p12|pfx|key))$")
 SECRET_ALLOWED = {".env.example"}
 SECRET_CONTENT = [
@@ -78,6 +80,8 @@ for name in files:
     if name not in HOSTED_EXEMPT and not name.endswith(".md"):
         for m in HOSTED_TERMS.finditer(text):
             line = text.count("\n", 0, m.start()) + 1
+            if text.splitlines()[line - 1].strip() == HOSTED_ALLOWED_LINES.get(name):
+                continue
             problems.append(f"{name}:{line}: hosted-service term {m.group(0)!r} (plans, billing and entitlements stay out)")
     for pat in SECRET_CONTENT:
         if name != SELF and pat.search(text):

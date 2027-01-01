@@ -63,6 +63,10 @@ import { useT } from './state/i18n.state'
 import { SITE_LINKS } from './state/site.state'
 import SiteFooterView from './views/SiteFooterView.vue'
 import StartView from './views/StartView.vue'
+import NavRailView from './views/NavRailView.vue'
+import NavSidebarView from './views/NavSidebarView.vue'
+import { useAppNav } from './state/app-nav.state'
+import { useNavCollapsed } from './state/nav-collapsed.state'
 import type { AccountMenuItem, InviteAction, PublicPage } from './types/extension.types'
 import {
   PynAuthLayout,
@@ -147,7 +151,6 @@ const {
   setTheme,
   trail,
   wide,
-  onDashboard,
   homeShown,
   siteFooter,
   flush,
@@ -255,6 +258,14 @@ const { freshMethods, freshPasskeys, submitFresh, freshWithPasskey, cancelFresh 
     form,
   })
 
+const collapsed = useNavCollapsed()
+const { nav, search: searchNav } = useAppNav({
+  route,
+  user,
+  admin,
+  hasProvider: () => !!signInOptions.value?.external,
+  publicHome: !!props.home,
+})
 provide(personHrefKey, profileHref)
 provide(paletteKey, { show: palette.show, showFiles: palette.showFiles })
 provide(sessionKey, {
@@ -434,10 +445,15 @@ watch(
       :breadcrumbs="trail"
       :wide="wide"
       :flush="flush"
+      :collapsed="collapsed && !!nav?.sidebar"
+      :rail-when-collapsed="nav?.alone"
     >
-      <template #top>
+      <template #top="{ openNav, navOpen }">
         <PynTopBar
           signed-out
+          :external-menu="!!nav"
+          :menu-open="navOpen"
+          @menu="openNav"
           :sign-in-href="signInHref(route.fullPath)"
           :sign-up-href="signedOutTop.signUpHref"
           :extra-links="signedOutTop.links"
@@ -445,6 +461,12 @@ watch(
           @theme="setTheme"
           @open="(slug) => router.push(`/${slug}`)"
         />
+      </template>
+      <template v-if="nav" #rail="{ collapsed: folded }">
+        <NavRailView :nav="nav" :collapsed="folded" @expand="collapsed = false" />
+      </template>
+      <template v-if="nav?.sidebar" #sidebar="{ drawer }">
+        <NavSidebarView :sidebar="nav.sidebar" :drawer="drawer" @collapse="collapsed = true" />
       </template>
       <template v-if="banner" #banner><component :is="banner" /></template>
       <component :is="home.component" v-if="home && homeShown" />
@@ -465,7 +487,13 @@ watch(
       />
     </main>
     <template v-else-if="user && !isSignInRoute(route)">
-      <PynShell :breadcrumbs="trail" :wide="wide" :flush="flush">
+      <PynShell
+        :breadcrumbs="trail"
+        :wide="wide"
+        :flush="flush"
+        :collapsed="collapsed && !!nav?.sidebar"
+        :rail-when-collapsed="nav?.alone"
+      >
         <template v-if="banner || acting" #banner>
           <PynActingAsBanner
             v-if="acting"
@@ -478,16 +506,22 @@ watch(
           />
           <component :is="banner" v-if="banner" />
         </template>
-        <template v-if="onDashboard" #side>
-          <PynSideRail
-            v-bind="railProps"
-            :hide-account="!!acting"
-            :display-name="ownProfile.display_name"
-            :avatar-url="ownProfile.avatar_url"
+        <template v-if="nav" #rail="{ collapsed: folded }">
+          <NavRailView :nav="nav" :collapsed="folded" @expand="collapsed = false" />
+        </template>
+        <template v-if="nav?.sidebar" #sidebar="{ drawer }">
+          <NavSidebarView
+            :sidebar="nav.sidebar"
+            :drawer="drawer"
+            @collapse="collapsed = true"
+            @search="searchNav"
           />
         </template>
-        <template #top>
+        <template #top="{ openNav, navOpen }">
           <PynTopBar
+            :external-menu="!!nav"
+            :menu-open="navOpen"
+            @menu="openNav"
             :user="user"
             :display-name="ownProfile.display_name"
             :avatar-url="ownProfile.avatar_url"
@@ -517,7 +551,7 @@ watch(
             @theme="setTheme"
             @sign-out="leave"
           >
-            <template #drawer>
+            <template v-if="!nav" #drawer>
               <PynSideRail v-bind="railProps" hide-account />
             </template>
           </PynTopBar>

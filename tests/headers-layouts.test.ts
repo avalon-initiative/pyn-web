@@ -1,6 +1,7 @@
 import {
   PynAccountSettings,
   PynAdminLayout,
+  PynContextSidebar,
   PynOrgHeader,
   PynProfileHeader,
   PynRepoLanding,
@@ -339,7 +340,6 @@ describe('settings areas keep every section', () => {
       { id: 'delete-account', href: '/_/settings/delete' },
     ])
     expect(w.findComponent(PynAccountSettings).props('current')).toBe('keys')
-    expect(w.find('[aria-current="page"]').text()).toBe('SSH keys')
   })
 
   it('administration keeps its heading and every section', async () => {
@@ -368,7 +368,7 @@ describe('settings areas keep every section', () => {
     ])
     expect(w.findComponent(PynAdminLayout).props('current')).toBe('webhooks')
     expect(w.find('h2').text()).toBe('Server Administration')
-    expect(w.find('[aria-current="page"]').text()).toBe('Webhooks')
+    expect(w.findComponent(PynAdminLayout).props('hideNav')).toBe(true)
   })
 
   it('repository settings', async () => {
@@ -404,16 +404,13 @@ describe('settings areas keep every section', () => {
       { id: 'storage', href: '/acme/game/settings/storage' },
       { id: 'audit', href: '/acme/game/settings/audit' },
     ])
-    expect(w.find('[aria-current="page"]').text()).toBe('Rules')
   })
 
-  it('organization tabs for an owner', async () => {
+  it('organization sections for an owner', async () => {
     const { w } = await open('/studio/-/audit')
-    const links = w
-      .findComponent(PynOrgHeader)
-      .findAll('nav a')
-      .map((a) => a.attributes('href'))
-    expect(links).toEqual([
+    const sidebar = w.findComponent(PynContextSidebar)
+    const links = sidebar.findAll('a').map((a) => a.attributes('href'))
+    for (const href of [
       '/studio',
       '/studio/-/repositories',
       '/studio/-/teams',
@@ -422,6 +419,7 @@ describe('settings areas keep every section', () => {
       '/studio/-/audit',
       '/studio/-/settings',
     ])
-    expect(w.find('nav[aria-label="Organization"] [aria-current="page"]').text()).toBe('Audit')
+      expect(links).toContain(href)
+    expect(sidebar.find('[aria-current="page"]').text()).toBe('Audit log')
   })
 })

@@ -5,7 +5,6 @@ import {
   PynOwnerFrozenNotice,
   PynSignInPrompt,
   orgPath,
-  repoShellTabs,
   PynViewError,
   PynViewSummary,
   PynViewAction,
@@ -38,6 +37,7 @@ import {
   repoMe,
 } from '../api/repos'
 import { listIssues } from '../api/issues'
+import { listMilestones } from '../api/milestones'
 import { listPulls } from '../api/pulls'
 import { listTags } from '../api/tags'
 import { useAction } from '../state/action.state'
@@ -53,7 +53,8 @@ import { summaryCache } from '../state/summary-cache.state'
 import { useRepoStar } from '../state/repo-star.state'
 import { useRepoWatch } from '../state/repo-watch.state'
 import { canFork, forkButton, forkLinks, forkOf } from '../state/repo-fork.state'
-import { withIssuesTab, withRepoTabs } from '../state/repo-tabs.state'
+import { codeTabs, isCodePage, repoSettingsSections } from '../state/nav.state'
+import { publishNav, repoNav } from '../state/nav-context.state'
 import { isRepoOwner, readerPermissions, sessionPermissions } from '../state/repo-access.state'
 import { isActing } from '../state/acting.state'
 import { lockHolders, railBranches } from '../state/repo-rail.state'
@@ -107,6 +108,7 @@ const openPulls = ref<number | undefined>(undefined)
 const forks = ref<ForkLink[] | undefined>(undefined)
 const openIssues = ref<number | undefined>(undefined)
 const issuesSupported = ref<boolean | undefined>(undefined)
+const milestonesSupported = ref(false)
 const notFound = ref(false)
 const ownerAvatar = computed(() => repo.value?.owner_identity?.avatar_url ?? null)
 // A signed-out miss reads the same for a private and a missing repository.
@@ -262,8 +264,23 @@ async function loadIssueCount() {
     if (t !== target.value) return
     openIssues.value = total
     issuesSupported.value = true
+    void loadMilestoneSupport()
   } catch (e) {
     if (t === target.value) issuesSupported.value = !(e instanceof ApiError && e.status === 404)
+  }
+}
+
+// A server may have issues and still no milestones, which answers 404.
+let milestonesAsked: typeof target.value | undefined
+async function loadMilestoneSupport() {
+  const t = target.value
+  if (milestonesAsked === t) return
+  milestonesAsked = t
+  try {
+    await listMilestones(t, 'open', undefined, 1)
+    if (t === target.value) milestonesSupported.value = true
+  } catch {
+    // Without an answer the sidebar leaves the page out.
   }
 }
 
@@ -291,6 +308,7 @@ watch(
     openPulls.value = undefined
     openIssues.value = undefined
     issuesSupported.value = undefined
+    milestonesSupported.value = false
     load().then(() => {
       if (permissions.value.includes('read')) {
         void loadLocks()
@@ -355,21 +373,32 @@ provide(repoKey, {
 })
 
 const tabs = computed(() =>
-  withIssuesTab(
-    withRepoTabs(
-      repoShellTabs(permissions.value, isRepoOwner(owner.value, user.value, org.value), {
-        serverAdmin: admin.value,
-        insights: true,
-      }),
-    ),
-    {
-      supported: issuesSupported.value,
-      open: openIssues.value,
-      label: t('issueViews.tab'),
-      countLabel: (count) => t('issueViews.openCount', { count }),
-    },
-  ),
+  isCodePage(route.path)
+    ? codeTabs(permissions.value, isRepoOwner(owner.value, user.value, org.value))
+    : undefined,
 )
+publishNav(repoNav, () => {
+  const r = repo.value
+  return r
+    ? {
+        owner: r.owner,
+        name: r.name,
+        avatarUrl: r.icon_url ?? ownerAvatar.value,
+        read: permissions.value.includes('read'),
+        issues: issuesSupported.value,
+        openIssues: openIssues.value,
+        milestones: milestonesSupported.value,
+        settings: repoSettingsSections({
+          target: target.value,
+          permissions: permissions.value,
+          isOwner: isRepoOwner(owner.value, user.value, org.value),
+          serverAdmin: admin.value,
+          issues: issuesSupported.value,
+          labelsText: t('issueViews.labelsTab'),
+        }),
+      }
+    : null
+})
 const facts = computed<RepoFact[]>(() => {
   const r = repo.value
   if (!r) return []

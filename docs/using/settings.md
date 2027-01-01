@@ -66,7 +66,7 @@ you belong to, and the owner switcher in the top bar moves between them.
 An invitation to an organization arrives in the bell in the top bar, and on the notifications page (`g` `n`): accept
 or decline it there.
 
-An organization's page has these tabs, depending on your role:
+An organization's pages are listed in the sidebar, depending on your role:
 
 - **Overview** and **Repositories**: for everyone who can see the organization.
 - **Teams** and **People**: for members.

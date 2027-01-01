@@ -5,6 +5,7 @@ import {
   PynAccessSessionStartDialog,
   PynPeopleSearch,
   PynViewError,
+  PynAdminLayout,
 } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -132,7 +133,9 @@ describe('administrator access sessions', () => {
     const w = mount(AdminView, {
       global: { ...session(true).global, plugins: [router] },
     })
-    expect(w.html()).toContain('/_/admin/access-sessions')
+    expect(w.findComponent(PynAdminLayout).props('items')).toContainEqual(
+      expect.objectContaining({ href: '/_/admin/access-sessions' }),
+    )
   })
 
   const view = async () => {

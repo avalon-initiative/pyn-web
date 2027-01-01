@@ -1,6 +1,6 @@
 ---
 title: 'Getting around'
-description: 'The top bar, the dashboard, search, the command palette and keyboard shortcuts.'
+description: 'The top bar, the sidebars, the dashboard, search, the command palette and keyboard shortcuts.'
 audience: user
 ---
 
@@ -8,7 +8,7 @@ audience: user
 
 Sign in and the app opens on your dashboard. The top bar stays at the top of every page.
 
-![The dashboard: a side rail with the account switcher and top repositories; cards for Locks held, Locks about to expire and Recent repository activity; an announcement under Latest Updates; and the footer bar.](../images/dashboard.png)
+![The dashboard: a side column listing repositories; cards for Locks held, Locks about to expire and Recent repository activity; an announcement under Latest Updates; and the footer bar.](../images/dashboard.png)
 
 _The dashboard after signing in._
 
@@ -16,9 +16,8 @@ _The dashboard after signing in._
 
 From left to right:
 
-- **Menu button**: opens a drawer with the dashboard, your repositories, your locks, Explore, People,
-  Organizations, the owner switcher and your top repositories, on every page. Keyboard shortcuts
-  stays at the bottom. On a narrow screen it is the main way around.
+- **Menu button**: on a narrow screen, opens the sidebar of the page (with the icon rail, where there is one) in a
+  drawer. Pages without a sidebar have the button at every width.
 - **PYN**: back to the dashboard.
 - **Owner switcher**: the account or organization you are looking at. Open it to switch between yourself and the
   organizations you belong to. Inside a repository it reads `owner / repository`.
@@ -38,6 +37,19 @@ From left to right:
 Names of people across the app open their profile. The name written on a commit stays plain text when the server has
 not matched it to an account.
 
+## The sidebar
+
+- **Home** and the pages about the whole server list Home, My locks, Repositories, Organizations and Explore, with your
+  recent repositories and a search over all of them.
+- A **repository** has a rail of icons for those destinations and a sidebar of its own: Code; under Plan, Issues,
+  Milestones and Boards; under Build, Pipelines; under Understand, Insights and Policy; under Manage, Settings. Boards
+  and Pipelines are marked **Later** until they exist.
+- An **organization** has one sidebar: Home and My locks on top, then the organization's pages.
+- Inside **settings** the sidebar lists the settings pages, with a link back.
+
+An item with more pages shows an arrow; point at it, or press the right arrow key, to open them. **Collapse sidebar**
+folds the sidebar into the icon rail, and the browser remembers the choice.
+
 ## The dashboard
 
 Pending organization invitations are listed at the top, each with **Accept** and **Decline**.
@@ -50,7 +62,6 @@ to them and to the getting-started guide.
 - **Recent repository activity**: check-ins, locks, new branches and merges, newest first. **Load more** reads
   further back.
 - **Latest Updates**: announcements from the server's administrators.
-- **Side rail**: your top repositories (with a filter) and your organizations.
 
 An account with no repositories and no organizations sees a card for creating the first repository in place of the
 lock and activity cards, with the announcements beside it.

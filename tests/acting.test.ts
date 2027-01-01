@@ -1,7 +1,7 @@
 import {
   PynAccessSessionEnded,
   PynActingAsBanner,
-  PynSideRail,
+  PynContextSidebar,
   PynSignIn,
   PynTopBar,
   PynViewNotice,
@@ -117,7 +117,8 @@ describe('acting as an account', () => {
     const bar = w.findComponent(PynTopBar)
     expect(bar.props()).toMatchObject({ user: 'bob', hideSettings: true, admin: false })
     expect(bar.props('extraAccount')?.map((i) => i.id)).toEqual(['my-locks'])
-    expect(w.findComponent(PynSideRail).props('hideAccount')).toBe(true)
+    const links = w.findComponent(PynContextSidebar).findAll('a')
+    expect(links.map((a) => a.attributes('href'))).not.toContain('/_/orgs')
     expect(sent('GET /v1/repos').every((t) => t === 'pyna_access')).toBe(true)
   })
 

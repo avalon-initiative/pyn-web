@@ -1,6 +1,5 @@
 import {
   PynOwnerUsage,
-  PynOrgHeader,
   PynStorageCapForm,
   PynUsageBreakdown,
 } from '@avalon-initiative/pyn-common-ui'
@@ -13,6 +12,8 @@ import { ApiError } from '../src/api/client'
 import { describeError } from '../src/state/error.state'
 import { getOwnerUsage, getRepoBreakdown, getRepoUsage, setRepoStorageCap } from '../src/api/usage'
 import { orgKey, repoKey, sessionKey } from '../src/state/context.state'
+import { translate } from '../src/state/i18n.state'
+import { orgGroups } from '../src/state/nav.state'
 import { canOpenSettings, canSeeStorage, canSetCap } from '../src/state/repo-access.state'
 import { ownerParam, routes } from '../src/router'
 import OrgView from '../src/views/OrgView.vue'
@@ -283,14 +284,11 @@ describe('owner navigation', () => {
     await flushPromises()
     return w
   }
-  const hrefs = (w: ReturnType<typeof mount>) => w.findAll('nav a').map((a) => a.attributes('href'))
-
-  it('links the organization Usage tab for owners only', async () => {
-    const owner = await mountOrgView('/acme/-/usage', 'alice', 'owner')
-    expect(hrefs(owner)).toContain('/acme/-/usage')
-    expect(owner.findComponent(PynOrgHeader).props('current')).toBe('usage')
-    const member = await mountOrgView('/acme', 'alice', 'member')
-    expect(hrefs(member)).not.toContain('/acme/-/usage')
+  it('links the organization Usage page for owners only', () => {
+    const hrefs = (role: 'owner' | 'member') =>
+      orgGroups(translate, [], { name: 'acme', role }).flatMap((g) => g.items.map((x) => x.href))
+    expect(hrefs('owner')).toContain('/acme/-/usage')
+    expect(hrefs('member')).not.toContain('/acme/-/usage')
   })
 
   it('shows every profile tab of a user as a page', async () => {

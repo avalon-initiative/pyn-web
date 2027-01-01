@@ -43,6 +43,5 @@ describe('organization webhooks section', () => {
     expect(layout.props('sections')).toContainEqual(
       expect.objectContaining({ id: 'webhooks', href: '/acme/-/settings/webhooks' }),
     )
-    expect(w.find('[aria-current="page"]').text()).toBe('Webhooks')
   })
 })
