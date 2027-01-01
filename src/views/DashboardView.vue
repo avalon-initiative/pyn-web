@@ -1,8 +1,10 @@
 <script setup lang="ts">
 /* eslint-disable pyn-texts/no-raw-text */
 import {
+  PynButton,
   PynDashboard,
   PynDashboardActivity,
+  PynDashboardAssigned,
   PynDashboardFirstRun,
   PynDashboardLocks,
   PynDashboardNotices,
@@ -24,9 +26,17 @@ import { everyPage } from '../api/paging'
 import { announcementPath } from '../state/announcements.state'
 import { sessionKey } from '../state/context.state'
 import { ACTIVITY_PAGE, NOTICES_SHOWN, useCard, usePagedCard } from '../state/dashboard.state'
+import { useT } from '../state/i18n.state'
 import { useInvitationAnswers } from '../state/invitation-answers.state'
 import { myInvitations } from '../state/invitations.state'
 import { followClick } from '../state/links.state'
+import {
+  myIssuesPage,
+  myIssueTotal,
+  myPullsPage,
+  myPullTotal,
+  myWorkSupported,
+} from '../state/my-work.state'
 import { sortRepos } from '../state/repo.state'
 import { refreshInvitations } from '../state/session-data.state'
 import { SITE_LINKS } from '../state/site.state'
@@ -39,6 +49,7 @@ import type {
   RepoInfo,
 } from '@avalon-initiative/pyn-common-ui'
 
+const { t } = useT()
 const session = inject(sessionKey)
 const router = useRouter()
 const expired = () => session?.expire()
@@ -58,6 +69,26 @@ const locks = useCard<MyLock[]>(
   [],
   expired,
 )
+// As many rows as the Assigned panel lists per group.
+const ASSIGNED = 5
+const issues = useCard(async () => (await myIssuesPage({ limit: ASSIGNED })).items, [], expired)
+const pulls = useCard(async () => (await myPullsPage({ limit: ASSIGNED })).items, [], expired)
+const assigned = [issues, pulls, locks]
+const assignedLoading = computed(() => assigned.some((c) => c.loading.value))
+// The panel takes one error for all of it, so it gets one only when nothing could be read.
+const assignedError = computed(() =>
+  assigned.every((c) => c.error.value) ? issues.error.value : '',
+)
+const assignedFailed = computed(() =>
+  assignedError.value
+    ? []
+    : [
+        { card: issues, name: t('dashboardView.issues') },
+        { card: pulls, name: t('dashboardView.pulls') },
+        { card: locks, name: t('dashboardView.locks') },
+      ].filter((g) => g.card.error.value),
+)
+const loadAssigned = () => Promise.all(assigned.map((c) => c.load()))
 const announcements = useCard<Announcement[]>(
   async () => (await listAnnouncements(NOTICES_SHOWN)).announcements,
   [],
@@ -101,7 +132,7 @@ onMounted(
     void Promise.all([
       repos.load(),
       orgs.load(),
-      locks.load(),
+      loadAssigned(),
       announcements.load(),
       activity.load(),
       refreshInvitations(),
@@ -138,13 +169,38 @@ onMounted(
     <template #main>
       <PynDashboardFirstRun v-if="firstRun" />
       <template v-else>
+        <!-- A server without the issue and pull request lists keeps the panel of held locks. -->
         <PynDashboardLocks
+          v-if="myWorkSupported === false"
           :locks="locks.data.value"
           :now="now"
           :loading="locks.loading.value"
           :error="locks.error.value"
           view-all-href="/_/locks"
           @retry="locks.load"
+        />
+        <PynViewNotice v-if="myWorkSupported !== false && assignedFailed.length" tone="warning">
+          {{
+            t('dashboardView.assignedPartial', {
+              failed: assignedFailed.map((g) => g.name).join(', '),
+            })
+          }}
+          <PynButton
+            :label="t('dashboardView.retry')"
+            @click="assignedFailed.forEach((g) => g.card.load())"
+          />
+        </PynViewNotice>
+        <PynDashboardAssigned
+          v-if="myWorkSupported !== false"
+          :issues="issues.data.value"
+          :pulls="pulls.data.value"
+          :locks="locks.data.value"
+          :issue-total="myIssueTotal"
+          :pull-total="myPullTotal"
+          :now="now"
+          :loading="assignedLoading"
+          :error="assignedError"
+          @retry="loadAssigned"
         />
         <PynDashboardLocks
           kind="expiring"

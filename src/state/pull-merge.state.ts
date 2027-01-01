@@ -5,6 +5,7 @@ import type * as pullsApi from '../api/pulls'
 import type * as reposApi from '../api/repos'
 import { ApiError } from '../api/client'
 import type { ServerPull } from '../types/pull.types'
+import { refreshWorkCounts } from './my-work.state'
 import type { PullScope } from './pull-scope.state'
 
 export type PullMergeApi = Pick<typeof pullsApi, 'mergePull' | 'updatePull'> &
@@ -88,6 +89,7 @@ export function usePullMerge(opts: {
           expect_target: p.base_commit,
           expect_head: p.head_commit,
         })
+        void refreshWorkCounts()
         if (stale()) return
         await opts.refresh(merged)
         void opts.reloadBranches?.()
@@ -116,6 +118,7 @@ export function usePullMerge(opts: {
   const markReady = () =>
     scope.forPull(ready, async (stale) => {
       const p = await api.updatePull(target.value, number.value, { draft: false })
+      void refreshWorkCounts()
       if (!stale()) server.value = p
     })
 

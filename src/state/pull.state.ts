@@ -68,7 +68,16 @@ export const toPullCommit = (c: ServerPullCommit, repo?: RepoRef): PullCommit =>
   verification: (c as ServerPullCommit & Pick<PullCommit, 'verification'>).verification,
 })
 
-export const toPullEvent = (e: ServerPullEvent): PullEvent => ({
+type ShownEvent = ServerPullEvent & { kind: PullEvent['kind'] }
+
+// Assignment events are only sent when asked for, and a newer server may add kinds.
+const isShown = (e: ServerPullEvent): e is ShownEvent =>
+  !['assigned', 'unassigned', 'unknown'].includes(e.kind)
+
+export const toPullEvents = (batch: ServerPullEvent[]): PullEvent[] =>
+  batch.filter(isShown).map(toPullEvent)
+
+export const toPullEvent = (e: ShownEvent): PullEvent => ({
   id: e.id,
   kind: e.kind,
   actor: e.actor,

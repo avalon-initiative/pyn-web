@@ -83,6 +83,7 @@ function stubServer({
       return json({ code: 'conflict', message: 'refused' }, 409)
     if (path === `${BASE}/issues/4` || path === `${BASE}/issues/5`)
       return json({ ...issue, internal })
+    if (path === `${BASE}/issues/4/assignees/bob`) return json(issue)
     if (path === `${BASE}/issues/4/close`) return json({ ...issue, state: 'closed' })
     if (path.endsWith('/comments') && method === 'POST') {
       const made = {
@@ -179,6 +180,19 @@ describe('issues', () => {
     await open('/acme/game/issues/4')
     expect(warn.mock.calls.flat().join(' ')).not.toContain('Symbol(session)')
     warn.mockRestore()
+  })
+
+  it.each([
+    ['closing', 'close', { reason: 'completed', body: '' }],
+    ['assigning', 'assign', 'bob'],
+    ['unassigning', 'unassign', 'bob'],
+  ])('rereads the counts of your work after %s', async (_, event, payload) => {
+    const { w, calls } = await open('/acme/game/issues/4')
+    const counts = () => calls.filter((c) => c.url === '/v1/me/issues?limit=1&state=open').length
+    const before = counts()
+    w.findComponent(PynIssuePage).vm.$emit(event, payload)
+    await flushPromises()
+    expect(counts()).toBe(before + 1)
   })
 
   it('posts the typed comment before closing', async () => {

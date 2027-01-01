@@ -1,6 +1,6 @@
 import {
   PynContextSidebar,
-  PynGlobalRail,
+  PynMyWorkList,
   PynOrgHeader,
   PynRepoShell,
   PynShell,
@@ -29,6 +29,8 @@ function stubServer(opts: {
   role?: string | null
   permissions?: string[]
   repos?: (typeof repo)[]
+  /** A server without the lists of your work. */
+  old?: boolean
 }) {
   const { user = 'bob', role = null, permissions = ['read', 'edit_policy'], repos = [repo] } = opts
   const org = { name: 'acme', role, created_at: '2026-10-01T09:00:00Z' }
@@ -43,6 +45,9 @@ function stubServer(opts: {
     if (path === '/v1/me') return json({ user, admin: false })
     if (path === '/v1/server') return json({ version: '0', revision: 'x' })
     if (path === '/v1/repos') return json({ repos, next_after: null })
+    if (!opts.old && path === '/v1/me/issues')
+      return json({ issues: [], total: 3, next_after: null })
+    if (!opts.old && path === '/v1/me/pulls') return json({ pulls: [], total: 0, next_after: null })
     if (path === '/v1/repos/acme/game') return json(repo)
     if (path === '/v1/repos/acme/game/me') return json({ permissions })
     if (path === '/v1/repos/acme/game/issues') return json({ issues: [], total: 4 })
@@ -64,7 +69,6 @@ async function open(path: string, opts: Parameters<typeof stubServer>[0] = {}) {
 
 type W = Awaited<ReturnType<typeof open>>['w']
 const sidebar = (w: W) => w.findComponent(PynContextSidebar)
-const rail = (w: W) => w.findComponent(PynGlobalRail)
 const groups = (w: W) =>
   (sidebar(w).props('groups') as NavGroup[]).map((g) => [g.heading, g.items.map((i) => i.label)])
 const tabs = (w: W) =>
@@ -79,10 +83,11 @@ afterEach(() => {
 })
 
 describe('repository navigation', () => {
-  it('shows the rail and the repository sidebar', async () => {
+  it('has one sidebar, the personal pages first', async () => {
     const { w } = await open('/acme/game')
-    expect(rail(w).props('current')).toBe('repos')
+    expect(w.findAllComponents(PynContextSidebar)).toHaveLength(1)
     expect(groups(w)).toEqual([
+      [undefined, ['Home', 'Your issues', 'Your pull requests', 'Your locks']],
       [undefined, ['Code', 'Planning', 'Boards']],
       ['Build', ['Pipelines']],
       ['Understand', ['Insights', 'Policy']],
@@ -153,17 +158,15 @@ describe('repository navigation', () => {
     expect(w.find('a[href="/_/locks"]').exists()).toBe(false)
   })
 
-  it('gives a signed-out visitor no rail for a repository that cannot be seen', async () => {
+  it('gives a signed-out visitor no sidebar for a repository that cannot be seen', async () => {
     const { w } = await open('/acme/secret', { user: '' })
-    expect(rail(w).exists()).toBe(false)
+    expect(sidebar(w).exists()).toBe(false)
   })
 })
 
 describe('organization navigation', () => {
   it('has one sidebar with the personal pages on top', async () => {
     const { w } = await open('/acme', { role: 'owner' })
-    expect(w.findComponent(PynShell).props('railWhenCollapsed')).toBe(true)
-    expect(rail(w).exists()).toBe(false)
     expect(groups(w).map(([heading]) => heading)).toEqual([
       undefined,
       'acme',
@@ -171,7 +174,7 @@ describe('organization navigation', () => {
       'People',
       'Manage',
     ])
-    expect(groups(w)[0]![1]).toEqual(['Home', 'My locks'])
+    expect(groups(w)[0]![1]).toEqual(['Home', 'Your issues', 'Your pull requests', 'Your locks'])
   })
 
   it('keeps the organization sidebar when the address has another casing', async () => {
@@ -196,37 +199,78 @@ describe('organization navigation', () => {
 })
 
 describe('home and collapsing', () => {
-  it('lists the destinations and the repositories, with no rail', async () => {
+  it('lists the destinations and the repositories', async () => {
     const { w } = await open('/')
     expect(groups(w)).toEqual([
-      [undefined, ['Home', 'My locks']],
+      [undefined, ['Home', 'Your issues', 'Your pull requests', 'Your locks']],
       ['Browse', ['Repositories', 'Organizations', 'Explore']],
       ['Recent repositories', ['acme/game']],
     ])
-    expect(rail(w).exists()).toBe(false)
   })
 
-  it('remembers a collapsed sidebar and folds it into the rail', async () => {
+  it('starts every signed-in sidebar with the same personal pages', async () => {
+    const { w, router } = await open('/', { role: 'owner' })
+    const first = () => (sidebar(w).props('groups') as NavGroup[])[0]!.items.map((i) => i.id)
+    const home = first()
+    for (const path of [
+      '/acme',
+      '/acme/-/settings',
+      '/acme/game',
+      '/acme/game/settings/storage',
+      '/acme/missing',
+      '/_/settings/profile',
+    ]) {
+      await router.push(path)
+      await flushPromises()
+      expect(first(), path).toEqual(home)
+    }
+  })
+
+  it('keeps one collapsed choice for every page', async () => {
     const first = await open('/')
     await first.w.find('[data-collapse]').trigger('click')
-    expect(sidebar(first.w).exists()).toBe(false)
-    expect(rail(first.w).exists()).toBe(true)
+    expect(sidebar(first.w).props('collapsed')).toBe(true)
     first.w.unmount()
-    const { w } = await open('/acme/game')
-    expect(sidebar(w).exists()).toBe(false)
+    const { w, router } = await open('/acme/game')
+    expect(sidebar(w).props('collapsed')).toBe(true)
     await w.find('[data-expand]').trigger('click')
-    expect(sidebar(w).exists()).toBe(true)
+    await router.push('/')
+    await flushPromises()
+    expect(w.findComponent(PynShell).props('collapsed')).toBe(false)
+    expect(sidebar(w).props('collapsed')).toBe(false)
+  })
+})
+
+describe('your work', () => {
+  const badges = (w: W) =>
+    (sidebar(w).props('groups') as NavGroup[])[0]!.items.map((i) => [i.id, i.badge])
+
+  it('counts your own in every sidebar, zero included', async () => {
+    const { w } = await open('/acme/game')
+    expect(badges(w)).toEqual([
+      ['home', undefined],
+      ['you-issues', '3'],
+      ['you-pulls', '0'],
+      ['locks', '0'],
+    ])
   })
 
-  it('drops the repository filter with the search box', async () => {
-    const many = Array.from({ length: 12 }, (_, i) => ({ ...repo, id: `r${i}`, name: `g${i}` }))
-    const { w } = await open('/', { repos: many })
-    const shown = () => groups(w).find(([heading]) => heading === 'Recent repositories')![1]
-    expect(shown()).toHaveLength(10)
-    await sidebar(w).find('input[type="search"]').setValue('g')
-    expect(shown()).toHaveLength(12)
-    await w.find('[data-collapse]').trigger('click')
-    await w.find('[data-expand]').trigger('click')
-    expect(shown()).toHaveLength(10)
+  it('leaves the lists out on a server without them, and says so on their pages', async () => {
+    const { w, router } = await open('/', { old: true })
+    expect(badges(w).map(([id]) => id)).toEqual(['home', 'locks'])
+    await router.push('/_/issues')
+    await flushPromises()
+    expect(w.text()).toContain(translate('myWorkView.unsupported'))
+  })
+
+  it('lists each kind on its own page', async () => {
+    const { w, router } = await open('/_/issues')
+    const list = () => w.findComponent(PynMyWorkList)
+    expect([list().props('kind'), list().props('total')]).toEqual(['issues', 3])
+    expect(sidebar(w).props('current')).toBe('you-issues')
+    await router.push('/_/pulls')
+    await flushPromises()
+    expect([list().props('kind'), list().props('total')]).toEqual(['pulls', 0])
+    expect(sidebar(w).props('current')).toBe('you-pulls')
   })
 })

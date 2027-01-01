@@ -1,22 +1,14 @@
-import type { NavGroup, NavItem, OrgRole } from '@avalon-initiative/pyn-common-ui'
+import type { NavGroup, OrgRole } from '@avalon-initiative/pyn-common-ui'
 import type { SettingsSection } from '@avalon-initiative/pyn-common-ui'
 
-/** The rail and sidebar of the open page. */
+/** The sidebar of the open page. */
 export interface AppNav {
-  /** Destinations across the server. */
-  global: NavItem[]
-  railCurrent?: string
-  /** Without it the page shows the rail alone. */
-  sidebar?: {
-    title: string
-    subtitle?: string
-    avatarUrl?: string | null
-    groups: NavGroup[]
-    current?: string
-    back?: { href: string; label: string }
-  }
-  /** The sidebar holds the global destinations, so the rail shows only when it is collapsed. */
-  alone: boolean
+  title: string
+  subtitle?: string
+  avatarUrl?: string | null
+  groups: NavGroup[]
+  current?: string
+  back?: { href: string; label: string }
 }
 
 /** What a repository page knows about its repository. */

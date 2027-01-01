@@ -55,6 +55,8 @@ const ORG: Record<string, string> = {
 }
 
 const PERSONAL: Record<string, string> = {
+  'my-issues': 'Your issues',
+  'my-pulls': 'Your pull requests',
   'my-locks': 'Your locks',
   watching: 'Watching',
   announcement: 'Announcement',

@@ -16,8 +16,8 @@ _The dashboard after signing in._
 
 From left to right:
 
-- **Menu button**: on a narrow screen, opens the sidebar of the page (with the icon rail, where there is one) in a
-  drawer. Pages without a sidebar have the button at every width.
+- **Menu button**: on a narrow screen, opens the sidebar of the page in a drawer. Pages without a
+  sidebar have the button at every width.
 - **PYN**: back to the dashboard.
 - **Owner switcher**: the account or organization you are looking at. Open it to switch between yourself and the
   organizations you belong to. Inside a repository it reads `owner / repository`.
@@ -39,16 +39,20 @@ not matched it to an account.
 
 ## The sidebar
 
-- **Home** and the pages about the whole server list Home, My locks, Repositories, Organizations and Explore, with your
-  recent repositories and a search over all of them.
-- A **repository** has a rail of icons for those destinations and a sidebar of its own: Code, Planning (Issues,
-  Epics, Milestones and Labels) and Boards; under Build, Pipelines; under Understand, Insights and Policy; under Manage, Settings. Boards
-  and Pipelines are marked **Later** until they exist.
-- An **organization** has one sidebar: Home and My locks on top, then the organization's pages.
-- Inside **settings** the sidebar lists the settings pages, with a link back.
+There is one sidebar, and it starts with the same pages everywhere: Home, Your issues, Your pull
+requests and Your locks, each with your own count. Signed out, it starts with
+Explore.
+
+- On **Home** and the pages about the whole server, Repositories, Organizations and Explore follow, with your recent
+  repositories and a search over all of them.
+- In a **repository** its own pages follow: Code, Planning (Issues, Epics, Milestones and Labels) and Boards; under
+  Build, Pipelines; under Understand, Insights and Policy; under Manage, Settings. Boards and Pipelines are marked
+  **Later** until they exist.
+- In an **organization**, the organization's pages follow.
+- Inside **settings** the settings pages follow; repository and organization settings have a link back.
 
 An item with more pages shows an arrow; point at it, or press the right arrow key, to open them. **Collapse sidebar**
-folds the sidebar into the icon rail, and the browser remembers the choice.
+folds the same sidebar into icons, and the browser remembers the choice on every page.
 
 ## The dashboard
 
@@ -57,8 +61,13 @@ Pending organization invitations are listed at the top, each with **Accept** and
 Right after signing up with an invitation, the dashboard says which organization or repositories you joined and links
 to them and to the getting-started guide.
 
-- **Locks held**: every lock you hold, across repositories, with the time left on each.
-- **Locks about to expire**: the ones running out soon. Both cards link to [your locks](locks.md#your-locks).
+- **Assigned to you**: open issues assigned to you, open pull requests assigned to you or waiting for your review, and
+  the locks you hold. **View all** opens the full list.
+- **Locks about to expire**: the ones running out soon. It links to [your locks](locks.md#your-locks).
+
+With a server too old to list your issues and pull requests, the sidebar leaves those two entries out and a
+**Locks held** card takes the place of Assigned to you.
+
 - **Recent repository activity**: check-ins, locks, new branches and merges, newest first. **Load more** reads
   further back.
 - **Latest Updates**: announcements from the server's administrators.

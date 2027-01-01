@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { orgPath, repoPath, sectionGroups } from '@avalon-initiative/pyn-common-ui'
-import type { NavGroup } from '@avalon-initiative/pyn-common-ui'
+import type { NavGroup, SettingsSection } from '@avalon-initiative/pyn-common-ui'
 import type { AppNav } from '../types/nav.types'
 import { acting, closedPath, closedToSession, isActing } from './acting.state'
 import { useAgentTokens } from './capabilities.state'
@@ -11,15 +11,16 @@ import { orgNav, repoNav } from './nav-context.state'
 import {
   accountSections,
   adminSections,
-  globalItems,
   homeGroups,
   homeRepos,
   orgGroups,
   orgSettingsSections,
+  personalItems,
   repoCurrent,
   repoGroups,
   withoutClosed,
 } from './nav.state'
+import { myIssueTotal, myPullTotal, myWorkSupported } from './my-work.state'
 import { canonicalName } from './name.state'
 import { ownProfile } from './own-profile.state'
 import { recentItems } from './recent.state'
@@ -35,6 +36,8 @@ const HOME_PAGES: Record<string, string> = {
   'new-org': 'orgs',
   invitations: 'orgs',
   explore: 'explore',
+  'my-issues': 'you-issues',
+  'my-pulls': 'you-pulls',
   'my-locks': 'locks',
   watching: '',
   people: '',
@@ -53,7 +56,7 @@ const LIST_OF: Record<string, string> = { 'token-new': 'tokens', 'agent-new': 'a
 // The address may carry any casing; the server answers in lowercase.
 const sameName = (a: string, b: string) => canonicalName(a) === canonicalName(b)
 
-/** The rail and sidebar of the open page; null where a page has neither. */
+/** The sidebar of the open page; null where a page has none. */
 export function useAppNav(opts: {
   route: RouteLocationNormalizedLoaded
   user: Ref<string>
@@ -79,65 +82,58 @@ export function useAppNav(opts: {
     { immediate: true },
   )
 
-  const items = computed(() => {
-    const all = globalItems(t, {
+  const groupsOf = (groups: NavGroup[]) => {
+    const you = personalItems(t, {
       user: user.value,
       locksHeld: locksHeld.value,
       publicHome: opts.publicHome,
+      work: myWorkSupported.value,
+      issues: myIssueTotal.value,
+      pulls: myPullTotal.value,
     })
-    return acting.value ? all.filter((i) => !closedPath(i.href)) : all
-  })
+    const all = [{ id: 'you', items: you }, ...groups]
+    return acting.value ? withoutClosed(all, closedPath) : all
+  }
 
-  const groupsOf = (groups: NavGroup[]) =>
-    acting.value ? withoutClosed(groups, closedPath) : groups
+  const person = () => ({
+    title: ownProfile.value.display_name || user.value,
+    avatarUrl: ownProfile.value.avatar_url,
+  })
 
   function home(current: string): AppNav | null {
     if (!user.value) return null
     const repos = homeRepos(sessionRepos.value, recentItems.value, query.value)
     return {
-      global: items.value,
-      railCurrent: current || undefined,
-      alone: true,
-      sidebar: {
-        title: ownProfile.value.display_name || user.value,
-        subtitle: t('appNav.personalAccount'),
-        avatarUrl: ownProfile.value.avatar_url,
-        groups: groupsOf(homeGroups(t, items.value, repos)),
-        current: current || undefined,
-      },
+      ...person(),
+      subtitle: t('appNav.personalAccount'),
+      groups: groupsOf(homeGroups(t, repos)),
+      current: current || undefined,
     }
   }
 
   function repository(): AppNav | null {
     const repo = repoNav.value
-    const base: AppNav = { global: items.value, railCurrent: 'repos', alone: false }
-    const here =
-      repo &&
-      sameName(repo.owner, String(route.params.owner)) &&
-      sameName(repo.name, String(route.params.name))
+    const owner = String(route.params.owner)
+    const name = String(route.params.name)
+    const here = repo && sameName(repo.owner, owner) && sameName(repo.name, name)
     // Signed out, a repository that cannot be seen looks like any other page.
-    if (!repo || !here || !repo.read) return user.value ? base : null
+    if (!repo || !here || !repo.read)
+      return user.value ? { title: name, subtitle: owner, groups: groupsOf([]) } : null
     if (route.path.split('/')[3] === 'settings')
       return {
-        ...base,
-        sidebar: {
-          title: repo.name,
-          subtitle: t('appNav.settingsSubtitle'),
-          avatarUrl: repo.avatarUrl,
-          groups: groupsOf(sectionGroups(repo.settings)),
-          current: route.path.split('/')[4] || 'settings',
-          back: { href: repoPath(repo), label: t('appNav.backToRepository') },
-        },
+        title: repo.name,
+        subtitle: t('appNav.settingsSubtitle'),
+        avatarUrl: repo.avatarUrl,
+        groups: groupsOf(settingsGroups(repo.settings)),
+        current: route.path.split('/')[4] || 'settings',
+        back: { href: repoPath(repo), label: t('appNav.backToRepository') },
       }
     return {
-      ...base,
-      sidebar: {
-        title: repo.name,
-        subtitle: repo.owner,
-        avatarUrl: repo.avatarUrl,
-        groups: groupsOf(repoGroups(t, repo)),
-        current: repoCurrent(route.path),
-      },
+      title: repo.name,
+      subtitle: repo.owner,
+      avatarUrl: repo.avatarUrl,
+      groups: groupsOf(repoGroups(t, repo)),
+      current: repoCurrent(route.path),
     }
   }
 
@@ -146,56 +142,37 @@ export function useAppNav(opts: {
     if (!org || !sameName(org.name, String(route.params.owner))) return home('')
     const name = org.name
     const view = String(route.name ?? '')
-    const base = { global: items.value, railCurrent: 'orgs', alone: true }
     if (view.startsWith('org-settings')) {
       const sections = orgSettingsSections(name, org.role)
       if (!sections.length) return home('orgs')
-      const you = orgGroups(t, items.value, org)[0]!
       return {
-        ...base,
-        sidebar: {
-          title: name,
-          subtitle: t('appNav.settingsSubtitle'),
-          avatarUrl: org.avatarUrl,
-          // The first settings group has no heading of its own and would read as the personal pages.
-          groups: groupsOf([
-            you,
-            ...sectionGroups(sections).map((g) => ({
-              ...g,
-              heading: g.heading ?? t('appNav.settings'),
-            })),
-          ]),
-          current: route.path.split('/')[4] || 'settings',
-          back: { href: orgPath(name), label: t('appNav.backToOrganization') },
-        },
+        title: name,
+        subtitle: t('appNav.settingsSubtitle'),
+        avatarUrl: org.avatarUrl,
+        groups: groupsOf(settingsGroups(sections)),
+        current: route.path.split('/')[4] || 'settings',
+        back: { href: orgPath(name), label: t('appNav.backToOrganization') },
       }
     }
     return {
-      ...base,
-      sidebar: {
-        title: name,
-        subtitle: t('appNav.organization'),
-        avatarUrl: org.avatarUrl,
-        groups: groupsOf(orgGroups(t, items.value, org)),
-        current: OWNER_CURRENT[view],
-      },
+      title: name,
+      subtitle: t('appNav.organization'),
+      avatarUrl: org.avatarUrl,
+      groups: groupsOf(orgGroups(t, org)),
+      current: OWNER_CURRENT[view],
     }
   }
 
-  function settings(sections: ReturnType<typeof adminSections>, current: string): AppNav {
-    return {
-      global: items.value,
-      alone: false,
-      sidebar: {
-        title: ownProfile.value.display_name || user.value,
-        subtitle: t('appNav.settingsSubtitle'),
-        avatarUrl: ownProfile.value.avatar_url,
-        groups: groupsOf(sectionGroups(sections)),
-        current,
-        back: { href: '/', label: t('appNav.backHome') },
-      },
-    }
-  }
+  // A group with no heading of its own would read as more personal pages.
+  const settingsGroups = (sections: SettingsSection[]) =>
+    sectionGroups(sections).map((g) => ({ ...g, heading: g.heading ?? t('appNav.settings') }))
+
+  const settings = (sections: SettingsSection[], current: string): AppNav => ({
+    ...person(),
+    subtitle: t('appNav.settingsSubtitle'),
+    groups: groupsOf(settingsGroups(sections)),
+    current,
+  })
 
   const nav = computed<AppNav | null>(() => {
     const view = String(route.name ?? '')

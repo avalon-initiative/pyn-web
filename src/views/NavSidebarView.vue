@@ -3,8 +3,12 @@ import { PynContextSidebar } from '@avalon-initiative/pyn-common-ui'
 import { onMounted } from 'vue'
 import type { AppNav } from '../types/nav.types'
 
-defineProps<{ sidebar: NonNullable<AppNav['sidebar']>; drawer: boolean }>()
-const emit = defineEmits<{ collapse: []; search: [group: string, query: string] }>()
+defineProps<{ sidebar: AppNav; drawer: boolean; collapsed: boolean }>()
+const emit = defineEmits<{
+  collapse: []
+  expand: []
+  search: [group: string, query: string]
+}>()
 // A new sidebar has an empty search box, so the filter starts empty too.
 onMounted(() => emit('search', '', ''))
 </script>
@@ -18,8 +22,10 @@ onMounted(() => emit('search', '', ''))
     :current="sidebar.current"
     :back="sidebar.back"
     :collapsible="!drawer"
+    :collapsed="collapsed"
     :inline="drawer"
     @collapse="emit('collapse')"
+    @expand="emit('expand')"
     @search="(group, query) => emit('search', group, query)"
   />
 </template>

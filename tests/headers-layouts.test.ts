@@ -136,14 +136,15 @@ describe('repository page header', () => {
     expect(shell.props('lockHolders')).toEqual(['you', 'jamie'])
     expect(w.find('[data-lock-strip]').text()).toContain('by you, jamie')
     expect(w.find('[data-lock-strip]').exists()).toBe(true)
-    expect(w.find('[aria-hidden="true"][data-count]').text()).toBe('2')
+    expect(shell.find('[aria-hidden="true"][data-count]').text()).toBe('2')
     expect(calls.filter((c) => c === '/v1/repos/acme/game/locks/summary')).toHaveLength(1)
   })
 
   it('shows neither without locks or when the lock request fails', async () => {
     const none = await open('/acme/game/history', { locks: [] })
     expect(none.w.find('[data-lock-strip]').exists()).toBe(false)
-    expect(none.w.find('[aria-hidden="true"][data-count]').exists()).toBe(false)
+    const tabs = none.w.findComponent(PynRepoShell)
+    expect(tabs.find('[aria-hidden="true"][data-count]').exists()).toBe(false)
     const failed = await open('/acme/game/history', { locks: null })
     expect(failed.w.find('[data-lock-strip]').exists()).toBe(false)
     expect(failed.w.findComponent(PynRepoShell).exists()).toBe(true)

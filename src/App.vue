@@ -63,7 +63,6 @@ import { useT } from './state/i18n.state'
 import { SITE_LINKS } from './state/site.state'
 import SiteFooterView from './views/SiteFooterView.vue'
 import StartView from './views/StartView.vue'
-import NavRailView from './views/NavRailView.vue'
 import NavSidebarView from './views/NavSidebarView.vue'
 import { useAppNav } from './state/app-nav.state'
 import { useNavCollapsed } from './state/nav-collapsed.state'
@@ -445,8 +444,7 @@ watch(
       :breadcrumbs="trail"
       :wide="wide"
       :flush="flush"
-      :collapsed="collapsed && !!nav?.sidebar"
-      :rail-when-collapsed="nav?.alone"
+      :collapsed="collapsed && !!nav"
     >
       <template #top="{ openNav, navOpen }">
         <PynTopBar
@@ -462,11 +460,14 @@ watch(
           @open="(slug) => router.push(`/${slug}`)"
         />
       </template>
-      <template v-if="nav" #rail="{ collapsed: folded }">
-        <NavRailView :nav="nav" :collapsed="folded" @expand="collapsed = false" />
-      </template>
-      <template v-if="nav?.sidebar" #sidebar="{ drawer }">
-        <NavSidebarView :sidebar="nav.sidebar" :drawer="drawer" @collapse="collapsed = true" />
+      <template v-if="nav" #sidebar="{ drawer, collapsed: folded }">
+        <NavSidebarView
+          :sidebar="nav"
+          :drawer="drawer"
+          :collapsed="folded"
+          @collapse="collapsed = true"
+          @expand="collapsed = false"
+        />
       </template>
       <template v-if="banner" #banner><component :is="banner" /></template>
       <component :is="home.component" v-if="home && homeShown" />
@@ -487,13 +488,7 @@ watch(
       />
     </main>
     <template v-else-if="user && !isSignInRoute(route)">
-      <PynShell
-        :breadcrumbs="trail"
-        :wide="wide"
-        :flush="flush"
-        :collapsed="collapsed && !!nav?.sidebar"
-        :rail-when-collapsed="nav?.alone"
-      >
+      <PynShell :breadcrumbs="trail" :wide="wide" :flush="flush" :collapsed="collapsed && !!nav">
         <template v-if="banner || acting" #banner>
           <PynActingAsBanner
             v-if="acting"
@@ -506,14 +501,13 @@ watch(
           />
           <component :is="banner" v-if="banner" />
         </template>
-        <template v-if="nav" #rail="{ collapsed: folded }">
-          <NavRailView :nav="nav" :collapsed="folded" @expand="collapsed = false" />
-        </template>
-        <template v-if="nav?.sidebar" #sidebar="{ drawer }">
+        <template v-if="nav" #sidebar="{ drawer, collapsed: folded }">
           <NavSidebarView
-            :sidebar="nav.sidebar"
+            :sidebar="nav"
             :drawer="drawer"
+            :collapsed="folded"
             @collapse="collapsed = true"
+            @expand="collapsed = false"
             @search="searchNav"
           />
         </template>
@@ -582,7 +576,12 @@ watch(
         <PynViewNotice v-if="closed" tone="info" :title="t('app.closed.title')">
           {{ t('app.closed.body') }}
         </PynViewNotice>
-        <RouterView v-else />
+        <RouterView v-else v-slot="{ Component: page }">
+          <component
+            :is="page"
+            :key="String(route.name).startsWith('my-') ? route.name : undefined"
+          />
+        </RouterView>
         <!-- Over the page, which stays mounted: the repeated action writes its result there. -->
         <PynDialog :open="!!freshPrompt" :title="t('app.confirmIdentity')" @close="cancelFresh">
           <PynSecondFactor

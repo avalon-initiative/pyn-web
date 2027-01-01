@@ -286,7 +286,7 @@ describe('owner navigation', () => {
   }
   it('links the organization Usage page for owners only', () => {
     const hrefs = (role: 'owner' | 'member') =>
-      orgGroups(translate, [], { name: 'acme', role }).flatMap((g) => g.items.map((x) => x.href))
+      orgGroups(translate, { name: 'acme', role }).flatMap((g) => g.items.map((x) => x.href))
     expect(hrefs('owner')).toContain('/acme/-/usage')
     expect(hrefs('member')).not.toContain('/acme/-/usage')
   })

@@ -3,7 +3,8 @@ import type { ComputedRef, Ref } from 'vue'
 import type { PullEvent, RepoRef } from '@avalon-initiative/pyn-common-ui'
 import type * as pullsApi from '../api/pulls'
 import type { ServerPull } from '../types/pull.types'
-import { toPullEvent } from './pull.state'
+import { refreshWorkCounts } from './my-work.state'
+import { toPullEvents } from './pull.state'
 import type { PullAction, PullScope, Stale } from './pull-scope.state'
 
 export type PullConversationApi = Pick<
@@ -48,8 +49,8 @@ export function usePullConversation(opts: {
     const mine = ++eventLoads
     const batch = await api.pullEvents(target.value, number.value, undefined, EVENTS_PAGE)
     if (stale() || mine !== eventLoads) return
-    events.value = batch.map(toPullEvent)
-    served.value = batch.length
+    events.value = toPullEvents(batch)
+    served.value = events.value.length
     eventsAfter.value = nextAfter(batch)
   }
 
@@ -76,7 +77,7 @@ export function usePullConversation(opts: {
       if (stale() || mine !== eventLoads || !events.value) return
       const batch = await api.pullEvents(target.value, number.value, after, EVENTS_PAGE)
       if (stale() || mine !== eventLoads || !events.value) return
-      const page = batch.map(toPullEvent)
+      const page = toPullEvents(batch)
       if (complete) append(page)
       else found = page.filter(match).at(-1) ?? found
       const next = nextAfter(batch)
@@ -94,7 +95,7 @@ export function usePullConversation(opts: {
       const mine = eventLoads
       const batch = await api.pullEvents(target.value, number.value, after, EVENTS_PAGE)
       if (stale() || mine !== eventLoads || !events.value) return
-      append(batch.map(toPullEvent))
+      append(toPullEvents(batch))
       // A cursor that does not move would ask for the same page forever.
       const next = nextAfter(batch)
       eventsAfter.value = next === after ? null : next
@@ -105,6 +106,7 @@ export function usePullConversation(opts: {
     if (manage.busy.value) return
     return scope.forPull(manage, async (stale) => {
       const p = await action(target.value, number.value)
+      void refreshWorkCounts()
       if (stale()) return
       void opts.reloadPulls?.()
       await opts.refresh(p)
@@ -122,7 +124,7 @@ export function usePullConversation(opts: {
     const event = await api.commentPull(target.value, number.value, { body })
     if (stale()) return
     draft.value = ''
-    if (events.value) events.value = [...events.value, toPullEvent(event)]
+    if (events.value) events.value = [...events.value, ...toPullEvents([event])]
     if (server.value) server.value = { ...server.value, comments: server.value.comments + 1 }
   }
 
@@ -134,6 +136,7 @@ export function usePullConversation(opts: {
       if (body.trim()) await postComment(body, stale)
       if (stale()) return
       const p = await api.closePull(target.value, number.value)
+      void refreshWorkCounts()
       if (stale()) return
       void opts.reloadPulls?.()
       await opts.refresh(p)
