@@ -83,8 +83,7 @@ describe('repository navigation', () => {
     const { w } = await open('/acme/game')
     expect(rail(w).props('current')).toBe('repos')
     expect(groups(w)).toEqual([
-      [undefined, ['Code']],
-      [translate('appNav.workHeading'), ['Issues', 'Milestones', 'Boards']],
+      [undefined, ['Code', 'Planning', 'Boards']],
       ['Build', ['Pipelines']],
       ['Understand', ['Insights', 'Policy']],
       ['Manage', ['Settings']],
@@ -112,7 +111,14 @@ describe('repository navigation', () => {
   it('keeps the tabs to the code pages', async () => {
     const { w, router } = await open('/acme/game')
     expect(tabs(w)).toEqual(['Code', 'Pull requests', 'Locks', 'Branches', 'History'])
-    for (const path of ['issues', 'milestones', 'insights', 'settings/labels']) {
+    for (const path of [
+      'issues',
+      'epics',
+      'milestones',
+      'labels',
+      'insights',
+      'settings/storage',
+    ]) {
       await router.push(`/acme/game/${path}`)
       await flushPromises()
       expect(tabs(w), path).toBeUndefined()
@@ -120,9 +126,25 @@ describe('repository navigation', () => {
   })
 
   it('replaces the sidebar with the settings, with a way back', async () => {
-    const { w } = await open('/acme/game/settings/labels')
+    const { w } = await open('/acme/game/settings/storage')
     expect(sidebar(w).props('back')).toEqual({ href: '/acme/game', label: 'Back to repository' })
-    expect(sidebar(w).find('a[aria-current="page"]').text()).toBe('Labels')
+  })
+
+  it('keeps labels in Planning, at the old address too, and out of the settings', async () => {
+    const { w, router } = await open('/acme/game/settings/labels')
+    expect(router.currentRoute.value.path).toBe('/acme/game/labels')
+    expect(sidebar(w).props('back')).toBeUndefined()
+    expect(sidebar(w).props('current')).toBe('labels')
+    const items = (sidebar(w).props('groups') as NavGroup[]).flatMap((g) => g.items)
+    const planning = items.find((i) => i.id === 'planning')!
+    expect(planning.children!.map((c) => c.label)).toEqual([
+      'Issues',
+      'Epics',
+      'Milestones',
+      'Labels',
+    ])
+    const settings = items.find((i) => i.id === 'settings')
+    expect(settings?.children?.map((c) => c.label) ?? []).not.toContain('Labels')
   })
 
   it('gives a signed-out visitor the sidebar without the personal pages', async () => {

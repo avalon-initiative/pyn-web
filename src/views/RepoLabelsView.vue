@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PynLabelList, PynViewSummary } from '@avalon-initiative/pyn-common-ui'
+import { PynLabelList, PynViewHeader, PynViewSummary } from '@avalon-initiative/pyn-common-ui'
 import type { IssueLabel, NewLabel } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
 import { createLabel, deleteLabel, listLabels, updateLabel } from '../api/issues'
@@ -71,19 +71,21 @@ watch(
   <PynViewSummary v-if="issuesSupported === false">{{
     t('issueViews.unsupported')
   }}</PynViewSummary>
-  <PynLabelList
-    v-else
-    v-model:editing="editing"
-    :labels="labels"
-    :can-edit="canEdit"
-    :loading="loading"
-    :error="load.error.value || undefined"
-    :busy="save.busy.value || remove.busy.value"
-    :save-error="exists ? undefined : save.error.value || undefined"
-    :name-error="exists ? save.error.value || undefined : undefined"
-    :delete-error="remove.error.value || undefined"
-    @create="create"
-    @update="update"
-    @delete="onDelete"
-  />
+  <template v-else>
+    <PynViewHeader :title="t('issueViews.labelsTab')" />
+    <PynLabelList
+      v-model:editing="editing"
+      :labels="labels"
+      :can-edit="canEdit"
+      :loading="loading"
+      :error="load.error.value || undefined"
+      :busy="save.busy.value || remove.busy.value"
+      :save-error="exists ? undefined : save.error.value || undefined"
+      :name-error="exists ? save.error.value || undefined : undefined"
+      :delete-error="remove.error.value || undefined"
+      @create="create"
+      @update="update"
+      @delete="onDelete"
+    />
+  </template>
 </template>

@@ -23,8 +23,8 @@ import { repoKey, sessionKey } from '../state/context.state'
 import { useT } from '../state/i18n.state'
 import { searchIssues, toIssueSummary, toLabel } from '../state/issue.state'
 
-// Set on a milestone's own page, which shows only its issues.
-const props = defineProps<{ fixedMilestone?: number }>()
+// Set on a milestone's own page and the Epics page, which show only those issues.
+const props = defineProps<{ fixedMilestone?: number; fixedType?: string }>()
 
 const PAGE_SIZE = 30
 // The search runs in the browser, so it reads at most this many pages of the newest.
@@ -39,7 +39,7 @@ const router = useRouter()
 const queryText = (v: unknown) => (typeof v === 'string' ? v : '')
 const status = computed<IssueState>(() => (route.query.state === 'closed' ? 'closed' : 'open'))
 const labelName = computed(() => queryText(route.query.label))
-const type = computed(() => queryText(route.query.type) || null)
+const type = computed(() => props.fixedType ?? (queryText(route.query.type) || null))
 const selectedMilestone = computed(() => {
   const v = queryText(route.query.milestone)
   if (props.fixedMilestone !== undefined || !v) return null
@@ -69,9 +69,16 @@ const counts = computed(() => {
 const selectedLabel = computed(
   () => labels.value.find((l) => l.name === labelName.value)?.id ?? null,
 )
+// The Epics page's own type is not a filter the reader chose.
+const filtered = computed(() =>
+  props.fixedType
+    ? !!(query.value.trim() || labelName.value) || selectedMilestone.value !== null
+    : undefined,
+)
 const newHref = computed(() => {
   if (!signedIn.value || frozen.value) return undefined
   const href = repoPath(target.value, 'issues/new')
+  if (props.fixedType) return `${href}?type=${props.fixedType}`
   return props.fixedMilestone === undefined ? href : `${href}?milestone=${props.fixedMilestone}`
 })
 
@@ -193,7 +200,12 @@ watch(
     t('issueViews.unsupported')
   }}</PynViewSummary>
   <template v-else>
-    <PynViewHeader v-if="milestones" :title="t('issueViews.tab')">
+    <PynViewHeader v-if="fixedType" :title="t('issueViews.epicsTab')">
+      <PynViewAction v-if="newHref" :href="newHref" primary>{{
+        t('issueViews.newEpic')
+      }}</PynViewAction>
+    </PynViewHeader>
+    <PynViewHeader v-else-if="milestones" :title="t('issueViews.tab')">
       <PynViewAction :href="repoPath(target, 'milestones')">{{
         t('milestoneViews.title')
       }}</PynViewAction>
@@ -209,15 +221,16 @@ watch(
       :status="status"
       :labels="labels"
       :selected-label="selectedLabel"
-      :types="ISSUE_TYPES"
+      :types="fixedType ? undefined : ISSUE_TYPES"
       :milestones="milestones ?? undefined"
       :selected-milestone="selectedMilestone"
       :selected-type="type"
+      :filtered="filtered"
       :page="page"
       :page-size="PAGE_SIZE"
       :loading="loading"
       :error="error || undefined"
-      :new-href="newHref"
+      :new-href="fixedType ? undefined : newHref"
       @update:status="setStatus"
       @select-label="setLabel"
       @select-type="setType"

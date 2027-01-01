@@ -1,5 +1,4 @@
 import type { OrgTab, RepoShellTab, RepoTab } from '@avalon-initiative/pyn-common-ui'
-import { EDIT_POLICY } from './policy.state'
 import { MANAGE_ROLES } from './repo-access.state'
 
 /** Adds Pull requests after Code and Branches before History; both need only read access. */
@@ -27,20 +26,6 @@ function addWebhooks<T extends SettingsItem>(items: T[]): (T | SettingsItem)[] {
 /** Repository webhooks are for those who manage roles. */
 export const withRepoWebhooks = (items: RepoTab[], permissions: string[]): RepoTab[] =>
   permissions.includes(MANAGE_ROLES) ? addWebhooks(items) : items
-
-/** Labels are managed by those who edit the policy, where the server has issues. */
-export function withRepoLabels(
-  items: SettingsItem[],
-  permissions: string[],
-  supported: boolean | undefined,
-  label: string,
-): SettingsItem[] {
-  if (!supported || !permissions.includes(EDIT_POLICY)) return items
-  const at = items.findIndex((i) => ['webhooks', 'storage', 'usage', 'audit'].includes(i.section))
-  const split = at < 0 ? items.length : at
-  const tab = { section: 'labels', label, group: 'Policy and branches', icon: 'tag' }
-  return [...items.slice(0, split), tab, ...items.slice(split)]
-}
 
 /** `items` is the owner-only organization list, empty for everyone else. */
 export const withOrgWebhooks = (items: OrgTab[]): OrgTab[] =>

@@ -7,14 +7,19 @@ audience: user
 # Issues and labels
 
 Issues are written `#N` and pull requests `!N`, numbered apart from each other; text such as descriptions and commit
-messages links both. **Issues** in the repository's sidebar, with the count of open ones, appears when the server supports issues; on an
-older server the issue pages say so.
+messages links both. **Planning** in the repository's sidebar holds **Issues**, with the count of open ones, **Epics**,
+**Milestones** and **Labels**. They appear when the server supports issues; on an older server the issue pages say so.
 
 ## The list
 
 The list shows open issues; switch to closed ones above it, and filter by label, type or milestone. The filters and the search
 text are kept in the address, so a filtered list can be shared as a link. The search looks at titles, authors and
 numbers among the newest 1000 matching issues, and the page says when there are more.
+
+## Epics
+
+**Epics**, under Planning, lists the open or closed issues of the type epic. **New epic** opens an issue with that type
+already chosen.
 
 ## Milestones
 
@@ -43,5 +48,5 @@ team-only. On a public repository, someone whose role only lets them read is not
 
 ## Labels
 
-**Settings, Labels** lists the repository's labels, each with a name, a colour and a description. Creating, editing and
-deleting them needs permission to edit the policy. Deleting a label takes it off every issue.
+**Labels**, under Planning, lists the repository's labels, each with a name, a colour and a description. Everyone who can
+see the repository can read them; creating, editing and deleting them needs permission to edit the policy. Deleting a label takes it off every issue.

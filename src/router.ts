@@ -96,6 +96,13 @@ const settingsRedirect =
     hash: to.hash,
   })
 
+const labelsRedirect = (to: Pick<RouteLocationNormalized, 'params' | 'query' | 'hash'>) => ({
+  name: 'labels',
+  params: to.params,
+  query: to.query,
+  hash: to.hash,
+})
+
 const policyRedirect = (to: Pick<RouteLocationNormalized, 'params' | 'query' | 'hash'>) => ({
   path: blobPath({ owner: String(to.params.owner), name: String(to.params.name) }, POLICY_PATH),
   query: to.query,
@@ -247,6 +254,14 @@ export const routes: RouteRecordRaw[] = [
       },
       { path: 'branches', name: 'branches', component: RepoBranchesView },
       { path: 'tags', name: 'tags', component: RepoTagsView, meta: { public: true } },
+      { path: 'labels', name: 'labels', component: RepoLabelsView, meta: { public: true } },
+      {
+        path: 'epics',
+        name: 'epics',
+        component: RepoIssuesView,
+        props: { fixedType: 'epic' },
+        meta: { public: true },
+      },
       { path: 'issues', name: 'issues', component: RepoIssuesView, meta: { public: true } },
       { path: 'issues/new', name: 'issue-new', component: RepoIssueNewView },
       {
@@ -293,7 +308,7 @@ export const routes: RouteRecordRaw[] = [
           { path: 'invites', redirect: settingsRedirect('members') },
           { path: 'policy', redirect: policyRedirect },
           { path: 'rules', name: 'settings-rules', component: RepoRulesView },
-          { path: 'labels', name: 'settings-labels', component: RepoLabelsView },
+          { path: 'labels', redirect: labelsRedirect },
           { path: 'storage', name: 'settings-storage', component: RepoStorageView },
           { path: 'webhooks', name: 'settings-webhooks', component: RepoWebhooksView },
           { path: 'audit', name: 'settings-audit', component: RepoAuditView },
