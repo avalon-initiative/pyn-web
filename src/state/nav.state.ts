@@ -200,7 +200,7 @@ const popOut = (sections: SettingsSection[]): NavItem[] | undefined =>
 export function repoGroups(t: Translate, repo: RepoNav): NavGroup[] {
   if (!repo.read) return []
   const at = (section?: string) => repoPath(repo, section)
-  const plan: NavItem[] = []
+  const work: NavItem[] = []
   if (repo.issues) {
     const issues: NavItem = {
       id: 'issues',
@@ -216,17 +216,19 @@ export function repoGroups(t: Translate, repo: RepoNav): NavGroup[] {
         { id: 'all-issues', label: t('appNav.allIssues'), href: at('issues') },
         { id: 'labels', label: labels.label, href: labels.href },
       ]
-    plan.push(issues, {
-      id: 'milestones',
-      label: t('appNav.milestones'),
-      href: at('milestones'),
-      icon: 'milestone',
-    })
+    work.push(issues)
+    if (repo.milestones)
+      work.push({
+        id: 'milestones',
+        label: t('appNav.milestones'),
+        href: at('milestones'),
+        icon: 'milestone',
+      })
   }
-  plan.push(later('boards', t('appNav.boards'), 'board'))
+  work.push(later('boards', t('appNav.boards'), 'board'))
   const groups: NavGroup[] = [
     { id: 'code', items: [{ id: 'code', label: t('appNav.code'), href: at(), icon: 'code' }] },
-    { id: 'work', heading: t('appNav.workHeading'), items: plan },
+    { id: 'work', heading: t('appNav.workHeading'), items: work },
     {
       id: 'build',
       heading: t('appNav.buildHeading'),

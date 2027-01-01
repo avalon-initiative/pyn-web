@@ -28,6 +28,7 @@ export interface RepoNav {
   read: boolean
   issues?: boolean
   openIssues?: number
+  milestones?: boolean
   settings: SettingsSection[]
 }
 

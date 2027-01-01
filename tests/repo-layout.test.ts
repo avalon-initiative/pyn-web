@@ -1,10 +1,4 @@
-import {
-  PynRepoSettings,
-  PynRepoShell,
-  PynShell,
-  PynSideRail,
-  PynTopBar,
-} from '@avalon-initiative/pyn-common-ui'
+import { PynRepoSettings, PynRepoShell, PynTopBar } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
@@ -27,11 +21,7 @@ const repo = {
   role: 'admin',
   owner_identity: { user: 'acme', avatar_url: '/v1/users/acme/avatar?v=1' },
 }
-const icon = '/v1/repos/acme/game/icon?v=ab'
-const listed = [
-  { ...repo, owner: 'bob', name: 'notes', owner_identity: null },
-  { ...repo, icon_url: icon },
-]
+const listed = [{ ...repo, owner: 'bob', name: 'notes', owner_identity: null }, repo]
 
 function stubServer(permissions: string[], org: unknown = null, visibility = 'private') {
   stubFetch((url: string) => {
@@ -148,27 +138,6 @@ describe('repository routes', () => {
 })
 
 describe('shell on repository and dashboard routes', () => {
-  it('hides the sidebar on a repository page and keeps the top bar', async () => {
-    const { w } = await open('/acme/game')
-    expect(w.findComponent(PynShell).vm.$slots.side).toBeUndefined()
-    expect(w.find('[aria-label="Open navigation"]').exists()).toBe(true)
-    expect(w.find('header').exists()).toBe(true)
-  })
-
-  it('shows the side rail on the dashboard, and in the page', async () => {
-    const { w } = await open('/')
-    expect(w.findComponent(PynShell).vm.$slots.side).toBeDefined()
-    expect(w.findAllComponents(PynSideRail).length).toBeGreaterThanOrEqual(1)
-  })
-
-  it('gives the rail each repository icon and owner avatar, null without them', async () => {
-    const { w } = await open('/')
-    expect(w.findComponent(PynSideRail).props('repos')).toEqual([
-      { owner: 'acme', name: 'game', iconUrl: icon, ownerAvatarUrl: '/v1/users/acme/avatar?v=1' },
-      { owner: 'bob', name: 'notes', iconUrl: null, ownerAvatarUrl: null },
-    ])
-  })
-
   it('links the account menu to the stars tab and the Watching page', async () => {
     const { w } = await open('/')
     expect(w.findComponent(PynTopBar).props('hrefs')).toEqual({
@@ -182,25 +151,6 @@ describe('shell on repository and dashboard routes', () => {
     expect(w.findComponent(PynRepoShell).props('ownerAvatarUrl')).toBe('/v1/users/acme/avatar?v=1')
   })
 
-  it('puts the repositories rail without its account block in the navigation drawer', async () => {
-    const { w } = await open('/')
-    const before = w.findAllComponents(PynSideRail).length
-    await w.find('[aria-label="Open navigation"]').trigger('click')
-    await flushPromises()
-    const rails = w.findAllComponents(PynSideRail)
-    expect(rails.length).toBe(before + 1)
-    expect(rails.some((r) => r.props('hideAccount') === true)).toBe(true)
-  })
-
-  it('lists the same repositories in the drawer away from the dashboard', async () => {
-    const { w } = await open('/acme/game')
-    await w.find('[aria-label="Open navigation"]').trigger('click')
-    await flushPromises()
-    const rail = w.findComponent(PynSideRail)
-    expect(rail.props('repos').map((r) => r.name)).toEqual(['game', 'notes'])
-    expect(rail.props('current')).toBe('')
-  })
-
   it('shows the repository shell with its tab bar', async () => {
     const { w } = await open('/acme/game')
     const shell = w.findComponent(PynRepoShell)
@@ -212,7 +162,6 @@ describe('shell on repository and dashboard routes', () => {
       'Locks',
       'Branches',
       'History',
-      'Insights',
     ])
     expect(shell.text()).toContain('8h leases')
     expect(shell.text()).toContain('your role')
@@ -237,7 +186,6 @@ describe('shell on repository and dashboard routes', () => {
     const { w } = await open('/acme/game', [], null, 'public')
     const tabs = w.findComponent(PynRepoShell).props('tabs')!
     expect(tabs.map((t: { label: string }) => t.label)).toContain('Code')
-    expect(tabs.map((t: { label: string }) => t.label)).not.toContain('Settings')
     expect(w.text()).not.toContain('no role')
   })
 
@@ -247,22 +195,17 @@ describe('shell on repository and dashboard routes', () => {
     ['/acme/game/blob/locks', ''],
     ['/acme/game/locks', 'locks'],
     ['/acme/game/history', 'history'],
-    ['/acme/game/settings/rules', 'settings/rules'],
     ['/acme/game/edit/a.txt', ''],
-    ['/acme/game/settings/members', 'settings/members'],
   ])('maps %s to current "%s"', async (path, current) => {
     const { w } = await open(path, ['read', 'manage_users', 'edit_policy'])
     expect(w.findComponent(PynRepoShell).props('current')).toBe(current)
   })
 
   it('shows Settings only to those who can open it', async () => {
-    const labels = async (permissions: string[]) =>
-      (await open('/acme/game', permissions)).w
-        .findComponent(PynRepoShell)
-        .props('tabs')!
-        .map((t: { label: string }) => t.label)
-    expect(await labels(['read'])).not.toContain('Settings')
-    expect(await labels(['read', 'edit_policy'])).toContain('Settings')
+    const link = async (permissions: string[]) =>
+      (await open('/acme/game', permissions)).w.find('a[href^="/acme/game/settings"]').exists()
+    expect(await link(['read'])).toBe(false)
+    expect(await link(['read', 'edit_policy'])).toBe(true)
   })
 })
 

@@ -1,5 +1,10 @@
 import { flushPromises } from '@vue/test-utils'
-import { PynIssueForm, PynIssuePage, PynRepoShell } from '@avalon-initiative/pyn-common-ui'
+import {
+  PynIssueForm,
+  PynIssuePage,
+  PynRepoShell,
+  PynContextSidebar,
+} from '@avalon-initiative/pyn-common-ui'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toTimeline } from '../src/state/issue.state'
 import { repo as repoInfo } from './fixtures/landing-data'
@@ -105,15 +110,15 @@ async function open(path: string, options = {}) {
   return { ...app, calls }
 }
 
-const tabs = (w: Awaited<ReturnType<typeof open>>['w']) =>
-  w.findComponent(PynRepoShell).props('tabs') as { section: string; count?: number }[]
+const issuesLink = (w: Awaited<ReturnType<typeof open>>['w']) =>
+  w.findComponent(PynContextSidebar).find('a[href="/acme/game/issues"]')
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('issues', () => {
-  it('has a tab with the open count and lists the issues', async () => {
+  it('is in the sidebar with the open count and lists the issues', async () => {
     const { w } = await open('/acme/game/issues')
-    expect(tabs(w).find((t) => t.section === 'issues')?.count).toBe(1)
+    expect(issuesLink(w).find('[data-count]').text()).toBe('1')
     expect(w.findAll('[data-issue]')).toHaveLength(1)
     expect(w.text()).toContain('Drawbridge is grey')
   })
@@ -124,9 +129,9 @@ describe('issues', () => {
     expect(asked).toContain(`${BASE}/issues?label=bug&state=closed&limit=100`)
   })
 
-  it('hides the tab and explains on a server without issues', async () => {
+  it('hides the sidebar item and explains on a server without issues', async () => {
     const { w } = await open('/acme/game/issues', { old: true })
-    expect(tabs(w).map((t) => t.section)).not.toContain('issues')
+    expect(issuesLink(w).exists()).toBe(false)
     expect(w.text()).toContain('This server does not support issues.')
   })
 

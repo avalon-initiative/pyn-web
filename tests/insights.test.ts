@@ -1,4 +1,4 @@
-import { PynRepoInsights, PynRepoShell } from '@avalon-initiative/pyn-common-ui'
+import { PynRepoInsights, PynRepoShell, PynContextSidebar } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeRouter } from '../src/router'
@@ -65,19 +65,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('Insights tab', () => {
+describe('Insights page', () => {
   it('is a public route', () => {
     const route = makeRouter(createMemoryHistory()).resolve('/acme/game/insights')
     expect(route.name).toBe('insights')
     expect(route.meta.public).toBe(true)
   })
 
-  it('sits after History in the repository tabs', async () => {
+  it('is reached from the sidebar and shows no tabs', async () => {
     const { w } = await open()
-    const shell = w.findComponent(PynRepoShell)
-    const labels = shell.props('tabs')!.map((t: { label: string }) => t.label)
-    expect(labels.slice(-2)).toEqual(['History', 'Insights'])
-    expect(shell.props('current')).toBe('insights')
+    const sidebar = w.findComponent(PynContextSidebar)
+    expect(sidebar.find('a[aria-current="page"]').attributes('href')).toBe('/acme/game/insights')
+    expect(w.findComponent(PynRepoShell).props('tabs')).toBeUndefined()
   })
 
   it('wires the repository, summary, commits, and storage', async () => {

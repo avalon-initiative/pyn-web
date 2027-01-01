@@ -159,7 +159,10 @@ const hrefs = (w: VueWrapper) => w.findAll('a').map((a) => a.attributes('href') 
 describe('branch-aware links', () => {
   it('carry the chosen branch on tree rows, tabs and the history link', async () => {
     const { w } = await open('/acme/game?branch=feature')
-    const links = hrefs(w)
+    const links = w
+      .find('main')
+      .findAll('a')
+      .map((a) => a.attributes('href') ?? '')
     expect(links).toContain('/acme/game?branch=feature')
     expect(links).toContain('/acme/game/history?branch=feature')
     const rows = links.filter((h) => h.startsWith('/acme/game/blob/') || h.includes('/tree/'))
