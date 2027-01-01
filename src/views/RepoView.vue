@@ -5,7 +5,6 @@ import {
   PynOwnerFrozenNotice,
   PynSignInPrompt,
   orgPath,
-  repoShellTabs,
   PynViewError,
   PynViewSummary,
   PynViewAction,
@@ -53,7 +52,8 @@ import { summaryCache } from '../state/summary-cache.state'
 import { useRepoStar } from '../state/repo-star.state'
 import { useRepoWatch } from '../state/repo-watch.state'
 import { canFork, forkButton, forkLinks, forkOf } from '../state/repo-fork.state'
-import { withIssuesTab, withRepoTabs } from '../state/repo-tabs.state'
+import { codeTabs, isCodePage, repoSettingsSections } from '../state/nav.state'
+import { publishNav, repoNav } from '../state/nav-context.state'
 import { isRepoOwner, readerPermissions, sessionPermissions } from '../state/repo-access.state'
 import { isActing } from '../state/acting.state'
 import { lockHolders, railBranches } from '../state/repo-rail.state'
@@ -355,21 +355,31 @@ provide(repoKey, {
 })
 
 const tabs = computed(() =>
-  withIssuesTab(
-    withRepoTabs(
-      repoShellTabs(permissions.value, isRepoOwner(owner.value, user.value, org.value), {
-        serverAdmin: admin.value,
-        insights: true,
-      }),
-    ),
-    {
-      supported: issuesSupported.value,
-      open: openIssues.value,
-      label: t('issueViews.tab'),
-      countLabel: (count) => t('issueViews.openCount', { count }),
-    },
-  ),
+  isCodePage(route.path)
+    ? codeTabs(permissions.value, isRepoOwner(owner.value, user.value, org.value))
+    : undefined,
 )
+publishNav(repoNav, () => {
+  const r = repo.value
+  return r
+    ? {
+        owner: r.owner,
+        name: r.name,
+        avatarUrl: r.icon_url ?? ownerAvatar.value,
+        read: permissions.value.includes('read'),
+        issues: issuesSupported.value,
+        openIssues: openIssues.value,
+        settings: repoSettingsSections({
+          target: target.value,
+          permissions: permissions.value,
+          isOwner: isRepoOwner(owner.value, user.value, org.value),
+          serverAdmin: admin.value,
+          issues: issuesSupported.value,
+          labelsText: t('issueViews.labelsTab'),
+        }),
+      }
+    : null
+})
 const facts = computed<RepoFact[]>(() => {
   const r = repo.value
   if (!r) return []

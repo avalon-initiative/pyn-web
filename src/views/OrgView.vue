@@ -12,6 +12,7 @@ import { findOrg, getOrgProfile, getOwnerFreeze } from '../api/orgs'
 import { isActing } from '../state/acting.state'
 import { useAction } from '../state/action.state'
 import { orgKey, sessionKey } from '../state/context.state'
+import { orgNav, publishNav } from '../state/nav-context.state'
 import { mayReadFreeze, useOwnerFreeze } from '../state/freeze.state'
 import type { OrgInfo } from '@avalon-initiative/pyn-common-ui'
 import type { Schemas } from '../api/schema'
@@ -76,6 +77,11 @@ watch(
   { immediate: true },
 )
 
+publishNav(orgNav, () =>
+  org.value
+    ? { name: org.value.name, role: org.value.role, avatarUrl: profile.value?.avatar_url }
+    : null,
+)
 provide(orgKey, { name, org, frozen, reload: async () => void (await load()) })
 </script>
 

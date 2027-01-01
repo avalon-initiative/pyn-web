@@ -2,19 +2,6 @@ import type { OrgTab, RepoShellTab, RepoTab } from '@avalon-initiative/pyn-commo
 import { EDIT_POLICY } from './policy.state'
 import { MANAGE_ROLES } from './repo-access.state'
 
-/** Issues, shown only where the server has them, between Code and Pull requests. */
-export function withIssuesTab(
-  tabs: RepoShellTab[],
-  issues: { supported?: boolean; open?: number; label: string; countLabel: (n: number) => string },
-): RepoShellTab[] {
-  if (!issues.supported) return tabs
-  const tab: RepoShellTab = { section: 'issues', label: issues.label, icon: 'issue' }
-  if (issues.open)
-    Object.assign(tab, { count: issues.open, countLabel: issues.countLabel(issues.open) })
-  const at = tabs.findIndex((t) => t.section === '') + 1
-  return [...tabs.slice(0, at), tab, ...tabs.slice(at)]
-}
-
 /** Adds Pull requests after Code and Branches before History; both need only read access. */
 export function withRepoTabs(tabs: RepoShellTab[]): RepoShellTab[] {
   const out: RepoShellTab[] = []
