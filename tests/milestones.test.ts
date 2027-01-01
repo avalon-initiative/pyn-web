@@ -278,3 +278,85 @@ describe('milestones', () => {
     }
   })
 })
+
+/** An organization `acme` with one milestone; `held` is the issue's organization milestone. */
+function stubOrg({ role = 'owner', issues = [] as unknown[] } = {}) {
+  const calls: Call[] = []
+  const held = { id: 9, scope: 'organization', number: 1, title: 'Org release' }
+  stubFetch((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    calls.push({ url, method, body: undefined })
+    const [path] = url.split('?')
+    if (path === '/v1/session')
+      return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
+    if (path === '/v1/setup') return json({ initialised: true })
+    if (path === '/v1/me') return json({ user: 'bob', admin: false })
+    if (path === '/v1/server') return json({ version: '0', revision: 'x' })
+    if (path === '/v1/owners/acme') return json({ kind: 'org', name: 'acme' })
+    if (path === '/v1/orgs/acme')
+      return json({ id: 'o', name: 'acme', role, created_at: first.created_at })
+    if (path === '/v1/orgs/acme/milestones')
+      return json({ milestones: [first], next_after: null, total: 1 })
+    if (path === '/v1/orgs/acme/milestones/1') return json(first)
+    if (path === '/v1/orgs/acme/milestones/1/issues')
+      return json({ issues, next_after: null, total: issues.length })
+    if (path === BASE) return json({ ...repoInfo, owner: 'acme', name: 'game' })
+    if (path === `${BASE}/me`) return json({ permissions: ['read', 'checkin'] })
+    if (path === `${BASE}/issues/4`) return json({ ...issue, milestone: held })
+    if (path === `${BASE}/issues`)
+      return json({ issues: [{ ...issue, milestone: held }], next_before: null, total: 1 })
+    if (path.endsWith('/comments')) return json({ comments: [], next_after: null })
+    if (path.endsWith('/events')) return json({ events: [], next_after: null })
+    if (path === `${BASE}/labels`) return json([])
+    if (path === `${BASE}/milestones`)
+      return json({ milestones: [first], next_after: null, total: 1 })
+    return json({ code: 'not_found', message: 'x' }, 404)
+  })
+  return calls
+}
+
+async function openOrg(path: string, options = {}) {
+  const calls = stubOrg(options)
+  const app = await mountApp(path)
+  await flushPromises()
+  return { ...app, calls }
+}
+
+describe('organization milestones', () => {
+  it('lets an owner manage them, with links to the organization pages', async () => {
+    const { w } = await openOrg('/acme/-/milestones')
+    const list = w.findComponent(PynMilestoneList)
+    expect(list.props('canEdit')).toBe(true)
+    expect(list.props('milestones')[0].href).toBe('/acme/-/milestones/1')
+  })
+
+  it('offers a member no management', async () => {
+    const { w } = await openOrg('/acme/-/milestones', { role: 'member' })
+    expect(w.findComponent(PynMilestoneList).props('canEdit')).toBe(false)
+  })
+
+  it('shows the issues of a milestone across repositories', async () => {
+    const other = { owner: 'acme', name: 'tools', issue }
+    const { w } = await openOrg('/acme/-/milestones/1', { issues: [other] })
+    expect(w.findComponent(PynMilestoneHeader).exists()).toBe(true)
+    expect(w.text()).toContain('acme/tools')
+  })
+
+  it('says when the viewer sees no issue in it', async () => {
+    const { w } = await openOrg('/acme/-/milestones/1')
+    expect(w.text()).toContain('This milestone has no issues that you can see.')
+  })
+
+  it('never takes an organization milestone for the repository one of the same number', async () => {
+    const { w, calls } = await openOrg('/acme/game/issues/4')
+    const page = w.findComponent(PynIssuePage)
+    expect(page.props('issue').milestone?.href).toBe('/acme/-/milestones/1')
+    expect(page.props('canMilestone')).toBe(false)
+    expect(calls.some((c) => c.url.includes(`${BASE}/milestones/1`))).toBe(false)
+  })
+
+  it('leaves it off the repository list, whose filter is the repository milestone', async () => {
+    const { w } = await openOrg('/acme/game/issues')
+    expect(w.findComponent(PynIssueList).props('issues')[0].milestone).toBeNull()
+  })
+})

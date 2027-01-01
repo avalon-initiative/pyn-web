@@ -103,7 +103,13 @@ async function load() {
     for (let i = 0; i < MAX_PAGES; i++) {
       const res = await listIssues(repo, { ...filter, state, before, limit: 100 })
       if (i === 0) count = res.total
-      out.push(...res.issues.map((x) => toIssueSummary(x, repo)))
+      // The list filters milestones by number, which would pick the repository's for an organization's.
+      out.push(
+        ...res.issues.map((x) => {
+          const row = toIssueSummary(x, repo)
+          return x.milestone?.scope === 'organization' ? { ...row, milestone: null } : row
+        }),
+      )
       more = res.next_before != null
       if (!more) break
       before = res.next_before!

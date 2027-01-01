@@ -30,6 +30,14 @@ counts only the issues you can see. On a server without milestones these control
 
 A milestone's own page shows its due date and progress; there too it is edited, closed and reopened.
 
+### Organization milestones
+
+An organization has milestones of its own, shared by its repositories: **Milestones** in the organization's sidebar.
+Owners create, edit, close, reopen and delete them; members see them all, and anyone else signed in those that hold an
+issue they can read. A milestone's page lists its issues across repositories, open and closed, and its progress counts
+only the issues you can see. An issue in one links to it from its page. Putting an issue in an organization milestone
+is not offered in the web app yet.
+
 ## Opening and discussing
 
 **New issue** asks for a title, a type and a description (Markdown). On a public repository anyone signed in may open

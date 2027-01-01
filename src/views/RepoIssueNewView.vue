@@ -9,7 +9,7 @@ import type { Milestone, NewIssue } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createIssue } from '../api/issues'
-import { allMilestones, setIssueMilestone } from '../api/milestones'
+import { allMilestones, repoMilestones, setIssueMilestone } from '../api/milestones'
 import { useAction } from '../state/action.state'
 import { repoKey } from '../state/context.state'
 import { describeError } from '../state/error.state'
@@ -46,7 +46,7 @@ watch(
     try {
       const open = await allMilestones(to, 'open')
       if (to !== target.value) return
-      milestones.value = open.map((m) => toMilestone(m, to))
+      milestones.value = open.map((m) => toMilestone(m, repoMilestones(to).href))
       const asked = Number(route.query.milestone)
       if (open.some((m) => m.number === asked)) milestone.value = asked
     } catch {

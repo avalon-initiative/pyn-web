@@ -1919,6 +1919,67 @@ export interface paths {
     patch: operations['set_member_role']
     trace?: never
   }
+  '/v1/orgs/{org}/milestones': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List an organization's milestones
+     * @description By due date, the undated last. Members read every milestone; anyone else those holding an issue they can read. The
+     *     counts hold the issues the caller can read, across the organization's repositories.
+     */
+    get: operations['list_org_milestones']
+    put?: never
+    /** Create an organization milestone */
+    post: operations['create_org_milestone']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/milestones/{milestone}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** One organization milestone */
+    get: operations['get_org_milestone']
+    put?: never
+    post?: never
+    /** Delete an organization milestone */
+    delete: operations['delete_org_milestone']
+    options?: never
+    head?: never
+    /** Edit, close or reopen an organization milestone */
+    patch: operations['update_org_milestone']
+    trace?: never
+  }
+  '/v1/orgs/{org}/milestones/{milestone}/issues': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The issues of an organization milestone
+     * @description Those the caller can read, across the organization's repositories, newest first.
+     */
+    get: operations['org_milestone_issues']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/orgs/{org}/profile': {
     parameters: {
       query?: never
@@ -3175,6 +3236,26 @@ export interface paths {
      * @description An issue is in one milestone at most: this moves it out of any other.
      */
     put: operations['set_issue_milestone']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues/{number}/organization-milestone/{milestone}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Put an issue in a milestone of the repository's organization
+     * @description An issue is in one milestone at most: this moves it out of any other.
+     */
+    put: operations['set_issue_org_milestone']
     post?: never
     delete?: never
     options?: never
@@ -15614,6 +15695,330 @@ export interface operations {
       }
     }
   }
+  list_org_milestones: {
+    parameters: {
+      query?: {
+        /** @description open (the default), closed or all */
+        state?: string
+        /** @description the `next_after` of the previous page */
+        after?: string
+        /** @description 1 to 100, default 30 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MilestonePage']
+        }
+      }
+      /** @description invalid_request for an unknown state or cursor */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  create_org_milestone: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateMilestone']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Milestone']
+        }
+      }
+      /** @description invalid_request: bad title, description or date, or 1000 milestones already */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner, or a token without the organization's issues grant for every repository */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description milestone_exists */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  get_org_milestone: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the milestone's number */
+        milestone: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Milestone']
+        }
+      }
+      /** @description org_not_found, or milestone_not_found, also for one the caller may not read */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  delete_org_milestone: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the milestone's number */
+        milestone: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description its issues stay, in no milestone, each with a `demilestoned` event */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description not_org_owner, or a token without the organization's issues grant for every repository */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found or milestone_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  update_org_milestone: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the milestone's number */
+        milestone: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateMilestone']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Milestone']
+        }
+      }
+      /** @description invalid_request: bad title, description or date */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner, or a token without the organization's issues grant for every repository */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found or milestone_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description milestone_exists */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  org_milestone_issues: {
+    parameters: {
+      query?: {
+        /** @description open or closed; both if omitted */
+        state?: string
+        /** @description the `next_after` of the previous page */
+        after?: string
+        /** @description 1 to 100, default 30 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the milestone's number */
+        milestone: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description newest first; `total` counts every page */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MyIssuePage']
+        }
+      }
+      /** @description invalid_request for an unknown state or cursor */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found or milestone_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   get_org_profile: {
     parameters: {
       query?: never
@@ -20612,6 +21017,61 @@ export interface operations {
         }
       }
       /** @description issue_not_found or milestone_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  set_issue_org_milestone: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+        /** @description the organization milestone's number */
+        milestone: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found or milestone_not_found, also where no organization owns the repository */
       404: {
         headers: {
           [name: string]: unknown

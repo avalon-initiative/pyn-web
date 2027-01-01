@@ -76,6 +76,8 @@ const table: [string, string, ...(string | undefined)[]][] = [
   ['/acme/-/settings/webhooks', 'org-settings-webhooks', 'Home', 'acme', 'Settings', 'Webhooks'],
   ['/acme/-/settings/usage', 'org-settings-usage', 'Home', 'acme', 'Settings', 'Usage'],
   ['/acme/-/settings/audit', 'org-settings-audit', 'Home', 'acme', 'Settings', 'Audit log'],
+  ['/acme/-/milestones', 'org-milestones', 'Home', 'acme', 'Milestones'],
+  ['/acme/-/milestones/2', 'org-milestone', 'Home', 'acme', 'Milestones', '#2'],
   // Repository pages have no trail: the shell shows the owner / repo title.
   ['/alice/game', 'files'],
   ['/alice/game/tree/src/lib', 'tree'],

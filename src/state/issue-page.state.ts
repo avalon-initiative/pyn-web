@@ -114,13 +114,16 @@ export function useIssuePage(opts: {
     ])
   }
 
-  // The open ones and the issue's own, which may be closed.
-  async function readMilestones(t: RepoRef, own?: number) {
+  // The open ones and the issue's own, which may be closed. None for an organization's milestone:
+  // the sidebar tells them apart by number only.
+  async function readMilestones(t: RepoRef, held: Server['milestone']) {
+    if (held?.scope === 'organization') return null
+    const own = held?.number
     try {
       const open = await milestoneApi.allMilestones(t, 'open')
       if (own !== undefined && !open.some((m) => m.number === own))
         open.push(await milestoneApi.getMilestone(t, own))
-      return open.map((m) => toMilestone(m, t))
+      return open.map((m) => toMilestone(m, milestoneApi.repoMilestones(t).href))
     } catch {
       return null
     }
@@ -139,7 +142,7 @@ export function useIssuePage(opts: {
       comments.value = said
       events.value = happened
       labels.value = repoLabels.map(toLabel)
-      const read = await readMilestones(t, found.milestone?.number)
+      const read = await readMilestones(t, found.milestone)
       if (current()) milestones.value = read
     })
 
@@ -147,7 +150,7 @@ export function useIssuePage(opts: {
   async function refresh(current: () => boolean) {
     const [t, n] = [target.value, number.value]
     const [found, [said, happened]] = await Promise.all([api.getIssue(t, n), readTimeline(t, n)])
-    const read = await readMilestones(t, found.milestone?.number)
+    const read = await readMilestones(t, found.milestone)
     if (!current()) return
     server.value = found
     comments.value = said

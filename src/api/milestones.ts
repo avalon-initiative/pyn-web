@@ -1,7 +1,9 @@
+import { orgPath, repoPath } from '@avalon-initiative/pyn-common-ui'
 import type { RepoRef } from '@avalon-initiative/pyn-common-ui'
 import { call, api } from './http'
 import { everyPage } from './paging'
 import type { Schemas } from './schema'
+import type { MilestoneSource } from '../types/milestone.types'
 
 type Wire = Schemas
 type State = Wire['IssueState']
@@ -50,3 +52,44 @@ export const clearIssueMilestone = (r: RepoRef, number: number) =>
       params: { path: { ...r, number } },
     }),
   )
+
+const inOrg = (org: string, milestone: number) => ({ params: { path: { org, milestone } } })
+
+export const listOrgMilestones = (org: string, state: State, after?: string, limit?: number) =>
+  call<Wire['MilestonePage']>(
+    api.GET('/v1/orgs/{org}/milestones', {
+      params: { path: { org }, query: { state, after, limit } },
+    }),
+  )
+
+export const listOrgMilestoneIssues = (org: string, milestone: number, after?: string) =>
+  call<Wire['MyIssuePage']>(
+    api.GET('/v1/orgs/{org}/milestones/{milestone}/issues', {
+      params: { path: { org, milestone }, query: { after } },
+    }),
+  )
+
+export const repoMilestones = (r: RepoRef): MilestoneSource => ({
+  href: (n) => repoPath(r, `milestones/${n}`),
+  list: (state, after, limit) => listMilestones(r, state, after, limit),
+  get: (n) => getMilestone(r, n),
+  create: (body) => createMilestone(r, body),
+  update: (n, body) => updateMilestone(r, n, body),
+  remove: (n) => deleteMilestone(r, n),
+})
+
+export const orgMilestones = (org: string): MilestoneSource => ({
+  href: (n) => orgPath(org, `milestones/${n}`),
+  list: (state, after, limit) => listOrgMilestones(org, state, after, limit),
+  get: (n) =>
+    call<Wire['Milestone']>(api.GET('/v1/orgs/{org}/milestones/{milestone}', inOrg(org, n))),
+  create: (body) =>
+    call<Wire['Milestone']>(
+      api.POST('/v1/orgs/{org}/milestones', { params: { path: { org } }, body }),
+    ),
+  update: (n, body) =>
+    call<Wire['Milestone']>(
+      api.PATCH('/v1/orgs/{org}/milestones/{milestone}', { ...inOrg(org, n), body }),
+    ),
+  remove: (n) => call<void>(api.DELETE('/v1/orgs/{org}/milestones/{milestone}', inOrg(org, n))),
+})

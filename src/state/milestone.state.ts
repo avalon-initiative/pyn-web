@@ -1,13 +1,16 @@
-import { repoPath } from '@avalon-initiative/pyn-common-ui'
+import { orgPath, repoPath } from '@avalon-initiative/pyn-common-ui'
 import type { Milestone, NewMilestone, RepoRef } from '@avalon-initiative/pyn-common-ui'
 import type { Schemas } from '../api/schema'
 
 type Wire = Schemas
 
-export const milestoneHref = (target: RepoRef, number: number) =>
-  repoPath(target, `milestones/${number}`)
+/** An organization's milestone is numbered apart from the repository's and has its own page. */
+export const milestoneHref = (target: RepoRef, m: { number: number; scope?: string }) =>
+  m.scope === 'organization'
+    ? orgPath(target.owner, `milestones/${m.number}`)
+    : repoPath(target, `milestones/${m.number}`)
 
-export const toMilestone = (m: Wire['Milestone'], target: RepoRef): Milestone => ({
+export const toMilestone = (m: Wire['Milestone'], href: (number: number) => string): Milestone => ({
   number: m.number,
   title: m.title,
   description: m.description,
@@ -15,7 +18,7 @@ export const toMilestone = (m: Wire['Milestone'], target: RepoRef): Milestone =>
   dueOn: m.due_on,
   openCount: m.open_issues,
   closedCount: m.closed_issues,
-  href: milestoneHref(target, m.number),
+  href: href(m.number),
 })
 
 export const milestoneBody = (m: NewMilestone) => ({

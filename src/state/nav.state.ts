@@ -305,6 +305,9 @@ export function orgGroups(t: Translate, org: OrgNav): NavGroup[] {
       items: [
         later('issues', t('appNav.issues'), 'issue'),
         later('boards', t('appNav.boards'), 'board'),
+        ...(org.milestones
+          ? [item('milestones', t('appNav.milestones'), 'milestones', 'milestone')]
+          : []),
       ],
     },
   ]

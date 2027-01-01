@@ -8,6 +8,7 @@ import {
 import NotFoundView from './NotFoundView.vue'
 import { computed, inject, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { listOrgMilestones } from '../api/milestones'
 import { findOrg, getOrgProfile, getOwnerFreeze } from '../api/orgs'
 import { isActing } from '../state/acting.state'
 import { useAction } from '../state/action.state'
@@ -37,6 +38,7 @@ const canReadFreeze = computed(
 )
 const { freeze, frozen } = useOwnerFreeze(name, getOwnerFreeze, canReadFreeze)
 const profile = ref<Schemas['OrgProfile'] | null>(null)
+const milestones = ref(false)
 const userPage = computed(() =>
   ['owner', 'owner-repositories', 'owner-stars', 'owner-usage'].includes(String(route.name)),
 )
@@ -57,10 +59,21 @@ async function load() {
       if (asked !== name.value) return
       org.value = found
       profile.value = decor
+      if (found) void loadMilestoneSupport(asked)
     } catch (e) {
       if (asked === name.value) throw e
     }
   })
+}
+
+// An older server has no organization milestones and answers 404.
+async function loadMilestoneSupport(asked: string) {
+  try {
+    await listOrgMilestones(asked, 'open', undefined, 1)
+    if (asked === name.value) milestones.value = true
+  } catch {
+    // Without them the sidebar offers none.
+  }
 }
 
 watch(
@@ -68,6 +81,7 @@ watch(
   async () => {
     org.value = null
     profile.value = null
+    milestones.value = false
     error.value = ''
     loaded.value = false
     const asked = name.value
@@ -79,7 +93,12 @@ watch(
 
 publishNav(orgNav, () =>
   org.value
-    ? { name: org.value.name, role: org.value.role, avatarUrl: profile.value?.avatar_url }
+    ? {
+        name: org.value.name,
+        role: org.value.role,
+        avatarUrl: profile.value?.avatar_url,
+        milestones: milestones.value,
+      }
     : null,
 )
 provide(orgKey, { name, org, frozen, reload: async () => void (await load()) })

@@ -1,5 +1,7 @@
 {
   "title": "Milestones",
   "all": "All milestones",
+  "issues": "Milestone issues",
+  "noIssues": "This milestone has no issues that you can see.",
   "unsupported": "This server does not support milestones. An administrator can upgrade it to use them."
 }
