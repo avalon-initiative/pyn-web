@@ -2,6 +2,8 @@
   "title": "Milestones",
   "all": "All milestones",
   "issues": "Milestone issues",
-  "noIssues": "This milestone has no issues that you can see.",
+  "noOpenIssues": "This milestone has no open issues that you can see.",
+  "noClosedIssues": "This milestone has no closed issues that you can see.",
+  "orgEmptyDescription": "Milestones of this organization show up here.",
   "unsupported": "This server does not support milestones. An administrator can upgrade it to use them."
 }

@@ -35,8 +35,8 @@ A milestone's own page shows its due date and progress; there too it is edited, 
 An organization has milestones of its own, shared by its repositories: **Milestones** in the organization's sidebar.
 Owners create, edit, close, reopen and delete them; members see them all, and anyone else signed in those that hold an
 issue they can read. A milestone's page lists its issues across repositories, open and closed, and its progress counts
-only the issues you can see. An issue in one links to it from its page. Putting an issue in an organization milestone
-is not offered in the web app yet.
+only the issues you can see. In a repository of the organization, people who can check in put an issue in one on the
+issue's page or when opening it, beside the repository's milestones, and the issue list filters by it.
 
 ## Opening and discussing
 

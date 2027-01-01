@@ -283,9 +283,11 @@ describe('milestones', () => {
 function stubOrg({ role = 'owner', issues = [] as unknown[] } = {}) {
   const calls: Call[] = []
   const held = { id: 9, scope: 'organization', number: 1, title: 'Org release' }
+  const shared = { ...first, scope: 'organization', title: 'Org release' }
   stubFetch((url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
-    calls.push({ url, method, body: undefined })
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
+    calls.push({ url, method, body })
     const [path] = url.split('?')
     if (path === '/v1/session')
       return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
@@ -296,13 +298,16 @@ function stubOrg({ role = 'owner', issues = [] as unknown[] } = {}) {
     if (path === '/v1/orgs/acme')
       return json({ id: 'o', name: 'acme', role, created_at: first.created_at })
     if (path === '/v1/orgs/acme/milestones')
-      return json({ milestones: [first], next_after: null, total: 1 })
-    if (path === '/v1/orgs/acme/milestones/1') return json(first)
+      return json({ milestones: [shared], next_after: null, total: 1 })
+    if (path === '/v1/orgs/acme/milestones/1') return json(shared)
     if (path === '/v1/orgs/acme/milestones/1/issues')
       return json({ issues, next_after: null, total: issues.length })
     if (path === BASE) return json({ ...repoInfo, owner: 'acme', name: 'game' })
     if (path === `${BASE}/me`) return json({ permissions: ['read', 'checkin'] })
     if (path === `${BASE}/issues/4`) return json({ ...issue, milestone: held })
+    if (path === `${BASE}/issues` && method === 'POST') return json({ ...issue, number: 4 })
+    if (path.startsWith(`${BASE}/issues/4/organization-milestone/`))
+      return json({ ...issue, milestone: held })
     if (path === `${BASE}/issues`)
       return json({ issues: [{ ...issue, milestone: held }], next_before: null, total: 1 })
     if (path.endsWith('/comments')) return json({ comments: [], next_after: null })
@@ -342,21 +347,66 @@ describe('organization milestones', () => {
     expect(w.text()).toContain('acme/tools')
   })
 
-  it('says when the viewer sees no issue in it', async () => {
-    const { w } = await openOrg('/acme/-/milestones/1')
-    expect(w.text()).toContain('This milestone has no issues that you can see.')
+  it('says which state of issues the viewer sees none of, and switches between them', async () => {
+    const { w, router, calls } = await openOrg('/acme/-/milestones/1')
+    expect(w.text()).toContain('This milestone has no open issues that you can see.')
+    await w.find('[data-status-tab="closed"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.state).toBe('closed')
+    expect(calls.map((c) => c.url)).toContain('/v1/orgs/acme/milestones/1/issues?state=closed')
+    expect(w.text()).toContain('This milestone has no closed issues that you can see.')
   })
 
   it('never takes an organization milestone for the repository one of the same number', async () => {
     const { w, calls } = await openOrg('/acme/game/issues/4')
     const page = w.findComponent(PynIssuePage)
     expect(page.props('issue').milestone?.href).toBe('/acme/-/milestones/1')
-    expect(page.props('canMilestone')).toBe(false)
     expect(calls.some((c) => c.url.includes(`${BASE}/milestones/1`))).toBe(false)
   })
 
-  it('leaves it off the repository list, whose filter is the repository milestone', async () => {
-    const { w } = await openOrg('/acme/game/issues')
-    expect(w.findComponent(PynIssueList).props('issues')[0].milestone).toBeNull()
+  it('puts an issue in an organization milestone or a repository one', async () => {
+    const { w, calls } = await openOrg('/acme/game/issues/4')
+    const page = w.findComponent(PynIssuePage)
+    page.vm.$emit('setMilestone', 1, 'organization')
+    await flushPromises()
+    page.vm.$emit('setMilestone', 1)
+    await flushPromises()
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.url)).toEqual([
+      `${BASE}/issues/4/organization-milestone/1`,
+      `${BASE}/issues/4/milestone/1`,
+    ])
+  })
+
+  it('opens an issue in an organization milestone', async () => {
+    const { w, calls } = await openOrg('/acme/game/issues/new')
+    const form = w.findComponent(PynIssueForm)
+    form.vm.$emit('submit', {
+      title: 'Moat',
+      body: '',
+      milestone: 1,
+      milestoneScope: 'organization',
+    })
+    await flushPromises()
+    expect(calls.map((c) => [c.method, c.url])).toContainEqual([
+      'PUT',
+      `${BASE}/issues/4/organization-milestone/1`,
+    ])
+  })
+
+  it('filters the repository list by an organization milestone, apart from its own', async () => {
+    const { w, router, calls } = await openOrg('/acme/game/issues')
+    const list = w.findComponent(PynIssueList)
+    expect(list.props('issues')[0].milestone?.href).toBe('/acme/-/milestones/1')
+    list.vm.$emit('selectMilestone', 1, 'organization')
+    await flushPromises()
+    expect(router.currentRoute.value.query.milestone).toBe('organization:1')
+    expect(list.props('selectedMilestone')).toBe(1)
+    expect(list.props('selectedMilestoneScope')).toBe('organization')
+    expect(calls.map((c) => c.url)).toContain(
+      `${BASE}/issues?milestone=organization%3A1&state=open&limit=100`,
+    )
+    list.vm.$emit('selectMilestone', 1)
+    await flushPromises()
+    expect(calls.map((c) => c.url)).toContain(`${BASE}/issues?milestone=1&state=open&limit=100`)
   })
 })

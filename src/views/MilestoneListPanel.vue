@@ -15,7 +15,12 @@ import { useUnloadGuard } from '../state/unload-guard.state'
 import type { MilestoneSource } from '../types/milestone.types'
 
 // The source is a new object when the page moves to another repository or organization.
-const props = defineProps<{ source: MilestoneSource; canEdit: boolean }>()
+const props = defineProps<{
+  source: MilestoneSource
+  canEdit: boolean
+  /** Text under an empty list; the library's speaks of a repository. */
+  emptyDescription?: string
+}>()
 
 const { t } = useT()
 const me = inject(sessionKey)!.user
@@ -145,6 +150,7 @@ watch(
       :counts="totals"
       :status="status"
       :can-edit="canEdit"
+      :empty-description="emptyDescription"
       :loading="!list.loaded.value && !list.error.value"
       :error="list.loaded.value ? undefined : list.error.value || undefined"
       :has-more="list.next.value !== null"

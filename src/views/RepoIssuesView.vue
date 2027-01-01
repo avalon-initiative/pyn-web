@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   ISSUE_TYPES,
+  milestoneKey,
   PynIssueList,
   PynViewAction,
   PynViewHeader,
@@ -13,15 +14,17 @@ import type {
   IssueState,
   IssueSummary,
   MilestoneRef,
+  MilestoneScope,
 } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listIssues, listLabels } from '../api/issues'
-import { allMilestones } from '../api/milestones'
+import { issueMilestones } from '../api/milestones'
 import { useAction } from '../state/action.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { useT } from '../state/i18n.state'
 import { searchIssues, toIssueSummary, toLabel } from '../state/issue.state'
+import { milestoneHref, toMilestone } from '../state/milestone.state'
 
 // Set on a milestone's own page and the Epics page, which show only those issues.
 const props = defineProps<{ fixedMilestone?: number; fixedType?: string }>()
@@ -40,12 +43,20 @@ const queryText = (v: unknown) => (typeof v === 'string' ? v : '')
 const status = computed<IssueState>(() => (route.query.state === 'closed' ? 'closed' : 'open'))
 const labelName = computed(() => queryText(route.query.label))
 const type = computed(() => props.fixedType ?? (queryText(route.query.type) || null))
-const selectedMilestone = computed(() => {
+// The address holds the library's key: a number, `organization:<number>` or `none`.
+const milestoneQuery = computed(() => {
   const v = queryText(route.query.milestone)
-  if (props.fixedMilestone !== undefined || !v) return null
-  if (v === 'none') return v
-  return /^\d+$/.test(v) ? Number(v) : null
+  if (props.fixedMilestone !== undefined) return ''
+  return /^((organization:)?\d+|none)$/.test(v) ? v : ''
 })
+const selectedMilestone = computed(() => {
+  const v = milestoneQuery.value
+  if (!v) return null
+  return v === 'none' ? v : Number(v.split(':').pop())
+})
+const selectedMilestoneScope = computed<MilestoneScope | undefined>(() =>
+  milestoneQuery.value.startsWith('organization:') ? 'organization' : undefined,
+)
 // Null without milestones: an older server, or they could not be read.
 const milestones = ref<MilestoneRef[] | null>(null)
 const query = ref(queryText(route.query.q))
@@ -86,11 +97,11 @@ let seq = 0
 async function load() {
   const mine = ++seq
   const repo = target.value
-  const only = props.fixedMilestone ?? selectedMilestone.value
+  const only = props.fixedMilestone?.toString() ?? milestoneQuery.value
   const filter = {
     label: labelName.value || undefined,
     type: type.value ?? undefined,
-    milestone: only === null ? undefined : String(only),
+    milestone: only || undefined,
   }
   const state = status.value
   loading.value = true
@@ -103,13 +114,7 @@ async function load() {
     for (let i = 0; i < MAX_PAGES; i++) {
       const res = await listIssues(repo, { ...filter, state, before, limit: 100 })
       if (i === 0) count = res.total
-      // The list filters milestones by number, which would pick the repository's for an organization's.
-      out.push(
-        ...res.issues.map((x) => {
-          const row = toIssueSummary(x, repo)
-          return x.milestone?.scope === 'organization' ? { ...row, milestone: null } : row
-        }),
-      )
+      out.push(...res.issues.map((x) => toIssueSummary(x, repo)))
       more = res.next_before != null
       if (!more) break
       before = res.next_before!
@@ -155,10 +160,13 @@ async function loadMilestones() {
   if (props.fixedMilestone !== undefined) return
   try {
     const [open, closed] = await Promise.all([
-      allMilestones(repo, 'open'),
-      allMilestones(repo, 'closed'),
+      issueMilestones(repo, 'open'),
+      issueMilestones(repo, 'closed'),
     ])
-    if (repo === target.value) milestones.value = [...open, ...closed]
+    if (repo === target.value)
+      milestones.value = [...open, ...closed].map((m) =>
+        toMilestone(m, () => milestoneHref(repo, m)),
+      )
   } catch {
     // Without them there is no milestone filter or link.
   }
@@ -169,8 +177,8 @@ const go = (change: Record<string, string | undefined>) =>
 const setStatus = (s: IssueState) => go({ state: s === 'open' ? undefined : s })
 const setLabel = (id: number | null) => go({ label: labels.value.find((l) => l.id === id)?.name })
 const setType = (v: string | null) => go({ type: v ?? undefined })
-const setMilestone = (v: number | 'none' | null) =>
-  go({ milestone: v === null ? undefined : String(v) })
+const setMilestone = (v: number | 'none' | null, scope?: MilestoneScope) =>
+  go({ milestone: typeof v === 'number' ? milestoneKey(v, scope) : (v ?? undefined) })
 
 watch(query, (q) => {
   page.value = 1
@@ -189,7 +197,7 @@ watch(
   { immediate: true },
 )
 watch(
-  [target, status, labelName, type, selectedMilestone, () => props.fixedMilestone],
+  [target, status, labelName, type, milestoneQuery, () => props.fixedMilestone],
   () => {
     page.value = 1
     total.value = 0
@@ -231,6 +239,7 @@ watch(
       :types="fixedType ? undefined : ISSUE_TYPES"
       :milestones="milestones ?? undefined"
       :selected-milestone="selectedMilestone"
+      :selected-milestone-scope="selectedMilestoneScope"
       :selected-type="type"
       :filtered="filtered"
       :page="page"

@@ -5,11 +5,11 @@ import {
   PynViewSummary,
   repoPath,
 } from '@avalon-initiative/pyn-common-ui'
-import type { Milestone, NewIssue } from '@avalon-initiative/pyn-common-ui'
+import type { Milestone, MilestoneScope, NewIssue } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createIssue } from '../api/issues'
-import { allMilestones, repoMilestones, setIssueMilestone } from '../api/milestones'
+import { issueMilestones, setIssueMilestone } from '../api/milestones'
 import { useAction } from '../state/action.state'
 import { repoKey } from '../state/context.state'
 import { describeError } from '../state/error.state'
@@ -17,7 +17,7 @@ import { canWrite } from '../state/freeze.state'
 import { useT } from '../state/i18n.state'
 import { issueKey, leaveNotice } from '../state/issue-notice.state'
 import { useLeaveGuard } from '../state/leave-guard.state'
-import { toMilestone } from '../state/milestone.state'
+import { milestoneHref, toMilestone } from '../state/milestone.state'
 import { hasRole } from '../state/repo-access.state'
 
 const { t } = useT()
@@ -36,19 +36,23 @@ const member = computed(() => hasRole(permissions.value, repo.value?.visibility)
 const triage = computed(() => canWrite(permissions.value.includes('checkin'), frozen.value))
 const milestones = ref<Milestone[]>([])
 const milestone = ref<number | null>(null)
+const milestoneScope = ref<MilestoneScope>()
 watch(
   [() => target.value.owner, () => target.value.name, triage],
   async () => {
     const to = target.value
     milestones.value = []
     milestone.value = null
+    milestoneScope.value = undefined
     if (!triage.value) return
     try {
-      const open = await allMilestones(to, 'open')
+      const open = await issueMilestones(to, 'open')
       if (to !== target.value) return
-      milestones.value = open.map((m) => toMilestone(m, repoMilestones(to).href))
+      milestones.value = open.map((m) => toMilestone(m, () => milestoneHref(to, m)))
       const asked = Number(route.query.milestone)
-      if (open.some((m) => m.number === asked)) milestone.value = asked
+      // A milestone's page asks for a repository one.
+      if (open.some((m) => m.number === asked && m.scope !== 'organization'))
+        milestone.value = asked
     } catch {
       // Without them no milestone is offered.
     }
@@ -71,7 +75,7 @@ function submit(issue: NewIssue) {
     guard.settle()
     if (issue.milestone !== undefined) {
       try {
-        await setIssueMilestone(to, made.number, issue.milestone)
+        await setIssueMilestone(to, made.number, issue.milestone, issue.milestoneScope)
       } catch (e) {
         // The issue exists: going to it, not staying, keeps a retry from opening another.
         leaveNotice(
@@ -96,6 +100,7 @@ function submit(issue: NewIssue) {
     v-model:body="body"
     v-model:type="type"
     v-model:milestone="milestone"
+    v-model:milestone-scope="milestoneScope"
     :can-set-internal="member"
     :milestones="milestones"
     :busy="create.busy.value"

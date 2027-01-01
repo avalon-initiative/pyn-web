@@ -12,6 +12,7 @@ export const milestoneHref = (target: RepoRef, m: { number: number; scope?: stri
 
 export const toMilestone = (m: Wire['Milestone'], href: (number: number) => string): Milestone => ({
   number: m.number,
+  ...(m.scope === 'organization' && { scope: 'organization' as const }),
   title: m.title,
   description: m.description,
   state: m.state,
