@@ -41,9 +41,7 @@ export const toIssueSummary = (i: Wire['IssueSummary'], target: RepoRef): IssueS
   labels: i.labels.map(toLabel),
   author: i.author,
   assignees: i.assignees,
-  milestone: i.milestone
-    ? { ...i.milestone, href: milestoneHref(target, i.milestone.number) }
-    : null,
+  milestone: i.milestone ? { ...i.milestone, href: milestoneHref(target, i.milestone) } : null,
   commentCount: i.comments,
   createdAt: i.created_at,
   updatedAt: i.updated_at,

@@ -1,11 +1,13 @@
 import { computed, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
+import { milestoneKey } from '@avalon-initiative/pyn-common-ui'
 import type {
   Issue,
   IssueLabel,
   IssueStateReason,
   IssueTimelineEntry,
   Milestone,
+  MilestoneScope,
   RepoRef,
 } from '@avalon-initiative/pyn-common-ui'
 import * as api from '../api/issues'
@@ -15,7 +17,7 @@ import type { Schemas } from '../api/schema'
 import { useAction } from './action.state'
 import { issueKey, takeNotice } from './issue-notice.state'
 import { allPages, commentId, toIssue, toLabel, toTimeline } from './issue.state'
-import { toMilestone } from './milestone.state'
+import { milestoneHref, toMilestone } from './milestone.state'
 import { refreshWorkCounts } from './my-work.state'
 
 type Server = Schemas['Issue']
@@ -115,12 +117,18 @@ export function useIssuePage(opts: {
   }
 
   // The open ones and the issue's own, which may be closed.
-  async function readMilestones(t: RepoRef, own?: number) {
+  async function readMilestones(t: RepoRef, held: Server['milestone']) {
     try {
-      const open = await milestoneApi.allMilestones(t, 'open')
-      if (own !== undefined && !open.some((m) => m.number === own))
-        open.push(await milestoneApi.getMilestone(t, own))
-      return open.map((m) => toMilestone(m, t))
+      const open = await milestoneApi.issueMilestones(t, 'open')
+      const key = held && milestoneKey(held.number, held.scope)
+      if (held && !open.some((m) => milestoneKey(m.number, m.scope) === key)) {
+        const source =
+          held.scope === 'organization'
+            ? milestoneApi.orgMilestones(t.owner)
+            : milestoneApi.repoMilestones(t)
+        open.push(await source.get(held.number))
+      }
+      return open.map((m) => toMilestone(m, () => milestoneHref(t, m)))
     } catch {
       return null
     }
@@ -139,7 +147,7 @@ export function useIssuePage(opts: {
       comments.value = said
       events.value = happened
       labels.value = repoLabels.map(toLabel)
-      const read = await readMilestones(t, found.milestone?.number)
+      const read = await readMilestones(t, found.milestone)
       if (current()) milestones.value = read
     })
 
@@ -147,7 +155,7 @@ export function useIssuePage(opts: {
   async function refresh(current: () => boolean) {
     const [t, n] = [target.value, number.value]
     const [found, [said, happened]] = await Promise.all([api.getIssue(t, n), readTimeline(t, n)])
-    const read = await readMilestones(t, found.milestone?.number)
+    const read = await readMilestones(t, found.milestone)
     if (!current()) return
     server.value = found
     comments.value = said
@@ -241,12 +249,12 @@ export function useIssuePage(opts: {
   const removeLabel = (id: number) =>
     change(label, () => api.removeIssueLabel(target.value, number.value, id))
 
-  const setMilestone = (id: number | null) => {
+  const setMilestone = (id: number | null, scope?: MilestoneScope) => {
     const [t, n] = [target.value, number.value]
     return change(milestone, () =>
       id === null
         ? milestoneApi.clearIssueMilestone(t, n)
-        : milestoneApi.setIssueMilestone(t, n, id),
+        : milestoneApi.setIssueMilestone(t, n, id, scope),
     )
   }
 

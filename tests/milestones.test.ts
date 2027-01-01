@@ -278,3 +278,135 @@ describe('milestones', () => {
     }
   })
 })
+
+/** An organization `acme` with one milestone; `held` is the issue's organization milestone. */
+function stubOrg({ role = 'owner', issues = [] as unknown[] } = {}) {
+  const calls: Call[] = []
+  const held = { id: 9, scope: 'organization', number: 1, title: 'Org release' }
+  const shared = { ...first, scope: 'organization', title: 'Org release' }
+  stubFetch((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
+    calls.push({ url, method, body })
+    const [path] = url.split('?')
+    if (path === '/v1/session')
+      return json({ user: 'bob', csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
+    if (path === '/v1/setup') return json({ initialised: true })
+    if (path === '/v1/me') return json({ user: 'bob', admin: false })
+    if (path === '/v1/server') return json({ version: '0', revision: 'x' })
+    if (path === '/v1/owners/acme') return json({ kind: 'org', name: 'acme' })
+    if (path === '/v1/orgs/acme')
+      return json({ id: 'o', name: 'acme', role, created_at: first.created_at })
+    if (path === '/v1/orgs/acme/milestones')
+      return json({ milestones: [shared], next_after: null, total: 1 })
+    if (path === '/v1/orgs/acme/milestones/1') return json(shared)
+    if (path === '/v1/orgs/acme/milestones/1/issues')
+      return json({ issues, next_after: null, total: issues.length })
+    if (path === BASE) return json({ ...repoInfo, owner: 'acme', name: 'game' })
+    if (path === `${BASE}/me`) return json({ permissions: ['read', 'checkin'] })
+    if (path === `${BASE}/issues/4`) return json({ ...issue, milestone: held })
+    if (path === `${BASE}/issues` && method === 'POST') return json({ ...issue, number: 4 })
+    if (path.startsWith(`${BASE}/issues/4/organization-milestone/`))
+      return json({ ...issue, milestone: held })
+    if (path === `${BASE}/issues`)
+      return json({ issues: [{ ...issue, milestone: held }], next_before: null, total: 1 })
+    if (path.endsWith('/comments')) return json({ comments: [], next_after: null })
+    if (path.endsWith('/events')) return json({ events: [], next_after: null })
+    if (path === `${BASE}/labels`) return json([])
+    if (path === `${BASE}/milestones`)
+      return json({ milestones: [first], next_after: null, total: 1 })
+    return json({ code: 'not_found', message: 'x' }, 404)
+  })
+  return calls
+}
+
+async function openOrg(path: string, options = {}) {
+  const calls = stubOrg(options)
+  const app = await mountApp(path)
+  await flushPromises()
+  return { ...app, calls }
+}
+
+describe('organization milestones', () => {
+  it('lets an owner manage them, with links to the organization pages', async () => {
+    const { w } = await openOrg('/acme/-/milestones')
+    const list = w.findComponent(PynMilestoneList)
+    expect(list.props('canEdit')).toBe(true)
+    expect(list.props('milestones')[0].href).toBe('/acme/-/milestones/1')
+  })
+
+  it('offers a member no management', async () => {
+    const { w } = await openOrg('/acme/-/milestones', { role: 'member' })
+    expect(w.findComponent(PynMilestoneList).props('canEdit')).toBe(false)
+  })
+
+  it('shows the issues of a milestone across repositories', async () => {
+    const other = { owner: 'acme', name: 'tools', issue }
+    const { w } = await openOrg('/acme/-/milestones/1', { issues: [other] })
+    expect(w.findComponent(PynMilestoneHeader).exists()).toBe(true)
+    expect(w.text()).toContain('acme/tools')
+  })
+
+  it('says which state of issues the viewer sees none of, and switches between them', async () => {
+    const { w, router, calls } = await openOrg('/acme/-/milestones/1')
+    expect(w.text()).toContain('This milestone has no open issues that you can see.')
+    await w.find('[data-status-tab="closed"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.state).toBe('closed')
+    expect(calls.map((c) => c.url)).toContain('/v1/orgs/acme/milestones/1/issues?state=closed')
+    expect(w.text()).toContain('This milestone has no closed issues that you can see.')
+  })
+
+  it('never takes an organization milestone for the repository one of the same number', async () => {
+    const { w, calls } = await openOrg('/acme/game/issues/4')
+    const page = w.findComponent(PynIssuePage)
+    expect(page.props('issue').milestone?.href).toBe('/acme/-/milestones/1')
+    expect(calls.some((c) => c.url.includes(`${BASE}/milestones/1`))).toBe(false)
+  })
+
+  it('puts an issue in an organization milestone or a repository one', async () => {
+    const { w, calls } = await openOrg('/acme/game/issues/4')
+    const page = w.findComponent(PynIssuePage)
+    page.vm.$emit('setMilestone', 1, 'organization')
+    await flushPromises()
+    page.vm.$emit('setMilestone', 1)
+    await flushPromises()
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.url)).toEqual([
+      `${BASE}/issues/4/organization-milestone/1`,
+      `${BASE}/issues/4/milestone/1`,
+    ])
+  })
+
+  it('opens an issue in an organization milestone', async () => {
+    const { w, calls } = await openOrg('/acme/game/issues/new')
+    const form = w.findComponent(PynIssueForm)
+    form.vm.$emit('submit', {
+      title: 'Moat',
+      body: '',
+      milestone: 1,
+      milestoneScope: 'organization',
+    })
+    await flushPromises()
+    expect(calls.map((c) => [c.method, c.url])).toContainEqual([
+      'PUT',
+      `${BASE}/issues/4/organization-milestone/1`,
+    ])
+  })
+
+  it('filters the repository list by an organization milestone, apart from its own', async () => {
+    const { w, router, calls } = await openOrg('/acme/game/issues')
+    const list = w.findComponent(PynIssueList)
+    expect(list.props('issues')[0].milestone?.href).toBe('/acme/-/milestones/1')
+    list.vm.$emit('selectMilestone', 1, 'organization')
+    await flushPromises()
+    expect(router.currentRoute.value.query.milestone).toBe('organization:1')
+    expect(list.props('selectedMilestone')).toBe(1)
+    expect(list.props('selectedMilestoneScope')).toBe('organization')
+    expect(calls.map((c) => c.url)).toContain(
+      `${BASE}/issues?milestone=organization%3A1&state=open&limit=100`,
+    )
+    list.vm.$emit('selectMilestone', 1)
+    await flushPromises()
+    expect(calls.map((c) => c.url)).toContain(`${BASE}/issues?milestone=1&state=open&limit=100`)
+  })
+})

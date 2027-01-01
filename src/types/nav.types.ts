@@ -31,4 +31,5 @@ export interface OrgNav {
   name: string
   role?: OrgRole | null
   avatarUrl?: string | null
+  milestones?: boolean
 }

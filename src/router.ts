@@ -68,6 +68,8 @@ import ResetPasswordView from './views/ResetPasswordView.vue'
 import TroubleSigningInView from './views/TroubleSigningInView.vue'
 import NewOrgView from './views/NewOrgView.vue'
 import OrgAuditView from './views/OrgAuditView.vue'
+import OrgMilestonesView from './views/OrgMilestonesView.vue'
+import OrgMilestoneView from './views/OrgMilestoneView.vue'
 import OrgMembersView from './views/OrgMembersView.vue'
 import OrgPolicyView from './views/OrgPolicyView.vue'
 import OrgSettingsLayout from './views/OrgSettingsLayout.vue'
@@ -223,6 +225,12 @@ export const routes: RouteRecordRaw[] = [
       { path: '-/teams', name: 'org-teams', component: OrgTeamsView },
       { path: '-/teams/:team', name: 'org-team', component: OrgTeamView },
       { path: '-/audit', name: 'org-audit', component: OrgAuditView },
+      { path: '-/milestones', name: 'org-milestones', component: OrgMilestonesView },
+      {
+        path: '-/milestones/:number(\\d+)',
+        name: 'org-milestone',
+        component: OrgMilestoneView,
+      },
       {
         path: '-/settings',
         component: OrgSettingsLayout,

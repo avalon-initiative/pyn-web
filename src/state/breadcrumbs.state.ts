@@ -43,6 +43,7 @@ const ORG: Record<string, string> = {
   'owner-stars': 'Stars',
   'owner-usage': 'Usage',
   'org-members': 'People',
+  'org-milestones': 'Milestones',
   'org-teams': 'Teams',
   'org-audit': 'Audit log',
   'org-settings': 'Settings',
@@ -109,10 +110,14 @@ export function breadcrumbs(to: Where): Crumb[] {
   if (name in ADMIN) return [...area('/_/admin/accounts', 'Administration'), last(ADMIN[name])]
 
   if (name === 'owner') return [HOME, last(owner)]
-  if (name in ORG || name === 'org-team') {
+  if (name in ORG || name === 'org-team' || name === 'org-milestone') {
     const trail = [HOME, { label: owner, href: orgPath(owner) }]
     if (name.startsWith('org-settings-')) {
       return [...trail, { label: 'Settings', href: orgPath(owner, 'settings') }, last(ORG[name])]
+    }
+    if (name === 'org-milestone') {
+      const list = { label: 'Milestones', href: orgPath(owner, 'milestones') }
+      return [...trail, list, last(`#${text(to.params.number)}`)]
     }
     if (name !== 'org-team') return [...trail, last(ORG[name])]
     return [...trail, { label: 'Teams', href: orgPath(owner, 'teams') }, last(text(to.params.team))]
