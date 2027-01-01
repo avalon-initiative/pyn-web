@@ -1,5 +1,10 @@
 import { flushPromises } from '@vue/test-utils'
-import { PynIssueForm, PynIssuePage, PynContextSidebar } from '@avalon-initiative/pyn-common-ui'
+import {
+  PynIssueForm,
+  PynIssueList,
+  PynIssuePage,
+  PynContextSidebar,
+} from '@avalon-initiative/pyn-common-ui'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toTimeline } from '../src/state/issue.state'
 import { repo as repoInfo } from './fixtures/landing-data'
@@ -125,6 +130,13 @@ describe('issues', () => {
     await router.push(w.find('a[href="/acme/game/issues/new?type=epic"]').attributes('href')!)
     await flushPromises()
     expect(w.findComponent(PynIssueForm).props('type')).toBe('epic')
+  })
+
+  it('does not call an empty Epics page a search with no matches', async () => {
+    const { w } = await open('/acme/game/epics?state=closed')
+    expect(w.findComponent(PynIssueList).props('filtered')).toBe(false)
+    const filtered = await open('/acme/game/epics?label=bug')
+    expect(filtered.w.findComponent(PynIssueList).props('filtered')).toBe(true)
   })
 
   it('sends the status and label filters to the server', async () => {

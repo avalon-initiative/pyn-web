@@ -69,6 +69,12 @@ const counts = computed(() => {
 const selectedLabel = computed(
   () => labels.value.find((l) => l.name === labelName.value)?.id ?? null,
 )
+// The Epics page's own type is not a filter the reader chose.
+const filtered = computed(() =>
+  props.fixedType
+    ? !!(query.value.trim() || labelName.value) || selectedMilestone.value !== null
+    : undefined,
+)
 const newHref = computed(() => {
   if (!signedIn.value || frozen.value) return undefined
   const href = repoPath(target.value, 'issues/new')
@@ -219,6 +225,7 @@ watch(
       :milestones="milestones ?? undefined"
       :selected-milestone="selectedMilestone"
       :selected-type="type"
+      :filtered="filtered"
       :page="page"
       :page-size="PAGE_SIZE"
       :loading="loading"
