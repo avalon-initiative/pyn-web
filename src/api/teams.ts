@@ -35,6 +35,14 @@ export const removeTeamMember = (org: string, team: string, user: string) =>
     }),
   )
 
+export const setTeamMemberRole = (org: string, team: string, user: string, role: string) =>
+  call<void>(
+    api.PUT('/v1/orgs/{org}/teams/{team}/members/{user}/role', {
+      params: { path: { org, team, user } },
+      body: { role: role as Schemas['TeamMemberRole'] },
+    }),
+  )
+
 export const listRepoTeams = (r: RepoRef) =>
   call<RepoTeam[]>(api.GET('/v1/repos/{owner}/{name}/teams', { params: { path: r } }))
 
