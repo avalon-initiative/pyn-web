@@ -3,6 +3,7 @@
 import {
   PynDashboard,
   PynDashboardActivity,
+  PynDashboardAssigned,
   PynDashboardFirstRun,
   PynDashboardLocks,
   PynDashboardNotices,
@@ -27,6 +28,13 @@ import { ACTIVITY_PAGE, NOTICES_SHOWN, useCard, usePagedCard } from '../state/da
 import { useInvitationAnswers } from '../state/invitation-answers.state'
 import { myInvitations } from '../state/invitations.state'
 import { followClick } from '../state/links.state'
+import {
+  myIssuesPage,
+  myIssueTotal,
+  myPullsPage,
+  myPullTotal,
+  myWorkSupported,
+} from '../state/my-work.state'
 import { sortRepos } from '../state/repo.state'
 import { refreshInvitations } from '../state/session-data.state'
 import { SITE_LINKS } from '../state/site.state'
@@ -58,6 +66,14 @@ const locks = useCard<MyLock[]>(
   [],
   expired,
 )
+// As many rows as the Assigned panel lists per group.
+const ASSIGNED = 5
+const issues = useCard(async () => (await myIssuesPage({ limit: ASSIGNED })).items, [], expired)
+const pulls = useCard(async () => (await myPullsPage({ limit: ASSIGNED })).items, [], expired)
+const assigned = [issues, pulls, locks]
+const assignedLoading = computed(() => assigned.some((c) => c.loading.value))
+const assignedError = computed(() => assigned.map((c) => c.error.value).find(Boolean) ?? '')
+const loadAssigned = () => Promise.all(assigned.map((c) => c.load()))
 const announcements = useCard<Announcement[]>(
   async () => (await listAnnouncements(NOTICES_SHOWN)).announcements,
   [],
@@ -101,7 +117,7 @@ onMounted(
     void Promise.all([
       repos.load(),
       orgs.load(),
-      locks.load(),
+      loadAssigned(),
       announcements.load(),
       activity.load(),
       refreshInvitations(),
@@ -138,13 +154,27 @@ onMounted(
     <template #main>
       <PynDashboardFirstRun v-if="firstRun" />
       <template v-else>
+        <!-- A server without the issue and pull request lists keeps the panel of held locks. -->
         <PynDashboardLocks
+          v-if="myWorkSupported === false"
           :locks="locks.data.value"
           :now="now"
           :loading="locks.loading.value"
           :error="locks.error.value"
           view-all-href="/_/locks"
           @retry="locks.load"
+        />
+        <PynDashboardAssigned
+          v-else
+          :issues="issues.data.value"
+          :pulls="pulls.data.value"
+          :locks="locks.data.value"
+          :issue-total="myIssueTotal"
+          :pull-total="myPullTotal"
+          :now="now"
+          :loading="assignedLoading"
+          :error="assignedError"
+          @retry="loadAssigned"
         />
         <PynDashboardLocks
           kind="expiring"

@@ -19,6 +19,8 @@ const table: [string, string, ...(string | undefined)[]][] = [
   ['/_/explore', 'explore', 'Home', 'Explore'],
   ['/_/people', 'people', 'Home', 'People'],
   ['/_/locks', 'my-locks', 'Home', 'Your locks'],
+  ['/_/issues', 'my-issues', 'Home', 'Your issues'],
+  ['/_/pulls', 'my-pulls', 'Home', 'Your pull requests'],
   ['/_/watching', 'watching', 'Home', 'Watching'],
   ['/_/announcements/7', 'announcement', 'Home', 'Announcement'],
   ['/_/new', 'new-repo', 'Home', 'New repository'],

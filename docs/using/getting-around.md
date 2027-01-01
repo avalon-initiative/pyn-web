@@ -39,7 +39,8 @@ not matched it to an account.
 
 ## The sidebar
 
-There is one sidebar, and it starts with the same pages everywhere: Home and Your locks. Signed out, it starts with
+There is one sidebar, and it starts with the same pages everywhere: Home, Your issues, Your pull
+requests and Your locks, each with your own count. Signed out, it starts with
 Explore.
 
 - On **Home** and the pages about the whole server, Repositories, Organizations and Explore follow, with your recent
@@ -60,8 +61,13 @@ Pending organization invitations are listed at the top, each with **Accept** and
 Right after signing up with an invitation, the dashboard says which organization or repositories you joined and links
 to them and to the getting-started guide.
 
-- **Locks held**: every lock you hold, across repositories, with the time left on each.
-- **Locks about to expire**: the ones running out soon. Both cards link to [your locks](locks.md#your-locks).
+- **Assigned to you**: open issues assigned to you, open pull requests assigned to you or waiting for your review, and
+  the locks you hold. **View all** opens the full list.
+- **Locks about to expire**: the ones running out soon. It links to [your locks](locks.md#your-locks).
+
+With a server too old to list your issues and pull requests, the sidebar leaves those two entries out and a
+**Locks held** card takes the place of Assigned to you.
+
 - **Recent repository activity**: check-ins, locks, new branches and merges, newest first. **Load more** reads
   further back.
 - **Latest Updates**: announcements from the server's administrators.

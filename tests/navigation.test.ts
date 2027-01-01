@@ -1,5 +1,6 @@
 import {
   PynContextSidebar,
+  PynMyWorkList,
   PynOrgHeader,
   PynRepoShell,
   PynShell,
@@ -28,6 +29,8 @@ function stubServer(opts: {
   role?: string | null
   permissions?: string[]
   repos?: (typeof repo)[]
+  /** A server without the lists of your work. */
+  old?: boolean
 }) {
   const { user = 'bob', role = null, permissions = ['read', 'edit_policy'], repos = [repo] } = opts
   const org = { name: 'acme', role, created_at: '2026-10-01T09:00:00Z' }
@@ -42,6 +45,9 @@ function stubServer(opts: {
     if (path === '/v1/me') return json({ user, admin: false })
     if (path === '/v1/server') return json({ version: '0', revision: 'x' })
     if (path === '/v1/repos') return json({ repos, next_after: null })
+    if (!opts.old && path === '/v1/me/issues')
+      return json({ issues: [], total: 3, next_after: null })
+    if (!opts.old && path === '/v1/me/pulls') return json({ pulls: [], total: 0, next_after: null })
     if (path === '/v1/repos/acme/game') return json(repo)
     if (path === '/v1/repos/acme/game/me') return json({ permissions })
     if (path === '/v1/repos/acme/game/issues') return json({ issues: [], total: 4 })
@@ -81,7 +87,7 @@ describe('repository navigation', () => {
     const { w } = await open('/acme/game')
     expect(w.findAllComponents(PynContextSidebar)).toHaveLength(1)
     expect(groups(w)).toEqual([
-      [undefined, ['Home', 'Your locks']],
+      [undefined, ['Home', 'Your issues', 'Your pull requests', 'Your locks']],
       [undefined, ['Code', 'Planning', 'Boards']],
       ['Build', ['Pipelines']],
       ['Understand', ['Insights', 'Policy']],
@@ -168,7 +174,7 @@ describe('organization navigation', () => {
       'People',
       'Manage',
     ])
-    expect(groups(w)[0]![1]).toEqual(['Home', 'Your locks'])
+    expect(groups(w)[0]![1]).toEqual(['Home', 'Your issues', 'Your pull requests', 'Your locks'])
   })
 
   it('keeps the organization sidebar when the address has another casing', async () => {
@@ -196,7 +202,7 @@ describe('home and collapsing', () => {
   it('lists the destinations and the repositories', async () => {
     const { w } = await open('/')
     expect(groups(w)).toEqual([
-      [undefined, ['Home', 'Your locks']],
+      [undefined, ['Home', 'Your issues', 'Your pull requests', 'Your locks']],
       ['Browse', ['Repositories', 'Organizations', 'Explore']],
       ['Recent repositories', ['acme/game']],
     ])
@@ -232,5 +238,39 @@ describe('home and collapsing', () => {
     await flushPromises()
     expect(w.findComponent(PynShell).props('collapsed')).toBe(false)
     expect(sidebar(w).props('collapsed')).toBe(false)
+  })
+})
+
+describe('your work', () => {
+  const badges = (w: W) =>
+    (sidebar(w).props('groups') as NavGroup[])[0]!.items.map((i) => [i.id, i.badge])
+
+  it('counts your own in every sidebar, zero included', async () => {
+    const { w } = await open('/acme/game')
+    expect(badges(w)).toEqual([
+      ['home', undefined],
+      ['you-issues', '3'],
+      ['you-pulls', '0'],
+      ['locks', '0'],
+    ])
+  })
+
+  it('leaves the lists out on a server without them, and says so on their pages', async () => {
+    const { w, router } = await open('/', { old: true })
+    expect(badges(w).map(([id]) => id)).toEqual(['home', 'locks'])
+    await router.push('/_/issues')
+    await flushPromises()
+    expect(w.text()).toContain(translate('myWorkView.unsupported'))
+  })
+
+  it('lists each kind on its own page', async () => {
+    const { w, router } = await open('/_/issues')
+    const list = () => w.findComponent(PynMyWorkList)
+    expect([list().props('kind'), list().props('total')]).toEqual(['issues', 3])
+    expect(sidebar(w).props('current')).toBe('you-issues')
+    await router.push('/_/pulls')
+    await flushPromises()
+    expect([list().props('kind'), list().props('total')]).toEqual(['pulls', 0])
+    expect(sidebar(w).props('current')).toBe('you-pulls')
   })
 })

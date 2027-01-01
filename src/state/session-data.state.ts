@@ -7,6 +7,7 @@ import { allRepos } from '../api/repos'
 import { startRefresh } from './refresh.state'
 import { clearOwnAccessSessions, refreshOwnAccessSessions } from './access-session.state'
 import { myInvitations } from './invitations.state'
+import { refreshWorkCounts, resetMyWork } from './my-work.state'
 import { resetPreferences } from './preferences.state'
 import { sortRepos } from './repo.state'
 import type { RepoDetails } from '../types/repo.types'
@@ -44,7 +45,8 @@ export async function refreshInvitations() {
   }
 }
 
-export const refreshSlow = () => Promise.all([refreshRepos(), refreshOrgs(), refreshInvitations()])
+export const refreshSlow = () =>
+  Promise.all([refreshRepos(), refreshOrgs(), refreshInvitations(), refreshWorkCounts()])
 
 export function clearSessionData() {
   sessionRepos.value = []
@@ -52,6 +54,7 @@ export function clearSessionData() {
   myInvitations.value = []
   clearOwnAccessSessions()
   resetPreferences()
+  resetMyWork()
 }
 
 /** Loads everything once, then refreshes on throttled window focus and on timers; returns the stop function. */

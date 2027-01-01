@@ -20,6 +20,7 @@ import {
   repoGroups,
   withoutClosed,
 } from './nav.state'
+import { myIssueTotal, myPullTotal, myWorkSupported } from './my-work.state'
 import { canonicalName } from './name.state'
 import { ownProfile } from './own-profile.state'
 import { recentItems } from './recent.state'
@@ -35,6 +36,8 @@ const HOME_PAGES: Record<string, string> = {
   'new-org': 'orgs',
   invitations: 'orgs',
   explore: 'explore',
+  'my-issues': 'you-issues',
+  'my-pulls': 'you-pulls',
   'my-locks': 'locks',
   watching: '',
   people: '',
@@ -84,6 +87,9 @@ export function useAppNav(opts: {
       user: user.value,
       locksHeld: locksHeld.value,
       publicHome: opts.publicHome,
+      work: myWorkSupported.value,
+      issues: myIssueTotal.value,
+      pulls: myPullTotal.value,
     })
     const all = [{ id: 'you', items: you }, ...groups]
     return acting.value ? withoutClosed(all, closedPath) : all

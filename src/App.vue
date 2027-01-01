@@ -576,7 +576,12 @@ watch(
         <PynViewNotice v-if="closed" tone="info" :title="t('app.closed.title')">
           {{ t('app.closed.body') }}
         </PynViewNotice>
-        <RouterView v-else />
+        <RouterView v-else v-slot="{ Component: page }">
+          <component
+            :is="page"
+            :key="String(route.name).startsWith('my-') ? route.name : undefined"
+          />
+        </RouterView>
         <!-- Over the page, which stays mounted: the repeated action writes its result there. -->
         <PynDialog :open="!!freshPrompt" :title="t('app.confirmIdentity')" @close="cancelFresh">
           <PynSecondFactor

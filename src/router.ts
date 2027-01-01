@@ -27,6 +27,7 @@ import AgentsView from './views/AgentsView.vue'
 import TokenNewView from './views/TokenNewView.vue'
 import AgentNewView from './views/AgentNewView.vue'
 import MyLocksView from './views/MyLocksView.vue'
+import MyWorkView from './views/MyWorkView.vue'
 import EmailAddressesView from './views/EmailAddressesView.vue'
 import ProfileSettingsView from './views/ProfileSettingsView.vue'
 import UsernameView from './views/UsernameView.vue'
@@ -142,6 +143,12 @@ export const routes: RouteRecordRaw[] = [
   { path: '/trouble-signing-in', name: 'trouble', component: TroubleSigningInView },
   { path: '/_/people', name: 'people', component: PeopleView, meta: { public: true } },
   { path: '/_/locks', name: 'my-locks', component: MyLocksView },
+  ...(['issues', 'pulls'] as const).map((kind) => ({
+    path: `/_/${kind}`,
+    name: `my-${kind}`,
+    component: MyWorkView,
+    props: { kind },
+  })),
   { path: '/_/watching', name: 'watching', component: WatchingView },
   { path: '/_/announcements/:id(\\d+)', name: 'announcement', component: AnnouncementView },
   {

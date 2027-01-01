@@ -1256,6 +1256,27 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/me/issues': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the issues assigned to you
+     * @description Across every repository whose own issue list would answer the credential, with internal issues only where you hold a
+     *     role there.
+     */
+    get: operations['my_issues']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/me/locks': {
     parameters: {
       query?: never
@@ -1489,6 +1510,27 @@ export interface paths {
     get?: never
     /** Update your profile */
     put: operations['update_profile']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/me/pulls': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List your pull requests
+     * @description Those waiting for your review, or those you opened, across every repository whose own pull request list would answer
+     *     the credential.
+     */
+    get: operations['my_pulls']
+    put?: never
     post?: never
     delete?: never
     options?: never
@@ -2425,6 +2467,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/repos/{owner}/{name}/assignees': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Who can be assigned to issues
+     * @description For people who may assign: the `checkin` permission here, and `issues` write on a token.
+     */
+    get: operations['issue_assignee_candidates']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/repos/{owner}/{name}/audit': {
     parameters: {
       query?: never
@@ -2930,7 +2992,7 @@ export interface paths {
     /**
      * List issues
      * @description Readable without credentials when the repository is public. Internal issues are listed and counted only for people
-     *     with a role.
+     *     with a role, and internal comments are searched only for them.
      */
     get: operations['list_issues']
     put?: never
@@ -5048,9 +5110,16 @@ export interface components {
       hash: string
       /** Format: int64 */
       id: number
+      /** @description The user action the event belongs to; see `request_id`. */
+      operation_id?: string | null
       path?: string | null
       /** @description The hash of the preceding event in the same log; absent for the first. */
       previous?: string | null
+      /**
+       * @description The request that caused the event. Absent for background work and for events older servers wrote. Not covered
+       *     by `hash`.
+       */
+      request_id?: string | null
       /** @description Times the event names, by name (`expires_at`, `purge_at`, `written_at`), for clients to format; absent when none. Covered by `hash`. */
       times?: {
         [key: string]: string
@@ -5163,6 +5232,8 @@ export interface components {
       /** @description The first (by id) of the lowest common ancestors; `changes` are measured from it. Absent for unrelated histories. */
       merge_base: string | null
       status: components['schemas']['CompareStatus']
+      /** @description The submodules the head changes, which `changes` does not list. */
+      submodules?: components['schemas']['SubmoduleChange'][]
       /** @description `changes` is incomplete: more paths changed than listed, or more commits than `max_commits`. */
       truncated: boolean
     }
@@ -5378,6 +5449,8 @@ export interface components {
       files: components['schemas']['DiffFile'][]
       /** @description The first parent the changes are measured from; null for a root commit, whose paths are all added. */
       parent: string | null
+      /** @description The submodules changed, which `files` does not list. */
+      submodules?: components['schemas']['SubmoduleChange'][]
       /** @description More paths changed than listed. */
       truncated: boolean
     }
@@ -5862,6 +5935,10 @@ export interface components {
       data: Record<string, never>
       /** @description Unique per event; a redelivery keeps it. */
       id: string
+      /** @description The user action that caused the event; absent for background work. */
+      operation_id?: string | null
+      /** @description The request that caused the event; absent for background work. */
+      request_id?: string | null
       /** @description The server's public base URL. */
       server: string
       /**
@@ -6055,6 +6132,12 @@ export interface components {
     Issue: components['schemas']['IssueSummary'] & {
       body: string
     }
+    IssueAssigneeCandidates: {
+      /** @description Accounts that can be assigned, ordered by name. */
+      assignees: components['schemas']['PublicIdentity'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+    }
     /** @enum {string} */
     IssueCloseReason: 'completed' | 'not_planned' | 'duplicate'
     IssueComment: {
@@ -6123,11 +6206,11 @@ export interface components {
      */
     IssueOpeners: 'everyone' | 'members' | 'nobody'
     IssuePage: {
-      /** @description Newest first. */
+      /** @description Newest first; with a search, best matches first. */
       issues: components['schemas']['IssueSummary'][]
       /**
        * Format: int64
-       * @description Pass as `before` to fetch the next, older page; null on the last page.
+       * @description Pass as `before` to fetch the next page; null on the last page.
        */
       next_before: number | null
       /**
@@ -6389,6 +6472,8 @@ export interface components {
     Me: {
       /** @description Whether the server's delete rule lets this caller, with this credential, delete the repository. */
       can_delete: boolean
+      /** @description Holds no role here and reads only because the repository is public. */
+      outsider?: boolean
       permissions: string[]
       user: string
       /** @description The id of `user`. */
@@ -6511,6 +6596,8 @@ export interface components {
        *     empty for a preview and for every other merge.
        */
       stranded?: components['schemas']['StrandedVersion'][]
+      /** @description The submodules the merge moves in the target. */
+      submodules?: components['schemas']['SubmoduleChange'][]
       target: string
       /** @description The target's head the merge was computed on; null for a branch with no commits. */
       target_commit: string | null
@@ -6593,6 +6680,23 @@ export interface components {
     }
     /** @enum {string} */
     Mode: 'shared' | 'exclusive'
+    /** @description An issue with the repository it is in. */
+    MyIssue: {
+      issue: components['schemas']['IssueSummary']
+      name: string
+      owner: string
+    }
+    MyIssuePage: {
+      /** @description Newest first. */
+      issues: components['schemas']['MyIssue'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+      /**
+       * Format: int64
+       * @description The matching issues across every page.
+       */
+      total: number
+    }
     /**
      * @description A live lock the caller holds, with the repository it is in. A person's include those of their agents; an agent token
      *     lists only its own.
@@ -6639,6 +6743,23 @@ export interface components {
        * @description The caller's live locks.
        */
       held: number
+    }
+    /** @description A pull request with the repository it is in. */
+    MyPullRequest: {
+      name: string
+      owner: string
+      pull: components['schemas']['PullRequestSummary']
+    }
+    MyPullRequestPage: {
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+      /** @description Newest first. */
+      pulls: components['schemas']['MyPullRequest'][]
+      /**
+       * Format: int64
+       * @description The matching pull requests across every page.
+       */
+      total: number
     }
     /** @description A message for the account, shown by the web app until dismissed. */
     Notice: {
@@ -7768,6 +7889,8 @@ export interface components {
       from_commit: string | null
       head: string
       head_commit: string
+      /** @description The submodules changed, which `files` does not list. */
+      submodules?: components['schemas']['SubmoduleChange'][]
       /** @description More paths changed than listed. */
       truncated: boolean
     }
@@ -8296,6 +8419,8 @@ export interface components {
       push_side_commits?: boolean
       /** @description The commit the server binary was built from; null when the build did not record one. */
       revision?: string | null
+      /** @description Pushed trees may hold submodule entries, which are kept and not worked with; an older server refuses them. */
+      submodules?: boolean
       /** @description The server's release version; empty when an older server did not report one. */
       version: string
     }
@@ -8638,6 +8763,14 @@ export interface components {
       commit?: string | null
       state: components['schemas']['PullReviewState']
     }
+    /** @description A submodule that differs between two sides: a link to a commit of another repository, not a file. */
+    SubmoduleChange: {
+      /** @description The commit id on the new side; absent where the path holds no submodule there. */
+      new?: string | null
+      /** @description The commit id on the old side; absent where the path holds no submodule there. */
+      old?: string | null
+      path: string
+    }
     /** @description A tag: a name pointing at a commit. It moves only when forced; deleting it frees the name. */
     Tag: {
       /** @description The commit the tag points at. */
@@ -8776,9 +8909,21 @@ export interface components {
       path: string
       /** @description What the read was made at: the `ref` or `branch` asked for, resolved. */
       ref: components['schemas']['ReadRef']
+      /** @description The submodules directly in the folder, by name; they are not among `entries`. */
+      submodules?: components['schemas']['TreeSubmodule'][]
     }
     /** @enum {string} */
     TreeMode: 'shared' | 'exclusive' | 'mixed'
+    /** @description A submodule in a listed folder: a link to a commit of another repository, not a file. */
+    TreeSubmodule: {
+      /** @description The id of the commit it links to. */
+      commit: string
+      /** @description The commit that last changed the link, as `TreeEntry.last_commit`. */
+      last_commit?: string | null
+      /** @description The last path segment. */
+      name: string
+      path: string
+    }
     /** @description A second factor the account has turned on. */
     TwoFactorFactor: {
       /** Format: date-time */
@@ -9723,6 +9868,10 @@ export interface operations {
   admin_audit: {
     parameters: {
       query?: {
+        /** @description only events this request caused */
+        request_id?: string
+        /** @description only events of this user action */
+        operation_id?: string
         /** @description events older than this id */
         before?: number
         /** @description page size, default 50, max 500 */
@@ -9913,7 +10062,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description member_limit_reached: members and pending invitations fill the organization */
+      /** @description member_limit_reached: members and pending invitations fill the organization; or email_refused */
       409: {
         headers: {
           [name: string]: unknown
@@ -12684,7 +12833,7 @@ export interface operations {
       path?: never
       cookie?: never
     }
-    /** @description the image bytes (png, jpeg or webp, at most 1 MiB); the type is judged from the bytes, not the `Content-Type` header */
+    /** @description the image bytes (png, jpeg or webp, at most 1 MiB); the type is judged from the bytes, not the `Content-Type` header; what is stored is the picture encoded again, without its metadata */
     requestBody: {
       content: {
         'image/png': string
@@ -12735,7 +12884,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description unsupported_image: not a png, jpeg or webp */
+      /** @description unsupported_image: not a png, jpeg or webp that can be decoded, or over 4096 pixels a side or 64 MiB decoded */
       415: {
         headers: {
           [name: string]: unknown
@@ -13258,6 +13407,50 @@ export interface operations {
       }
       /** @description org_not_found, or org_invitation_not_found */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  my_issues: {
+    parameters: {
+      query?: {
+        /** @description open or closed; both if omitted */
+        state?: string
+        /** @description the `next_after` of the previous page */
+        after?: string
+        /** @description 1 to 100, default 30 */
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description newest first; `total` counts every page */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MyIssuePage']
+        }
+      }
+      /** @description invalid_request for an unknown state or cursor */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: {
         headers: {
           [name: string]: unknown
         }
@@ -13870,6 +14063,52 @@ export interface operations {
       }
       /** @description a token without the account grant */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  my_pulls: {
+    parameters: {
+      query?: {
+        /** @description review_requested (the default) or authored */
+        relation?: string
+        /** @description open, merged or closed; if omitted, open for review_requested and every state for authored */
+        state?: string
+        /** @description the `next_after` of the previous page */
+        after?: string
+        /** @description 1 to 100, default 30 */
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description newest first; `total` counts every page */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MyPullRequestPage']
+        }
+      }
+      /** @description invalid_request for an unknown relation, state or cursor */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: {
         headers: {
           [name: string]: unknown
         }
@@ -14666,6 +14905,10 @@ export interface operations {
   org_audit: {
     parameters: {
       query?: {
+        /** @description only events this request caused */
+        request_id?: string
+        /** @description only events of this user action */
+        operation_id?: string
         /** @description events older than this id */
         before?: number
         /** @description page size, default 50, max 500 */
@@ -14816,7 +15059,7 @@ export interface operations {
       }
       cookie?: never
     }
-    /** @description the image bytes (png, jpeg or webp, at most 1 MiB); the type is judged from the bytes, not the `Content-Type` header */
+    /** @description the image bytes (png, jpeg or webp, at most 1 MiB); the type is judged from the bytes, not the `Content-Type` header; what is stored is the picture encoded again, without its metadata */
     requestBody: {
       content: {
         'image/png': string
@@ -14877,7 +15120,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description unsupported_image: not a png, jpeg or webp */
+      /** @description unsupported_image: not a png, jpeg or webp that can be decoded, or over 4096 pixels a side or 64 MiB decoded */
       415: {
         headers: {
           [name: string]: unknown
@@ -17084,7 +17327,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description user_exists */
+      /** @description user_exists, or email_refused */
       409: {
         headers: {
           [name: string]: unknown
@@ -17508,6 +17751,56 @@ export interface operations {
       }
     }
   }
+  issue_assignee_candidates: {
+    parameters: {
+      query?: {
+        /** @description keeps accounts whose name or visible display name starts with this text, ignoring case; at most 64 characters */
+        q?: string
+        /** @description return accounts after this account name */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description active accounts with a role here, never with an email address, role or hidden field */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueAssigneeCandidates']
+        }
+      }
+      /** @description invalid_request for a search over 64 characters */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description without the checkin permission, or a token without issues write */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   repo_audit: {
     parameters: {
       query?: {
@@ -17517,6 +17810,10 @@ export interface operations {
         actor?: string
         /** @description checkout, release, checkin, delete, restore, force_unlock, member_added, member_removed, role_changed, role_permissions_changed, team_access_set, team_access_removed, token_created, token_revoked, repo_created, repo_updated, repo_storage_cap_changed, repo_deleted, invite_created, invite_revoked, policy_changed, mode_converted or version_stranded */
         action?: string
+        /** @description only events this request caused */
+        request_id?: string
+        /** @description only events of this user action */
+        operation_id?: string
         /** @description events older than this id */
         before?: number
         /** @description page size, default 50, max 500 */
@@ -19037,7 +19334,7 @@ export interface operations {
       }
       cookie?: never
     }
-    /** @description the image bytes (png, jpeg or webp, at most 1 MiB); the type is judged from the bytes, not the `Content-Type` header */
+    /** @description the image bytes (png, jpeg or webp, at most 1 MiB); the type is judged from the bytes, not the `Content-Type` header; what is stored is the picture encoded again, without its metadata */
     requestBody: {
       content: {
         'image/png': string
@@ -19098,7 +19395,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description unsupported_image: not a png, jpeg or webp */
+      /** @description unsupported_image: not a png, jpeg or webp that can be decoded, or over 4096 pixels a side or 64 MiB decoded */
       415: {
         headers: {
           [name: string]: unknown
@@ -19357,6 +19654,8 @@ export interface operations {
         label?: string
         /** @description a milestone's number, `none`, or `*` for any */
         milestone?: string
+        /** @description words to find in titles, descriptions and comments: `"a phrase"`, `or`, `-excluded`; best matches first; at most 256 characters and 16 words */
+        q?: string
         /** @description the `next_before` of the previous page */
         before?: number
         /** @description 1 to 100, default 30 */
@@ -19381,8 +19680,17 @@ export interface operations {
           'application/json': components['schemas']['IssuePage']
         }
       }
-      /** @description invalid_request for an unknown state, type or milestone */
+      /** @description invalid_request for an unknown state, type or milestone, or a search too long */
       400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: searched too often; Retry-After says how many seconds to wait */
+      429: {
         headers: {
           [name: string]: unknown
         }
@@ -20845,7 +21153,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description not_fast_forward when only a fast-forward was asked for */
+      /** @description not_fast_forward when only a fast-forward was asked for; merge_conflict when both sides changed a submodule */
       409: {
         headers: {
           [name: string]: unknown
@@ -25139,7 +25447,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description already_initialised */
+      /** @description already_initialised, or email_refused */
       409: {
         headers: {
           [name: string]: unknown
