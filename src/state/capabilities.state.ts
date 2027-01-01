@@ -1,29 +1,37 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ApiError } from '../api/client'
 import { fetchCapabilities } from '../api/agents'
+import type { Schemas } from '../api/schema'
 
-const agentTokens = ref<boolean | undefined>()
+const capabilities = ref<Partial<Schemas['ServerCapabilities']>>()
 let pending: Promise<void> | undefined
 
-/** Whether the server makes agent tokens; unknown until its capabilities are read, once per page load. */
-export function useAgentTokens() {
+/** One flag of the server's capabilities; unknown until they are read, once per page load. */
+function useCapability(flag: 'agent_tokens' | 'history_commit_unit') {
   if (!pending) {
     const run: Promise<void> = fetchCapabilities().then(
       (c) => {
-        agentTokens.value = !!c.agent_tokens
+        capabilities.value = c
       },
       (e) => {
         // Only a server without the route is known not to support it; any other failure is retried.
-        if (e instanceof ApiError && e.status === 404) agentTokens.value = false
+        if (e instanceof ApiError && e.status === 404) capabilities.value = {}
         else if (pending === run) pending = undefined
       },
     )
     pending = run
   }
-  return { supported: agentTokens, ready: pending as Promise<void> }
+  const supported = computed(() => capabilities.value && !!capabilities.value[flag])
+  return { supported, ready: pending as Promise<void> }
 }
 
+/** Whether the server makes agent tokens. */
+export const useAgentTokens = () => useCapability('agent_tokens')
+
+/** Whether `/history` can page by commit. */
+export const useHistoryCommitUnit = () => useCapability('history_commit_unit')
+
 export function resetCapabilities() {
-  agentTokens.value = undefined
+  capabilities.value = undefined
   pending = undefined
 }

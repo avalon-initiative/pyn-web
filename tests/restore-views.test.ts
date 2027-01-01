@@ -1,6 +1,7 @@
 import { PynFileView, PynHistory } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
+import { resetCapabilities } from '../src/state/capabilities.state'
 import { computed, ref } from 'vue'
 import { createMemoryHistory } from 'vue-router'
 import { makeRouter } from '../src/router'
@@ -28,18 +29,23 @@ const shared = (path: string, commit: string) => ({
 afterEach(() => vi.unstubAllGlobals())
 
 describe('restore in history', () => {
+  beforeEach(resetCapabilities)
+
   async function open(
     permissions: string[],
     url = '/alice/game/history',
     revisions: object[] = [rev(5, 'a.bin', 'c5'), rev(4, 'b.txt', 'c4'), rev(2, 'a.bin', 'c2')],
+    commits?: object[],
   ) {
     const calls: { url: string; method?: string; body?: string }[] = []
     stubFetch((u: string, init?: RequestInit) => {
       calls.push({ url: u, method: init?.method, body: init?.body as string | undefined })
+      if (u.includes('/capabilities')) return json({ history_commit_unit: !!commits })
       if (u.includes('/history/authors')) return json({ authors: [] })
       if (u.includes('/history'))
         return json({
           revisions,
+          commits,
           next_cursor: null,
           ref: { kind: 'branch', name: 'main' },
         })
@@ -48,6 +54,7 @@ describe('restore in history', () => {
           paths: [
             { path: 'a.bin', mode: 'exclusive' },
             { path: 'b.txt', mode: 'shared' },
+            { path: 'd.bin', mode: 'exclusive' },
           ],
           rules: [],
           default_mode: 'shared',
@@ -96,6 +103,27 @@ describe('restore in history', () => {
       confirm: 'a.bin@r5',
     })
     expect(reloadLocks).toHaveBeenCalled()
+  })
+
+  it('offers no restore on a path a capped commit may have changed unlisted', async () => {
+    const rows = [rev(5, 'a.bin', 'c5'), rev(9, 'c.bin', 'c9'), rev(2, 'a.bin', 'c2')]
+    const older = [rev(8, 'd.bin', 'c8'), rev(7, 'd.bin', 'c7')]
+    const commits = [
+      { id: 'c5', revision_count: 1 },
+      { id: 'c9', revision_count: 101 },
+      { id: 'c2', revision_count: 1 },
+    ]
+    const { w } = await open(
+      ['read', 'restore'],
+      '/alice/game/history',
+      [...rows, ...older],
+      commits,
+    )
+    const offered = (id: number, path: string) =>
+      w.findComponent(PynHistory).props('restorable')!({ id, path } as never)
+    // a.bin is listed before the capped commit; d.bin only after it.
+    expect(offered(2, 'a.bin')).toBe(true)
+    expect(offered(7, 'd.bin')).toBe(false)
   })
 
   it('links each version without a number to its own commit', async () => {

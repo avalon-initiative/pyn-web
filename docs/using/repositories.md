@@ -79,6 +79,10 @@ matches a folder), by author, or by a time range; open a file's history from the
 narrows to that path. A commit's hash opens the commit with its changes, and each entry also links to the repository,
 or the file, as it was at that commit.
 
+**Load more** adds the next 30 commits; a server that cannot page by commit counts file revisions instead, so the number
+of commits added varies. A commit with more than 100 files lists the first 100. While one is in view, **Restore this
+version** is not offered on files first listed in older commits; open the file's own history to restore it.
+
 ## The policy file
 
 Which paths are shared and which are exclusive is set in `.pyn/pyn.toml` on the default branch. Open it under `.pyn/`
