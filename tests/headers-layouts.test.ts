@@ -1,6 +1,7 @@
 import {
   PynAccountSettings,
   PynAdminLayout,
+  PynContextSidebar,
   PynOrgHeader,
   PynProfileHeader,
   PynRepoLanding,
@@ -405,13 +406,11 @@ describe('settings areas keep every section', () => {
     ])
   })
 
-  it('organization tabs for an owner', async () => {
+  it('organization sections for an owner', async () => {
     const { w } = await open('/studio/-/audit')
-    const links = w
-      .findComponent(PynOrgHeader)
-      .findAll('nav a')
-      .map((a) => a.attributes('href'))
-    expect(links).toEqual([
+    const sidebar = w.findComponent(PynContextSidebar)
+    const links = sidebar.findAll('a').map((a) => a.attributes('href'))
+    for (const href of [
       '/studio',
       '/studio/-/repositories',
       '/studio/-/teams',
@@ -420,6 +419,7 @@ describe('settings areas keep every section', () => {
       '/studio/-/audit',
       '/studio/-/settings',
     ])
-    expect(w.find('nav[aria-label="Organization"] [aria-current="page"]').text()).toBe('Audit')
+      expect(links).toContain(href)
+    expect(sidebar.find('[aria-current="page"]').text()).toBe('Audit log')
   })
 })

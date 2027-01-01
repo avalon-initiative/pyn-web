@@ -271,8 +271,11 @@ async function loadIssueCount() {
 }
 
 // A server may have issues and still no milestones, which answers 404.
+let milestonesAsked: typeof target.value | undefined
 async function loadMilestoneSupport() {
   const t = target.value
+  if (milestonesAsked === t) return
+  milestonesAsked = t
   try {
     await listMilestones(t, 'open', undefined, 1)
     if (t === target.value) milestonesSupported.value = true

@@ -20,6 +20,7 @@ import {
   repoGroups,
   withoutClosed,
 } from './nav.state'
+import { canonicalName } from './name.state'
 import { ownProfile } from './own-profile.state'
 import { recentItems } from './recent.state'
 import { sessionRepos } from './session-data.state'
@@ -49,6 +50,8 @@ const OWNER_CURRENT: Record<string, string> = {
   'org-audit': 'audit',
 }
 const LIST_OF: Record<string, string> = { 'token-new': 'tokens', 'agent-new': 'agents' }
+// The address may carry any casing; the server answers in lowercase.
+const sameName = (a: string, b: string) => canonicalName(a) === canonicalName(b)
 
 /** The rail and sidebar of the open page; null where a page has neither. */
 export function useAppNav(opts: {
@@ -106,16 +109,18 @@ export function useAppNav(opts: {
   }
 
   function repository(): AppNav {
-    const owner = String(route.params.owner)
-    const name = String(route.params.name)
     const repo = repoNav.value
     const base: AppNav = { global: items.value, railCurrent: 'repos', alone: false }
-    if (!repo || repo.owner !== owner || repo.name !== name || !repo.read) return base
+    const here =
+      repo &&
+      sameName(repo.owner, String(route.params.owner)) &&
+      sameName(repo.name, String(route.params.name))
+    if (!repo || !here || !repo.read) return base
     if (route.path.split('/')[3] === 'settings')
       return {
         ...base,
         sidebar: {
-          title: name,
+          title: repo.name,
           subtitle: t('appNav.settingsSubtitle'),
           avatarUrl: repo.avatarUrl,
           groups: groupsOf(sectionGroups(repo.settings)),
@@ -126,8 +131,8 @@ export function useAppNav(opts: {
     return {
       ...base,
       sidebar: {
-        title: name,
-        subtitle: owner,
+        title: repo.name,
+        subtitle: repo.owner,
         avatarUrl: repo.avatarUrl,
         groups: groupsOf(repoGroups(t, repo)),
         current: repoCurrent(route.path),
@@ -136,9 +141,9 @@ export function useAppNav(opts: {
   }
 
   function owner(): AppNav | null {
-    const name = String(route.params.owner)
     const org = orgNav.value
-    if (!org || org.name !== name) return home('')
+    if (!org || !sameName(org.name, String(route.params.owner))) return home('')
+    const name = org.name
     const view = String(route.name ?? '')
     const base = { global: items.value, railCurrent: 'orgs', alone: true }
     if (view.startsWith('org-settings')) {

@@ -1,6 +1,7 @@
 import {
   PynContextSidebar,
   PynGlobalRail,
+  PynOrgHeader,
   PynRepoShell,
   PynShell,
 } from '@avalon-initiative/pyn-common-ui'
@@ -23,11 +24,17 @@ const repo = {
   role: 'admin',
 }
 
-function stubServer(opts: { user?: string; role?: string | null; permissions?: string[] }) {
-  const { user = 'bob', role = null, permissions = ['read', 'edit_policy'] } = opts
+function stubServer(opts: {
+  user?: string
+  role?: string | null
+  permissions?: string[]
+  repos?: (typeof repo)[]
+}) {
+  const { user = 'bob', role = null, permissions = ['read', 'edit_policy'], repos = [repo] } = opts
   const org = { name: 'acme', role, created_at: '2026-10-01T09:00:00Z' }
-  stubFetch((url: string) => {
-    const [path] = url.split('?')
+  return stubFetch((url: string) => {
+    // The server takes names in any casing and answers in lowercase.
+    const [path] = url.split('?').map((part) => part.replace(/Acme|Game/g, (n) => n.toLowerCase()))
     if (path === '/v1/session')
       return user
         ? json({ user, csrf_token: 't', expires_at: '2030-01-01T00:00:00Z' })
@@ -35,7 +42,7 @@ function stubServer(opts: { user?: string; role?: string | null; permissions?: s
     if (path === '/v1/setup') return json({ initialised: true })
     if (path === '/v1/me') return json({ user, admin: false })
     if (path === '/v1/server') return json({ version: '0', revision: 'x' })
-    if (path === '/v1/repos') return json({ repos: [repo], next_after: null })
+    if (path === '/v1/repos') return json({ repos, next_after: null })
     if (path === '/v1/repos/acme/game') return json(repo)
     if (path === '/v1/repos/acme/game/me') return json({ permissions })
     if (path === '/v1/repos/acme/game/issues') return json({ issues: [], total: 4 })
@@ -84,6 +91,24 @@ describe('repository navigation', () => {
     ])
   })
 
+  it('keeps the sidebar when the address has another casing', async () => {
+    const { w } = await open('/Acme/Game')
+    expect(sidebar(w).props('title')).toBe('game')
+    expect(sidebar(w).props('subtitle')).toBe('acme')
+  })
+
+  it('asks once whether the server has milestones', async () => {
+    const fetched = stubServer({})
+    const { w } = await mountApp('/acme/game/issues/new')
+    await flushPromises()
+    await w.find('[data-issue-form] input').setValue('Gate')
+    await w.find('[data-issue-form]').trigger('submit')
+    await flushPromises()
+    const urls = fetched.mock.calls.map(([u]) => String(u))
+    expect(urls.filter((u) => u.includes('/issues?')).length).toBeGreaterThan(1)
+    expect(urls.filter((u) => /\/milestones\?.*limit=1$/.test(u)).length).toBe(1)
+  })
+
   it('keeps the tabs to the code pages', async () => {
     const { w, router } = await open('/acme/game')
     expect(tabs(w)).toEqual(['Code', 'Pull requests', 'Locks', 'Branches', 'History'])
@@ -122,6 +147,21 @@ describe('organization navigation', () => {
     expect(groups(w)[0]![1]).toEqual(['Home', 'My locks'])
   })
 
+  it('keeps the organization sidebar when the address has another casing', async () => {
+    const { w } = await open('/Acme', { role: 'owner' })
+    expect(sidebar(w).props('title')).toBe('acme')
+  })
+
+  it('leaves the sections to the sidebar, not to header tabs', async () => {
+    const { w, router } = await open('/acme', { role: 'owner' })
+    for (const path of ['/acme', '/acme/-/settings']) {
+      await router.push(path)
+      await flushPromises()
+      expect(w.findComponent(PynOrgHeader).findAll('nav a'), path).toHaveLength(0)
+      expect(sidebar(w).exists(), path).toBe(true)
+    }
+  })
+
   it('offers no management to a member', async () => {
     const { w } = await open('/acme', { role: 'member' })
     expect(groups(w).map(([heading]) => heading)).not.toContain('Manage')
@@ -149,5 +189,17 @@ describe('home and collapsing', () => {
     expect(sidebar(w).exists()).toBe(false)
     await w.find('[data-expand]').trigger('click')
     expect(sidebar(w).exists()).toBe(true)
+  })
+
+  it('drops the repository filter with the search box', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ ...repo, id: `r${i}`, name: `g${i}` }))
+    const { w } = await open('/', { repos: many })
+    const shown = () => groups(w).find(([heading]) => heading === 'Recent repositories')![1]
+    expect(shown()).toHaveLength(10)
+    await sidebar(w).find('input[type="search"]').setValue('g')
+    expect(shown()).toHaveLength(12)
+    await w.find('[data-collapse]').trigger('click')
+    await w.find('[data-expand]').trigger('click')
+    expect(shown()).toHaveLength(10)
   })
 })
