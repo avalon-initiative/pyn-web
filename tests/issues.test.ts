@@ -1,10 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import {
-  PynIssueForm,
-  PynIssuePage,
-  PynRepoShell,
-  PynContextSidebar,
-} from '@avalon-initiative/pyn-common-ui'
+import { PynIssueForm, PynIssuePage, PynContextSidebar } from '@avalon-initiative/pyn-common-ui'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toTimeline } from '../src/state/issue.state'
 import { repo as repoInfo } from './fixtures/landing-data'
