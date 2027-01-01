@@ -115,7 +115,7 @@ export const topBarExtras = (
   navItems: NavItem[],
   accountItems: AccountMenuItem[],
 ): AccountMenuItem[] => [
-  { id: 'my-locks', label: 'Your locks', href: '/_/locks' },
+  { id: 'my-locks', label: 'Locks', href: '/_/locks' },
   { id: 'orgs', label: 'Your organizations', href: '/_/orgs' },
   { id: 'people', label: 'People', href: '/_/people' },
   ...navItems.map((i) => ({ id: i.id, label: i.label, href: i.href })),

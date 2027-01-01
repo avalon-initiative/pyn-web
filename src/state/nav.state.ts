@@ -124,13 +124,11 @@ export function adminSections(): SettingsSection[] {
   ].map((s) => ({ ...s, icon: ADMIN_ICONS[s.id] }))
 }
 
-/** What every sidebar starts with; a signed-out visitor gets the public pages instead. */
+/** Your own pages: the list on pages about the whole server, the pinned row everywhere else. */
 export function personalItems(
   t: Translate,
   opts: {
-    user: string
     locksHeld: number
-    publicHome: boolean
     /** False on a server without the lists of your issues and pull requests. */
     work?: boolean
     issues?: number
@@ -138,7 +136,6 @@ export function personalItems(
   },
 ): NavItem[] {
   const home = { id: 'home', label: t('appNav.home'), href: '/', icon: 'home' }
-  if (!opts.user) return opts.publicHome ? [home, explore(t)] : [explore(t)]
   // A count is text, as the library drops a numeric 0.
   const counted = (count: number | undefined, label: (count: number) => string) =>
     count === undefined ? {} : { badge: String(count), badgeLabel: label(count) }
@@ -171,18 +168,11 @@ export function personalItems(
   ]
 }
 
-const explore = (t: Translate): NavItem => ({
-  id: 'explore',
-  label: t('appNav.explore'),
-  href: '/_/explore',
-  icon: 'globe',
-})
-
 /** The destinations across the server, listed on the pages about all of it. */
 export const browseItems = (t: Translate): NavItem[] => [
   { id: 'repos', label: t('appNav.repositories'), href: '/_/repos', icon: 'repo' },
   { id: 'orgs', label: t('appNav.organizations'), href: '/_/orgs', icon: 'building' },
-  explore(t),
+  { id: 'explore', label: t('appNav.explore'), href: '/_/explore', icon: 'globe' },
 ]
 
 /** The recently opened repositories first, then the rest. */
@@ -304,7 +294,6 @@ export function orgGroups(t: Translate, org: OrgNav): NavGroup[] {
   const groups: NavGroup[] = [
     {
       id: 'org',
-      heading: org.name,
       items: [
         item('overview', t('appNav.overview'), '', 'building'),
         item('repositories', t('appNav.repositories'), 'repositories', 'repo'),

@@ -62,7 +62,6 @@ export function useAppNav(opts: {
   user: Ref<string>
   admin: Ref<boolean>
   hasProvider: () => boolean
-  publicHome: boolean
 }) {
   const { route, user, admin } = opts
   const { t } = useT()
@@ -82,18 +81,21 @@ export function useAppNav(opts: {
     { immediate: true },
   )
 
-  const groupsOf = (groups: NavGroup[]) => {
-    const you = personalItems(t, {
-      user: user.value,
+  const personal = () => {
+    const items = personalItems(t, {
       locksHeld: locksHeld.value,
-      publicHome: opts.publicHome,
       work: myWorkSupported.value,
       issues: myIssueTotal.value,
       pulls: myPullTotal.value,
     })
-    const all = [{ id: 'you', items: you }, ...groups]
-    return acting.value ? withoutClosed(all, closedPath) : all
+    return acting.value ? items.filter((i) => !closedPath(i.href)) : items
   }
+  const open = (groups: NavGroup[]) => (acting.value ? withoutClosed(groups, closedPath) : groups)
+  /** A page of one repository, organization or settings area: your own pages are pinned under it. */
+  const scoped = (groups: NavGroup[]) => ({
+    groups: open(groups),
+    pinned: user.value ? personal() : undefined,
+  })
 
   const person = () => ({
     title: ownProfile.value.display_name || user.value,
@@ -106,7 +108,7 @@ export function useAppNav(opts: {
     return {
       ...person(),
       subtitle: t('appNav.personalAccount'),
-      groups: groupsOf(homeGroups(t, repos)),
+      groups: open([{ id: 'you', items: personal() }, ...homeGroups(t, repos)]),
       current: current || undefined,
     }
   }
@@ -118,13 +120,13 @@ export function useAppNav(opts: {
     const here = repo && sameName(repo.owner, owner) && sameName(repo.name, name)
     // Signed out, a repository that cannot be seen looks like any other page.
     if (!repo || !here || !repo.read)
-      return user.value ? { title: name, subtitle: owner, groups: groupsOf([]) } : null
+      return user.value ? { title: name, subtitle: owner, ...scoped([]) } : null
     if (route.path.split('/')[3] === 'settings')
       return {
         title: repo.name,
         subtitle: t('appNav.settingsSubtitle'),
         avatarUrl: repo.avatarUrl,
-        groups: groupsOf(settingsGroups(repo.settings)),
+        ...scoped(sectionGroups(repo.settings)),
         current: route.path.split('/')[4] || 'settings',
         back: { href: repoPath(repo), label: t('appNav.backToRepository') },
       }
@@ -132,7 +134,7 @@ export function useAppNav(opts: {
       title: repo.name,
       subtitle: repo.owner,
       avatarUrl: repo.avatarUrl,
-      groups: groupsOf(repoGroups(t, repo)),
+      ...scoped(repoGroups(t, repo)),
       current: repoCurrent(route.path),
     }
   }
@@ -149,7 +151,7 @@ export function useAppNav(opts: {
         title: name,
         subtitle: t('appNav.settingsSubtitle'),
         avatarUrl: org.avatarUrl,
-        groups: groupsOf(settingsGroups(sections)),
+        ...scoped(sectionGroups(sections)),
         current: route.path.split('/')[4] || 'settings',
         back: { href: orgPath(name), label: t('appNav.backToOrganization') },
       }
@@ -158,20 +160,17 @@ export function useAppNav(opts: {
       title: name,
       subtitle: t('appNav.organization'),
       avatarUrl: org.avatarUrl,
-      groups: groupsOf(orgGroups(t, org)),
+      ...scoped(orgGroups(t, org)),
       current: OWNER_CURRENT[view],
     }
   }
 
-  // A group with no heading of its own would read as more personal pages.
-  const settingsGroups = (sections: SettingsSection[]) =>
-    sectionGroups(sections).map((g) => ({ ...g, heading: g.heading ?? t('appNav.settings') }))
-
   const settings = (sections: SettingsSection[], current: string): AppNav => ({
     ...person(),
     subtitle: t('appNav.settingsSubtitle'),
-    groups: groupsOf(settingsGroups(sections)),
+    ...scoped(sectionGroups(sections)),
     current,
+    back: { href: '/', label: t('appNav.backToHome') },
   })
 
   const nav = computed<AppNav | null>(() => {

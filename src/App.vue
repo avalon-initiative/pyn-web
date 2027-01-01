@@ -263,7 +263,6 @@ const { nav, search: searchNav } = useAppNav({
   user,
   admin,
   hasProvider: () => !!signInOptions.value?.external,
-  publicHome: !!props.home,
 })
 provide(personHrefKey, profileHref)
 provide(paletteKey, { show: palette.show, showFiles: palette.showFiles })

@@ -19,6 +19,7 @@ onMounted(() => emit('search', '', ''))
     :subtitle="sidebar.subtitle"
     :avatar-url="sidebar.avatarUrl"
     :groups="sidebar.groups"
+    :pinned="sidebar.pinned"
     :current="sidebar.current"
     :back="sidebar.back"
     :collapsible="!drawer"

@@ -132,7 +132,7 @@ describe('palette items', () => {
   it('filters locally with the library match and appends server people', () => {
     const people = [{ id: 'person:zed', label: 'zed', group: 'People', href: '/zed' }]
     const shown = paletteItems(items(), 'lock', people)
-    expect(shown.map((i) => i.label)).toContain('Your locks')
+    expect(shown.map((i) => i.label)).toContain('Locks')
     expect(shown.map((i) => i.label)).not.toContain('Dashboard')
     expect(shown.at(-1)?.id).toBe('person:zed')
   })

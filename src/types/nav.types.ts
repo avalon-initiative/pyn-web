@@ -1,4 +1,4 @@
-import type { NavGroup, OrgRole } from '@avalon-initiative/pyn-common-ui'
+import type { NavGroup, NavItem, OrgRole } from '@avalon-initiative/pyn-common-ui'
 import type { SettingsSection } from '@avalon-initiative/pyn-common-ui'
 
 /** The sidebar of the open page. */
@@ -7,6 +7,8 @@ export interface AppNav {
   subtitle?: string
   avatarUrl?: string | null
   groups: NavGroup[]
+  /** Your own pages, under a sidebar that is about something else. */
+  pinned?: NavItem[]
   current?: string
   back?: { href: string; label: string }
 }

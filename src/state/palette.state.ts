@@ -112,7 +112,7 @@ export function pageItems(admin: boolean): CommandItem[] {
   })
   const pages = [
     page('dashboard', 'Dashboard', '/', 'g d'),
-    page('my-locks', 'Your locks', '/_/locks', 'g m'),
+    page('my-locks', 'Locks', '/_/locks', 'g m'),
     page('notifications', 'Notifications', '/_/invitations', 'g n'),
     page('settings', 'Account settings', '/_/settings'),
     page('new-repo', 'New repository', '/_/new'),

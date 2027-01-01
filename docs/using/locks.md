@@ -74,7 +74,7 @@ pages and the agent's page), which takes the lock from your own agent as a new l
 be taken over. The server decides whose a lock is, so an agent's lock is not counted as one you took yourself until you
 take it over.
 
-## Your locks
+## Locks
 
-**Your locks** (the lock count in the top bar, the account menu, or `g` `m`) lists every lock you hold across all
+**Locks** (the lock count in the top bar, the account menu, or `g` `m`) lists every lock you hold across all
 repositories, with the repository of each, the same search and the same release and renew buttons. The dashboard's **Locks held** and **Locks about to expire** cards show the same locks at a glance.

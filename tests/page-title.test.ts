@@ -10,7 +10,7 @@ const title = (path: string) => pageTitle(pageName(router.resolve(path)), 'PYN')
 describe('page title', () => {
   it.each([
     // Account
-    ['/_/locks', 'Your locks · PYN'],
+    ['/_/locks', 'Locks · PYN'],
     ['/_/explore', 'Explore · PYN'],
     ['/_/settings/keys', 'SSH keys · PYN'],
     ['/_/settings/tokens/new', 'New token · PYN'],

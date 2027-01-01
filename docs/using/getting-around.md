@@ -25,12 +25,12 @@ From left to right:
   to open it. Enter opens the matching repository, or the command palette when nothing matches.
 - **Explore**: public repositories on the server.
 - **+ (Create)**: New repository and New organization.
-- **Lock count**: shows only while you hold locks, and links to [your locks](locks.md#your-locks). It is highlighted
+- **Lock count**: shows only while you hold locks, and links to [your locks](locks.md#locks). It is highlighted
   when one of them has less than an hour left.
 - **Bell**: security notices and organization invitations. Accept or decline an invitation, or dismiss a notice,
   right from the list.
 - **Avatar**: the account menu: your profile, repositories, stars, the repositories you watch, organizations,
-  People, Settings, Your locks, keyboard shortcuts, the theme (light, dark or system) and Sign out. Server
+  People, Settings, Locks, keyboard shortcuts, the theme (light, dark or system) and Sign out. Server
   administrators also see [Server administration](server-administration.md). Signing out takes you, and every other
   open tab that was signed in, to the sign-in page.
 
@@ -39,17 +39,16 @@ not matched it to an account.
 
 ## The sidebar
 
-There is one sidebar, and it starts with the same pages everywhere: Home, Your issues, Your pull
-requests and Your locks, each with your own count. Signed out, it starts with
-Explore.
+There is one sidebar. Its pages are about where you are, and your own (Home, Issues, Pull requests and Locks, each
+with your count) are a row of icons above **Collapse sidebar**; point at one, or focus it, to see its name. Signed
+out, there is no such row.
 
-- On **Home** and the pages about the whole server, Repositories, Organizations and Explore follow, with your recent
-  repositories and a search over all of them.
-- In a **repository** its own pages follow: Code, Planning (Issues, Epics, Milestones and Labels) and Boards; under
-  Build, Pipelines; under Understand, Insights and Policy; under Manage, Settings. Boards and Pipelines are marked
-  **Later** until they exist.
-- In an **organization**, the organization's pages follow.
-- Inside **settings** the settings pages follow; repository and organization settings have a link back.
+- On **Home** and the pages about the whole server, your own pages are the list itself, followed by Repositories,
+  Organizations and Explore, then your recent repositories and a search over all of them.
+- In a **repository**: Code, Planning (Issues, Epics, Milestones and Labels) and Boards; under Build, Pipelines; under
+  Understand, Insights and Policy; under Manage, Settings. Boards and Pipelines are marked **Later** until they exist.
+- In an **organization**: the organization's pages.
+- In **settings**: the settings pages, with a link back at the top.
 
 An item with more pages shows an arrow; point at it, or press the right arrow key, to open them. **Collapse sidebar**
 folds the same sidebar into icons, and the browser remembers the choice on every page.
@@ -63,7 +62,7 @@ to them and to the getting-started guide.
 
 - **Assigned to you**: open issues assigned to you, open pull requests assigned to you or waiting for your review, and
   the locks you hold. **View all** opens the full list.
-- **Locks about to expire**: the ones running out soon. It links to [your locks](locks.md#your-locks).
+- **Locks about to expire**: the ones running out soon. It links to [your locks](locks.md#locks).
 
 With a server too old to list your issues and pull requests, the sidebar leaves those two entries out and a
 **Locks held** card takes the place of Assigned to you.
@@ -97,7 +96,7 @@ straight to a page:
 | Keys    | Goes to                                           |
 | ------- | ------------------------------------------------- |
 | `g` `d` | Dashboard                                         |
-| `g` `m` | Your locks                                        |
+| `g` `m` | Locks                                             |
 | `g` `n` | Notifications (invitations)                       |
 | `g` `s` | Settings: the repository's inside one, else yours |
 | `g` `c` | Code (in a repository)                            |

@@ -5,7 +5,7 @@ import {
   PynRepoShell,
   PynShell,
 } from '@avalon-initiative/pyn-common-ui'
-import type { NavGroup } from '@avalon-initiative/pyn-common-ui'
+import type { NavGroup, NavItem } from '@avalon-initiative/pyn-common-ui'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { jsonLater as json, stubFetch } from './helpers/http'
@@ -71,6 +71,8 @@ type W = Awaited<ReturnType<typeof open>>['w']
 const sidebar = (w: W) => w.findComponent(PynContextSidebar)
 const groups = (w: W) =>
   (sidebar(w).props('groups') as NavGroup[]).map((g) => [g.heading, g.items.map((i) => i.label)])
+const pinned = (w: W) => sidebar(w).props('pinned') as NavItem[] | undefined
+const yours = ['Home', 'Issues', 'Pull requests', 'Locks']
 const tabs = (w: W) =>
   w
     .findComponent(PynRepoShell)
@@ -83,16 +85,16 @@ afterEach(() => {
 })
 
 describe('repository navigation', () => {
-  it('has one sidebar, the personal pages first', async () => {
+  it('has one sidebar, Code first and your own pages pinned', async () => {
     const { w } = await open('/acme/game')
     expect(w.findAllComponents(PynContextSidebar)).toHaveLength(1)
     expect(groups(w)).toEqual([
-      [undefined, ['Home', 'Your issues', 'Your pull requests', 'Your locks']],
       [undefined, ['Code', 'Planning', 'Boards']],
       ['Build', ['Pipelines']],
       ['Understand', ['Insights', 'Policy']],
       ['Manage', ['Settings']],
     ])
+    expect(pinned(w)!.map((i) => i.label)).toEqual(yours)
   })
 
   it('keeps the sidebar when the address has another casing', async () => {
@@ -155,6 +157,7 @@ describe('repository navigation', () => {
   it('gives a signed-out visitor the sidebar without the personal pages', async () => {
     const { w } = await open('/acme/game', { user: '', permissions: ['read'] })
     expect(sidebar(w).exists()).toBe(true)
+    expect(pinned(w)).toBeUndefined()
     expect(w.find('a[href="/_/locks"]').exists()).toBe(false)
   })
 
@@ -165,16 +168,15 @@ describe('repository navigation', () => {
 })
 
 describe('organization navigation', () => {
-  it('has one sidebar with the personal pages on top', async () => {
+  it('has one sidebar with your own pages pinned', async () => {
     const { w } = await open('/acme', { role: 'owner' })
     expect(groups(w).map(([heading]) => heading)).toEqual([
       undefined,
-      'acme',
       translate('appNav.workHeading'),
       'People',
       'Manage',
     ])
-    expect(groups(w)[0]![1]).toEqual(['Home', 'Your issues', 'Your pull requests', 'Your locks'])
+    expect(pinned(w)!.map((i) => i.label)).toEqual(yours)
   })
 
   it('keeps the organization sidebar when the address has another casing', async () => {
@@ -202,16 +204,16 @@ describe('home and collapsing', () => {
   it('lists the destinations and the repositories', async () => {
     const { w } = await open('/')
     expect(groups(w)).toEqual([
-      [undefined, ['Home', 'Your issues', 'Your pull requests', 'Your locks']],
+      [undefined, yours],
       ['Browse', ['Repositories', 'Organizations', 'Explore']],
       ['Recent repositories', ['acme/game']],
     ])
+    expect(pinned(w)).toBeUndefined()
   })
 
-  it('starts every signed-in sidebar with the same personal pages', async () => {
-    const { w, router } = await open('/', { role: 'owner' })
-    const first = () => (sidebar(w).props('groups') as NavGroup[])[0]!.items.map((i) => i.id)
-    const home = first()
+  it('pins the same pages under every other signed-in sidebar, settings with a way back', async () => {
+    const { w, router } = await open('/', { role: 'owner', permissions: ['read', 'manage_roles'] })
+    const home = (sidebar(w).props('groups') as NavGroup[])[0]!.items.map((i) => i.id)
     for (const path of [
       '/acme',
       '/acme/-/settings',
@@ -222,7 +224,18 @@ describe('home and collapsing', () => {
     ]) {
       await router.push(path)
       await flushPromises()
-      expect(first(), path).toEqual(home)
+      expect(
+        pinned(w)!.map((i) => i.id),
+        path,
+      ).toEqual(home)
+      if (!path.includes('settings')) continue
+      expect(sidebar(w).props('back'), path).toBeDefined()
+      // Collapsed, an item without an icon shows as two letters.
+      const items = (sidebar(w).props('groups') as NavGroup[]).flatMap((g) => g.items)
+      expect(
+        items.filter((i) => !i.icon),
+        path,
+      ).toEqual([])
     }
   })
 
@@ -243,7 +256,7 @@ describe('home and collapsing', () => {
 
 describe('your work', () => {
   const badges = (w: W) =>
-    (sidebar(w).props('groups') as NavGroup[])[0]!.items.map((i) => [i.id, i.badge])
+    (pinned(w) ?? (sidebar(w).props('groups') as NavGroup[])[0]!.items).map((i) => [i.id, i.badge])
 
   it('counts your own in every sidebar, zero included', async () => {
     const { w } = await open('/acme/game')
