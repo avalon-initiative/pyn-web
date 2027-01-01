@@ -16,8 +16,8 @@ _The dashboard after signing in._
 
 From left to right:
 
-- **Menu button**: on a narrow screen, opens the sidebar of the page (with the icon rail, where there is one) in a
-  drawer. Pages without a sidebar have the button at every width.
+- **Menu button**: on a narrow screen, opens the sidebar of the page in a drawer. Pages without a
+  sidebar have the button at every width.
 - **PYN**: back to the dashboard.
 - **Owner switcher**: the account or organization you are looking at. Open it to switch between yourself and the
   organizations you belong to. Inside a repository it reads `owner / repository`.
@@ -39,16 +39,19 @@ not matched it to an account.
 
 ## The sidebar
 
-- **Home** and the pages about the whole server list Home, My locks, Repositories, Organizations and Explore, with your
-  recent repositories and a search over all of them.
-- A **repository** has a rail of icons for those destinations and a sidebar of its own: Code, Planning (Issues,
-  Epics, Milestones and Labels) and Boards; under Build, Pipelines; under Understand, Insights and Policy; under Manage, Settings. Boards
-  and Pipelines are marked **Later** until they exist.
-- An **organization** has one sidebar: Home and My locks on top, then the organization's pages.
-- Inside **settings** the sidebar lists the settings pages, with a link back.
+There is one sidebar, and it starts with the same pages everywhere: Home and Your locks. Signed out, it starts with
+Explore.
+
+- On **Home** and the pages about the whole server, Repositories, Organizations and Explore follow, with your recent
+  repositories and a search over all of them.
+- In a **repository** its own pages follow: Code, Planning (Issues, Epics, Milestones and Labels) and Boards; under
+  Build, Pipelines; under Understand, Insights and Policy; under Manage, Settings. Boards and Pipelines are marked
+  **Later** until they exist.
+- In an **organization**, the organization's pages follow.
+- Inside **settings** the settings pages follow; repository and organization settings have a link back.
 
 An item with more pages shows an arrow; point at it, or press the right arrow key, to open them. **Collapse sidebar**
-folds the sidebar into the icon rail, and the browser remembers the choice.
+folds the same sidebar into icons, and the browser remembers the choice on every page.
 
 ## The dashboard
 

@@ -1,6 +1,6 @@
 {
   "home": "Home",
-  "myLocks": "My locks",
+  "myLocks": "Your locks",
   "repositories": "Repositories",
   "organizations": "Organizations",
   "explore": "Explore",
@@ -11,7 +11,6 @@
   "settingsSubtitle": "Settings",
   "backToRepository": "Back to repository",
   "backToOrganization": "Back to organization",
-  "backHome": "Back to home",
   "browseHeading": "Browse",
   "recentHeading": "Recent repositories",
   "code": "Code",

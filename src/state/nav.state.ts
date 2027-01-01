@@ -124,14 +124,13 @@ export function adminSections(): SettingsSection[] {
   ].map((s) => ({ ...s, icon: ADMIN_ICONS[s.id] }))
 }
 
-/** The destinations across the server; only pages that exist. */
-export function globalItems(
+/** What every sidebar starts with; a signed-out visitor gets the public pages instead. */
+export function personalItems(
   t: Translate,
   opts: { user: string; locksHeld: number; publicHome: boolean },
 ): NavItem[] {
-  const explore = { id: 'explore', label: t('appNav.explore'), href: '/_/explore', icon: 'globe' }
   const home = { id: 'home', label: t('appNav.home'), href: '/', icon: 'home' }
-  if (!opts.user) return opts.publicHome ? [home, explore] : [explore]
+  if (!opts.user) return opts.publicHome ? [home, explore(t)] : [explore(t)]
   return [
     home,
     {
@@ -142,13 +141,22 @@ export function globalItems(
       badge: opts.locksHeld,
       badgeLabel: t('appNav.lockCount', { count: opts.locksHeld }, opts.locksHeld),
     },
-    { id: 'repos', label: t('appNav.repositories'), href: '/_/repos', icon: 'repo' },
-    { id: 'orgs', label: t('appNav.organizations'), href: '/_/orgs', icon: 'building' },
-    explore,
   ]
 }
 
-const personal = (items: NavItem[]) => items.filter((i) => i.id === 'home' || i.id === 'locks')
+const explore = (t: Translate): NavItem => ({
+  id: 'explore',
+  label: t('appNav.explore'),
+  href: '/_/explore',
+  icon: 'globe',
+})
+
+/** The destinations across the server, listed on the pages about all of it. */
+export const browseItems = (t: Translate): NavItem[] => [
+  { id: 'repos', label: t('appNav.repositories'), href: '/_/repos', icon: 'repo' },
+  { id: 'orgs', label: t('appNav.organizations'), href: '/_/orgs', icon: 'building' },
+  explore(t),
+]
 
 /** The recently opened repositories first, then the rest. */
 export function homeRepos(repos: RepoRef[], recent: RecentItem[], query: string): NavItem[] {
@@ -161,14 +169,9 @@ export function homeRepos(repos: RepoRef[], recent: RecentItem[], query: string)
   })
 }
 
-export function homeGroups(t: Translate, items: NavItem[], repos: NavItem[]): NavGroup[] {
+export function homeGroups(t: Translate, repos: NavItem[]): NavGroup[] {
   const groups: NavGroup[] = [
-    { id: 'you', items: personal(items) },
-    {
-      id: 'browse',
-      heading: t('appNav.browseHeading'),
-      items: items.filter((i) => !personal(items).includes(i)),
-    },
+    { id: 'browse', heading: t('appNav.browseHeading'), items: browseItems(t) },
   ]
   if (repos.length)
     groups.push({
@@ -263,8 +266,7 @@ export function repoGroups(t: Translate, repo: RepoNav): NavGroup[] {
   return groups
 }
 
-/** The person's destinations sit on top: organization pages have no rail beside them. */
-export function orgGroups(t: Translate, items: NavItem[], org: OrgNav): NavGroup[] {
+export function orgGroups(t: Translate, org: OrgNav): NavGroup[] {
   const may = new Set(orgTabs(org.role).map((tab) => tab.section))
   const item = (id: string, label: string, section: string, icon: string): NavItem => ({
     id,
@@ -273,7 +275,6 @@ export function orgGroups(t: Translate, items: NavItem[], org: OrgNav): NavGroup
     icon,
   })
   const groups: NavGroup[] = [
-    { id: 'you', items: personal(items) },
     {
       id: 'org',
       heading: org.name,

@@ -221,6 +221,7 @@ watch(
       :status="status"
       :labels="labels"
       :selected-label="selectedLabel"
+      :kind="fixedType === 'epic' ? 'epic' : undefined"
       :types="fixedType ? undefined : ISSUE_TYPES"
       :milestones="milestones ?? undefined"
       :selected-milestone="selectedMilestone"
