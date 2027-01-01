@@ -241,7 +241,7 @@ function planning(t: Translate, repo: RepoNav): NavItem[] {
   children.push(page('epics', t('appNav.epics'), 'issue'))
   if (repo.milestones) children.push(page('milestones', t('appNav.milestones'), 'milestone'))
   children.push(page('labels', t('appNav.labels'), 'tag'))
-  const item = { ...page('issues', t('appNav.planning'), 'board'), id: 'planning', ...count }
+  const item = { ...page('issues', t('appNav.planning'), 'calendar'), id: 'planning', ...count }
   return [{ ...item, children }, boards]
 }
 
