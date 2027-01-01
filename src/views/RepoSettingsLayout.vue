@@ -3,12 +3,10 @@ import { PynRepoSettings, repoPath, repoSettingsPath } from '@avalon-initiative/
 import { computed, inject, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { repoKey, sessionKey } from '../state/context.state'
-import { useT } from '../state/i18n.state'
 import { isRepoOwner } from '../state/repo-access.state'
 import { repoSettingsSections } from '../state/nav.state'
 
-const { t } = useT()
-const { target, permissions, org, issuesSupported } = inject(repoKey)!
+const { target, permissions, org } = inject(repoKey)!
 const { user, admin } = inject(sessionKey)!
 const route = useRoute()
 const router = useRouter()
@@ -19,8 +17,6 @@ const items = computed(() =>
     permissions: permissions.value,
     isOwner: isOwner.value,
     serverAdmin: admin.value,
-    issues: issuesSupported?.value,
-    labelsText: t('issueViews.labelsTab'),
   }).map((s) => ({ section: s.id, label: s.label, group: s.group, icon: s.icon })),
 )
 const current = computed(() => route.path.split('/')[4] || 'settings')

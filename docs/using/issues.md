@@ -7,8 +7,8 @@ audience: user
 # Issues and labels
 
 Issues are written `#N` and pull requests `!N`, numbered apart from each other; text such as descriptions and commit
-messages links both. **Issues** in the repository's sidebar, with the count of open ones, appears when the server supports issues; on an
-older server the issue pages say so.
+messages links both. **Planning** in the repository's sidebar holds **Issues**, with the count of open ones, **Milestones** and
+**Labels**. They appear when the server supports issues; on an older server the issue pages say so.
 
 ## The list
 
@@ -43,5 +43,5 @@ team-only. On a public repository, someone whose role only lets them read is not
 
 ## Labels
 
-**Settings, Labels** lists the repository's labels, each with a name, a colour and a description. Creating, editing and
-deleting them needs permission to edit the policy. Deleting a label takes it off every issue.
+**Labels**, under Planning, lists the repository's labels, each with a name, a colour and a description. Everyone who can
+see the repository can read them; creating, editing and deleting them needs permission to edit the policy. Deleting a label takes it off every issue.

@@ -23,10 +23,10 @@ import type {
 import type { OrgNav, RepoNav } from '../types/nav.types'
 import type { Translate } from '../types/i18n.types'
 import { POLICY_PATH } from './policy.state'
-import { withOrgWebhooks, withRepoLabels, withRepoTabs, withRepoWebhooks } from './repo-tabs.state'
+import { withOrgWebhooks, withRepoTabs, withRepoWebhooks } from './repo-tabs.state'
 
 /** Repository pages with no tabs; the others belong to the code. */
-const NOT_CODE = new Set(['issues', 'milestones', 'insights', 'settings'])
+const NOT_CODE = new Set(['issues', 'milestones', 'labels', 'insights', 'settings'])
 const HOME_REPOS = 10
 
 /** The tabs of the code pages. */
@@ -47,23 +47,19 @@ export function repoSettingsSections(opts: {
   permissions: string[]
   isOwner: boolean
   serverAdmin: boolean
-  issues?: boolean
-  labelsText: string
 }): SettingsSection[] {
-  const { target, permissions, isOwner, serverAdmin, issues, labelsText } = opts
+  const { target, permissions, isOwner, serverAdmin } = opts
   // Invitations are managed on Collaborators and teams.
   const items = repoSettingsNav(permissions, isOwner, { serverAdmin }).filter(
     (i) => i.section !== 'invites',
   )
-  return withRepoLabels(withRepoWebhooks(items, permissions), permissions, issues, labelsText).map(
-    (i) => ({
-      id: i.section,
-      label: i.label,
-      group: i.group,
-      icon: i.icon,
-      href: repoSettingsPath(target, i.section),
-    }),
-  )
+  return withRepoWebhooks(items, permissions).map((i) => ({
+    id: i.section,
+    label: i.label,
+    group: i.group,
+    icon: i.icon,
+    href: repoSettingsPath(target, i.section),
+  }))
 }
 
 export const orgSettingsSections = (name: string, role: OrgNav['role']): SettingsSection[] =>
@@ -197,38 +193,44 @@ const popOut = (sections: SettingsSection[]): NavItem[] | undefined =>
     ? sections.map((s) => ({ id: `settings:${s.id}`, label: s.label, href: s.href }))
     : undefined
 
+/** The Planning item and its pages; only Boards without issues on the server. */
+function planning(t: Translate, repo: RepoNav): NavItem[] {
+  const boards = later('boards', t('appNav.boards'), 'board')
+  if (!repo.issues) return [boards]
+  const page = (id: string, label: string, icon: string): NavItem => ({
+    id,
+    label,
+    href: repoPath(repo, id),
+    icon,
+  })
+  const count = {
+    badge: repo.openIssues,
+    badgeLabel: t('appNav.issueCount', { count: repo.openIssues ?? 0 }),
+  }
+  const children: NavItem[] = [{ ...page('issues', t('appNav.issues'), 'issue'), ...count }]
+  if (repo.milestones) children.push(page('milestones', t('appNav.milestones'), 'milestone'))
+  children.push(page('labels', t('appNav.labels'), 'tag'))
+  return [
+    {
+      ...page('issues', t('appNav.planning'), 'board'),
+      id: 'planning',
+      ...count,
+      children: [...children, boards],
+    },
+  ]
+}
+
 export function repoGroups(t: Translate, repo: RepoNav): NavGroup[] {
   if (!repo.read) return []
   const at = (section?: string) => repoPath(repo, section)
-  const work: NavItem[] = []
-  if (repo.issues) {
-    const issues: NavItem = {
-      id: 'issues',
-      label: t('appNav.issues'),
-      href: at('issues'),
-      icon: 'issue',
-      badge: repo.openIssues,
-      badgeLabel: t('appNav.issueCount', { count: repo.openIssues ?? 0 }),
-    }
-    const labels = repo.settings.find((s) => s.id === 'labels')
-    if (labels)
-      issues.children = [
-        { id: 'all-issues', label: t('appNav.allIssues'), href: at('issues') },
-        { id: 'labels', label: labels.label, href: labels.href },
-      ]
-    work.push(issues)
-    if (repo.milestones)
-      work.push({
-        id: 'milestones',
-        label: t('appNav.milestones'),
-        href: at('milestones'),
-        icon: 'milestone',
-      })
-  }
-  work.push(later('boards', t('appNav.boards'), 'board'))
   const groups: NavGroup[] = [
-    { id: 'code', items: [{ id: 'code', label: t('appNav.code'), href: at(), icon: 'code' }] },
-    { id: 'work', heading: t('appNav.workHeading'), items: work },
+    {
+      id: 'code',
+      items: [
+        { id: 'code', label: t('appNav.code'), href: at(), icon: 'code' },
+        ...planning(t, repo),
+      ],
+    },
     {
       id: 'build',
       heading: t('appNav.buildHeading'),

@@ -45,7 +45,6 @@ import { useBranches, useRefName, useViewing } from '../state/branch.state'
 import { compareChanges, useBranchCompare } from '../state/compare.state'
 import { repoKey, sessionKey } from '../state/context.state'
 import { useContributorCommits } from '../state/contributors.state'
-import { useT } from '../state/i18n.state'
 import { mayReadFreeze, useOwnerFreeze } from '../state/freeze.state'
 import { refusedSignedOut } from '../state/public.state'
 import { signInHref } from '../state/sign-in.state'
@@ -67,7 +66,6 @@ const STRIP_LOCKS = 50
 const MAX_PAGE = 200
 const CONTRIBUTOR_COMMITS = 200
 const FORK_MENU = 10
-const { t } = useT()
 const route = useRoute()
 const router = useRouter()
 const { user, admin, requestSignIn } = inject(sessionKey)!
@@ -393,8 +391,6 @@ publishNav(repoNav, () => {
           permissions: permissions.value,
           isOwner: isRepoOwner(owner.value, user.value, org.value),
           serverAdmin: admin.value,
-          issues: issuesSupported.value,
-          labelsText: t('issueViews.labelsTab'),
         }),
       }
     : null
