@@ -10,14 +10,19 @@ import type {
   BoardSettings,
   BoardStatus,
   IssueStateReason,
+  SprintDraft,
+  SprintEdit,
+  SprintEnd,
+  SprintFilter,
   TeamInfo,
 } from '@avalon-initiative/pyn-common-ui'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ApiError } from '../api/client'
 import type { Schemas } from '../api/schema'
 import type { BoardSettingsSource, BoardSource } from '../types/board.types'
 import { useAction } from './action.state'
 import { toIssueSummary } from './issue.state'
+import { inSprintView, sprintQuery, useSprints } from './sprint.state'
 
 type Wire = Schemas
 
@@ -46,6 +51,8 @@ const toCard = (i: Wire['BoardItem']): BoardCard => ({
   name: i.name,
   issue: toIssueSummary(i.issue, i),
   status: i.status,
+  sprint: i.sprint,
+  carriedOver: i.carried_over ?? undefined,
 })
 
 const keyOf = (owner: string, name: string, number: number) => `${owner}/${name}#${number}`
@@ -56,7 +63,7 @@ const filterOf = (status: number | null) => (status === null ? 'none' : String(s
 const emptyColumn = (status: number | null): BoardColumnData => ({ status, items: [], count: 0 })
 
 /** One board with a page of issues per column, and its writes. */
-export function useBoard(source: BoardSource) {
+export function useBoard(source: BoardSource, wanted: () => SprintFilter = () => 'all') {
   const board = ref<Wire['Board'] | null>(null)
   const columns = ref<BoardColumnData[]>([])
   const cursors = new Map<number | null, string>()
@@ -73,6 +80,16 @@ export function useBoard(source: BoardSource) {
   const statusClose = useAction()
   const edit = useAction()
   const destroy = useAction()
+  const sprintWrites = {
+    create: useAction(),
+    edit: useAction(),
+    start: useAction(),
+    complete: useAction(),
+    delete: useAction(),
+  }
+  const joining = useAction()
+  const leaving = useAction()
+  const sprints = useSprints(source)
   const writes = [
     add,
     move,
@@ -84,9 +101,23 @@ export function useBoard(source: BoardSource) {
     statusClose,
     edit,
     destroy,
+    joining,
+    leaving,
+    ...Object.values(sprintWrites),
   ]
-  const reading = ref(false)
-  const busy = computed(() => reading.value || writes.some((w) => w.busy.value))
+  const reading = ref(0)
+  const busy = computed(() => reading.value > 0 || writes.some((w) => w.busy.value))
+
+  // What is shown: a sprint the board does not have shows all issues.
+  const filter = computed<SprintFilter>(() => {
+    const want = wanted()
+    if (!sprints.list.value?.length) return 'all'
+    if (typeof want !== 'number') return want
+    return sprints.list.value.some((s) => s.number === want) ? want : 'all'
+  })
+  // The filter the columns hold, and a count that voids replies to earlier reads.
+  let readAs: SprintFilter = 'all'
+  let turn = 0
 
   const column = (status: number | null) => columns.value.find((c) => c.status === status)
   const idsOf = (b: Wire['Board']) => [null, ...b.statuses.map((s) => s.id)]
@@ -101,7 +132,9 @@ export function useBoard(source: BoardSource) {
   async function fill(status: number | null) {
     const target = column(status)
     if (!target) return
-    const got = await source.items({ status: filterOf(status) })
+    const at = turn
+    const got = await source.items({ status: filterOf(status), sprint: sprintQuery(readAs) })
+    if (at !== turn) return
     target.items = got.items.map(toCard)
     target.hasMore = got.next_after !== null
     if (got.next_after) cursors.set(status, got.next_after)
@@ -110,31 +143,54 @@ export function useBoard(source: BoardSource) {
 
   /** A column that fails says so by itself. */
   async function read(status: number | null) {
+    const at = turn
     const ok = await reader.attempt(() => fill(status))
     const target = column(status)
-    if (!target) return
+    if (!target || at !== turn) return
     target.loading = false
     target.error = ok ? undefined : reader.error.value
   }
 
   async function load() {
-    reading.value = true
+    reading.value++
     await page.attempt(async () => {
-      const got = await source.get()
+      const [got] = await Promise.all([source.get(), sprints.load()])
+      readAs = filter.value
       columns.value = idsOf(got).map((id) => ({ ...emptyColumn(id), loading: true }))
       board.value = got
       await Promise.all(idsOf(got).map(read))
     })
-    reading.value = false
+    reading.value--
   }
+
+  /** Every column from its first page, for another filter or after issues changed sprint. */
+  async function reread() {
+    readAs = filter.value
+    turn++
+    cursors.clear()
+    columns.value = columns.value.map((c) => ({ ...emptyColumn(c.status), loading: true }))
+    reading.value++
+    await Promise.all(columns.value.map((c) => read(c.status)))
+    reading.value--
+  }
+
+  watch(filter, (next) => {
+    if (board.value && next !== readAs) void reread()
+  })
 
   async function more(status: number | null) {
     const target = column(status)
     const after = cursors.get(status)
     if (!target?.hasMore || !after || target.loadingMore) return
     target.loadingMore = true
+    const at = turn
     const ok = await reader.attempt(async () => {
-      const got = await source.items({ status: filterOf(status), after })
+      const got = await source.items({
+        status: filterOf(status),
+        sprint: sprintQuery(readAs),
+        after,
+      })
+      if (at !== turn) return
       const shown = new Set(columns.value.flatMap((c) => c.items.map(cardKey)))
       target.items = [
         ...target.items,
@@ -158,8 +214,10 @@ export function useBoard(source: BoardSource) {
 
   // The counts after a write; one that cannot be read leaves them as they were.
   async function recount() {
+    const at = turn
     try {
-      applyCounts((await source.items({ limit: 1 })).counts)
+      const got = await source.items({ limit: 1, sprint: sprintQuery(readAs) })
+      if (at === turn) applyCounts(got.counts)
     } catch {
       // The write itself went through.
     }
@@ -180,18 +238,111 @@ export function useBoard(source: BoardSource) {
     target.items = items
   }
 
+  const settle = () => Promise.all([recount(), sprints.refresh()])
+
+  const held = (key: string) =>
+    columns.value.flatMap((c) => c.items).find((i) => cardKey(i) === key)
+
+  /** The card as shown before a request; the one shown now if the view was read again meanwhile. */
+  function holding(key: string) {
+    const at = turn
+    const before = held(key)
+    return () => (at === turn ? before : held(key))
+  }
+
+  // A card stays while it matches the view, as long as its sprint did not change,
+  // or once shown in a completed sprint, which still held it.
+  function keep(card: BoardCard, before?: BoardCard) {
+    const past = sprints.list.value?.some((s) => s.number === readAs && s.state === 'completed')
+    if (
+      inSprintView(card, readAs, sprints.list.value) ||
+      (before && (past || before.sprint === card.sprint))
+    )
+      place({ ...card, carriedOver: before?.carriedOver })
+    else drop(cardKey(card))
+  }
+
   async function put(to: BoardAdd | BoardMove) {
-    const item = await source.put(to.name, to.number, to.status)
-    place(toCard(item))
-    await recount()
+    const before = holding(keyOf(to.owner, to.name, to.number))
+    let item = await source.put(to.name, to.number, to.status)
+    const sprint = 'sprint' in to ? to.sprint : null
+    if (sprint != null)
+      await joining.attempt(async () => {
+        item = await source.addToSprint(sprint, to.name, to.number)
+      })
+    keep(toCard(item), before())
+    await settle()
   }
 
   const take = (issue: BoardIssueRef) =>
     write(remove, async () => {
       await source.remove(issue.name, issue.number)
       drop(keyOf(issue.owner, issue.name, issue.number))
-      await recount()
+      await settle()
     })
+
+  const join = (to: BoardIssueRef & { sprint: number }) =>
+    write(joining, async () => {
+      const before = holding(keyOf(to.owner, to.name, to.number))
+      const item = await source.addToSprint(to.sprint, to.name, to.number)
+      keep(toCard(item), before())
+      await settle()
+    })
+
+  const leave = (from: BoardIssueRef & { sprint: number }) =>
+    write(leaving, async () => {
+      await source.removeFromSprint(from.sprint, from.name, from.number)
+      const before = held(keyOf(from.owner, from.name, from.number))
+      if (before) keep({ ...before, sprint: null }, before)
+      await settle()
+    })
+
+  const createSprint = (s: SprintDraft) =>
+    write(sprintWrites.create, async () =>
+      sprints.upsert(
+        await source.createSprint({ title: s.title, starts_on: s.startsOn, ends_on: s.endsOn }),
+      ),
+    )
+
+  const editSprint = ({ number, ...change }: SprintEdit) =>
+    write(sprintWrites.edit, async () =>
+      sprints.upsert(
+        await source.editSprint(number, {
+          title: change.title,
+          starts_on: change.startsOn,
+          ends_on: change.endsOn,
+        }),
+      ),
+    )
+
+  const startSprint = (number: number) =>
+    write(sprintWrites.start, async () => {
+      sprints.upsert(await source.startSprint(number))
+      await reread()
+    })
+
+  // Each rereads at once, before the filter's watcher would.
+  const completeSprint = ({ number, moveTo }: SprintEnd) =>
+    write(sprintWrites.complete, async () => {
+      sprints.upsert(await source.completeSprint(number, String(moveTo ?? 'backlog')))
+      await reread()
+      await sprints.refresh()
+    })
+
+  const deleteSprint = ({ number, moveTo }: SprintEnd) =>
+    write(sprintWrites.delete, async () => {
+      await source.deleteSprint(number, moveTo === null ? undefined : String(moveTo))
+      sprints.forget(number)
+      await reread()
+      await sprints.refresh()
+    })
+
+  const sprintBusy = computed(
+    () =>
+      (Object.keys(sprintWrites) as (keyof typeof sprintWrites)[]).find(
+        (k) => sprintWrites[k].busy.value,
+      ) ?? null,
+  )
 
   // Columns follow the statuses; ones that stay keep their issues.
   function setBoard(next: Wire['Board']) {
@@ -224,7 +375,18 @@ export function useBoard(source: BoardSource) {
     busy,
     error: page.error,
     missing: page.missing,
+    sprint: filter,
+    sprints: sprints.list,
+    sprintsError: sprints.error,
+    sprintBusy,
     errors: {
+      addToSprint: joining.error,
+      removeFromSprint: leaving.error,
+      sprintCreate: sprintWrites.create.error,
+      sprintEdit: sprintWrites.edit.error,
+      sprintStart: sprintWrites.start.error,
+      sprintComplete: sprintWrites.complete.error,
+      sprintDelete: sprintWrites.delete.error,
       add: add.error,
       move: move.error,
       remove: remove.error,
@@ -244,6 +406,13 @@ export function useBoard(source: BoardSource) {
     add: (issue: BoardAdd) => write(add, () => put(issue)),
     move: (to: BoardMove) => write(move, () => put(to)),
     remove: take,
+    addToSprint: join,
+    removeFromSprint: leave,
+    createSprint,
+    editSprint,
+    startSprint,
+    completeSprint,
+    deleteSprint,
     addStatus: (name: string) =>
       write(statusAdd, async () => setBoard(await source.addStatus(name))),
     edit: editBoard,

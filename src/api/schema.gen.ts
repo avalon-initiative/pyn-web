@@ -1940,7 +1940,8 @@ export interface paths {
     }
     /**
      * The issues on a board
-     * @description Those the caller can read, newest issue first, with how many of them have each status.
+     * @description Those the caller can read, newest issue first, with how many of them have each status. `sprint` narrows both; a
+     *     completed sprint lists what it held, on the board still or not, and `carried_over` says which were open then.
      */
     get: operations['list_board_items']
     put?: never
@@ -1968,6 +1969,119 @@ export interface paths {
     post?: never
     /** Take an issue off a board */
     delete: operations['remove_board_item']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}/sprints': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List a board's sprints
+     * @description By number. Only members of the organization read them.
+     */
+    get: operations['list_sprints']
+    put?: never
+    /**
+     * Create a sprint
+     * @description It is planned; only starting it by hand starts it.
+     */
+    post: operations['create_sprint']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}/sprints/{sprint}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** One sprint */
+    get: operations['get_sprint']
+    put?: never
+    post?: never
+    /**
+     * Delete a sprint
+     * @description Its issues stay on the board. Unless the sprint is completed, `move_to` is required, even with nothing open.
+     */
+    delete: operations['delete_sprint']
+    options?: never
+    head?: never
+    /**
+     * Edit a sprint
+     * @description Its title and planned dates; dates change nothing about whether it runs.
+     */
+    patch: operations['update_sprint']
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}/sprints/{sprint}/complete': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Complete a sprint
+     * @description A completed sprint cannot be started again, and keeps what it held. `move_to` is required, even with nothing open.
+     */
+    post: operations['complete_sprint']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}/sprints/{sprint}/items/{repo}/{issue}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Put an issue in a sprint
+     * @description It is put on the board too if it is not there. From another sprint of the board it moves.
+     */
+    put: operations['add_sprint_item']
+    post?: never
+    /**
+     * Take an issue out of a sprint
+     * @description It stays on the board.
+     */
+    delete: operations['remove_sprint_item']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}/sprints/{sprint}/start': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Start a sprint
+     * @description One sprint runs on a board at a time.
+     */
+    post: operations['start_sprint']
+    delete?: never
     options?: never
     head?: never
     patch?: never
@@ -5609,9 +5723,16 @@ export interface components {
     }
     /** @description An issue on a board. */
     BoardItem: {
+      /** @description Only when a completed sprint is listed: whether it was open then and carried over. */
+      carried_over?: boolean | null
       issue: components['schemas']['IssueSummary']
       name: string
       owner: string
+      /**
+       * Format: int64
+       * @description The number of the planned or running sprint it is in on this board.
+       */
+      sprint: number | null
       /**
        * Format: int64
        * @description The id of its status on this board; null for none.
@@ -6187,6 +6308,17 @@ export interface components {
        *     `delete_accounts`.
        */
       scopes: string[]
+    }
+    CreateSprint: {
+      /**
+       * Format: date
+       * @description Not before `starts_on`.
+       */
+      ends_on: string
+      /** Format: date */
+      starts_on: string
+      /** @description 1 to 256 characters on one line. */
+      title: string
     }
     CreateTagRequest: {
       /** @description Move the tag if the name is taken, as `git push --force` does. A server without it answers `tag_exists`. */
@@ -9303,6 +9435,58 @@ export interface components {
       /** @description Pass as `after` to fetch the next page; null on the last page. */
       next_after: string | null
     }
+    Sprint: {
+      /** Format: date-time */
+      completed_at: string | null
+      /** Format: date-time */
+      created_at: string
+      /**
+       * Format: date
+       * @description The last planned day.
+       */
+      ends_on: string
+      issues: components['schemas']['SprintIssues']
+      /**
+       * Format: int64
+       * @description Unique on the board and never given twice.
+       */
+      number: number
+      /**
+       * Format: date-time
+       * @description When it was started by hand; null while planned.
+       */
+      started_at: string | null
+      /**
+       * Format: date
+       * @description The first planned day.
+       */
+      starts_on: string
+      state: components['schemas']['SprintState']
+      title: string
+      /** Format: date-time */
+      updated_at: string
+    }
+    /** @description The issues of a sprint; for a completed one, as they were when it was completed. */
+    SprintIssues: {
+      /** Format: int64 */
+      closed: number
+      /**
+       * Format: int64
+       * @description How many the caller cannot read; null on a team's board.
+       */
+      hidden: number | null
+      /**
+       * Format: int64
+       * @description Open ones the caller can read; in a completed sprint, those carried over.
+       */
+      open: number
+    }
+    SprintList: {
+      /** @description By number. */
+      sprints: components['schemas']['Sprint'][]
+    }
+    /** @enum {string} */
+    SprintState: 'planned' | 'running' | 'completed'
     SshKeyInfo: {
       algorithm: string
       /** Format: date-time */
@@ -9749,6 +9933,14 @@ export interface components {
       /** @description Replaces every topic; `[]` removes them all. */
       topics?: string[] | null
       visibility?: components['schemas']['Visibility'] | null
+    }
+    /** @description What is omitted stays as it is. */
+    UpdateSprint: {
+      /** Format: date */
+      ends_on?: string | null
+      /** Format: date */
+      starts_on?: string | null
+      title?: string | null
     }
     /** @description Whether a newer pyn release exists, as this server last learned it (`GET /v1/admin/update`). */
     UpdateStatus: {
@@ -16263,6 +16455,8 @@ export interface operations {
       query?: {
         /** @description a status id or `none`; every item if omitted */
         status?: string
+        /** @description a sprint number, `current` (the running one) or `none` (in no planned or running sprint) */
+        sprint?: string
         /** @description the `next_after` of the previous page */
         after?: string
         /** @description 1 to 100, default 30 */
@@ -16287,7 +16481,7 @@ export interface operations {
           'application/json': components['schemas']['BoardItemPage']
         }
       }
-      /** @description invalid_request for a bad status or cursor */
+      /** @description invalid_request for a bad status, sprint or cursor */
       400: {
         headers: {
           [name: string]: unknown
@@ -16296,7 +16490,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description org_not_found, board_not_found (also for a caller who is not a member) or board_status_not_found */
+      /** @description org_not_found, board_not_found (also for a caller who is not a member), board_status_not_found or sprint_not_found */
       404: {
         headers: {
           [name: string]: unknown
@@ -16402,6 +16596,562 @@ export interface operations {
       }
       /** @description org_not_found, board_not_found, repo_not_found or issue_not_found */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  list_sprints: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SprintList']
+        }
+      }
+      /** @description org_not_found or board_not_found, also for a caller who is not a member */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  create_sprint: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateSprint']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Sprint']
+        }
+      }
+      /** @description invalid_request: bad title, an end before the start, or 1000 sprints already */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found or board_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description sprint_dates_overlap */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  get_sprint: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description the sprint's number on the board */
+        sprint: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Sprint']
+        }
+      }
+      /** @description org_not_found, board_not_found or sprint_not_found, also for a caller who is not a member */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  delete_sprint: {
+    parameters: {
+      query?: {
+        /** @description another sprint's number or `backlog`, for its open issues; required unless completed */
+        move_to?: string
+      }
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description the sprint's number on the board */
+        sprint: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description its history is kept */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description invalid_request: no or bad move_to */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found or sprint_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description sprint_completed for the move_to sprint */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  update_sprint: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description the sprint's number on the board */
+        sprint: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateSprint']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Sprint']
+        }
+      }
+      /** @description invalid_request: bad title, or an end before the start */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found or sprint_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description sprint_dates_overlap */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  complete_sprint: {
+    parameters: {
+      query: {
+        /** @description another sprint's number or `backlog`, for its open issues */
+        move_to: string
+      }
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description the sprint's number on the board */
+        sprint: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Sprint']
+        }
+      }
+      /** @description invalid_request: no or bad move_to */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found or sprint_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description sprint_not_started or sprint_completed */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  add_sprint_item: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description the sprint's number on the board */
+        sprint: number
+        /** @description one of the organization's repositories */
+        repo: string
+        /** @description the issue's number there */
+        issue: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BoardItem']
+        }
+      }
+      /** @description forbidden: needs the checkin permission in the repository and the issues grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found, sprint_not_found, repo_not_found or issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description sprint_completed, or issue_in_sprint: it is in a sprint of another board */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  remove_sprint_item: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description the sprint's number on the board */
+        sprint: number
+        /** @description one of the organization's repositories */
+        repo: string
+        /** @description the issue's number there */
+        issue: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description also when it was not in the sprint */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description forbidden: needs the checkin permission in the repository and the issues grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found, sprint_not_found, repo_not_found or issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description sprint_completed */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  start_sprint: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description the sprint's number on the board */
+        sprint: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Sprint']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found or sprint_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description sprint_running, sprint_already_started or sprint_completed */
+      409: {
         headers: {
           [name: string]: unknown
         }
