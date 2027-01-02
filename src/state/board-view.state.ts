@@ -17,21 +17,69 @@ export interface BoardViewState {
   order: string[]
 }
 
-const text = (value: unknown) => (typeof value === 'string' ? value : '')
-const list = (value: unknown) => text(value).split(',').filter(Boolean)
+/** A view as saved: how it shows and what it filters. */
+export interface BoardViewSaved extends BoardViewState {
+  filter: string
+}
 
-export function viewOf(query: LocationQuery): BoardViewState {
-  const layout = text(query.layout)
-  const sort = text(query.sort)
-  return {
-    layout: layout === 'board' || layout === 'roadmap' ? layout : 'table',
-    group: text(query.group) || null,
-    sort: sort
-      ? { key: sort.replace(/^-/, ''), direction: sort.startsWith('-') ? 'desc' : 'asc' }
-      : null,
-    hidden: list(query.hidden),
-    order: list(query.order),
+export const DEFAULT_VIEW: BoardViewSaved = {
+  layout: 'table',
+  group: null,
+  sort: null,
+  hidden: [],
+  order: [],
+  filter: '',
+}
+
+/** The view's parameters in the address. */
+export const VIEW_KEYS = ['q', 'layout', 'group', 'sort', 'hidden', 'order'] as const
+export type ViewWords = Record<(typeof VIEW_KEYS)[number], string>
+
+const list = (value: string) => value.split(',').filter(Boolean)
+
+export const sortText = (sort: BoardViewSort | null) =>
+  sort ? `${sort.direction === 'desc' ? '-' : ''}${sort.key}` : ''
+
+export const sortOf = (text: string): BoardViewSort | null =>
+  text ? { key: text.replace(/^-/, ''), direction: text.startsWith('-') ? 'desc' : 'asc' } : null
+
+export const wordsOf = (v: BoardViewSaved): ViewWords => ({
+  q: v.filter,
+  layout: v.layout,
+  group: v.group ?? '',
+  sort: sortText(v.sort),
+  hidden: v.hidden.join(','),
+  order: v.order.join(','),
+})
+
+/** What the address says over the saved view; a parameter that is there, even empty, wins. */
+export function addressWords(query: LocationQuery, saved: BoardViewSaved): ViewWords {
+  const words = wordsOf(saved)
+  for (const key of VIEW_KEYS) {
+    const value = query[key]
+    if (typeof value === 'string') words[key] = value
   }
+  return words
+}
+
+const stateOf = (words: ViewWords): BoardViewState => ({
+  layout: words.layout === 'board' || words.layout === 'roadmap' ? words.layout : 'table',
+  group: words.group || null,
+  sort: sortOf(words.sort),
+  hidden: list(words.hidden),
+  order: list(words.order),
+})
+
+const same = (key: keyof ViewWords, a: string, b: string) => {
+  if (key === 'q') return a.trim() === b.trim()
+  if (key === 'hidden') return list(a).sort().join() === list(b).sort().join()
+  return a === b
+}
+
+/** The parameters that differ from the saved view. */
+export const changed = (words: ViewWords, saved: BoardViewSaved) => {
+  const held = wordsOf(saved)
+  return VIEW_KEYS.filter((key) => !same(key, words[key], held[key]))
 }
 
 // The server's sort keys; another is left to the table.
@@ -72,12 +120,13 @@ export function hiddenStatuses(q: string, statuses: { id: number; name: string }
   return new Set(all.filter((id) => !shown.has(id)))
 }
 
-/** The view of a board and its filter, kept in the address. */
-export function useBoardView() {
+/** The view of a board and its filter: a saved view with the address's changes over it. */
+export function useBoardView(saved: () => BoardViewSaved, id: () => string | undefined) {
   const route = useRoute()
   const router = useRouter()
 
-  const q = ref(text(route.query.q))
+  const words = computed(() => addressWords(route.query, saved()))
+  const q = ref(words.value.q)
   /** The filter the items are read with, behind `q` while it is typed. */
   const applied = ref(q.value)
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -87,38 +136,44 @@ export function useBoardView() {
   }
   onScopeDispose(() => clearTimeout(timer))
 
-  const put = (patch: Record<string, string | undefined>) =>
-    router.replace({ query: { ...route.query, ...patch } })
+  // A parameter the saved view already says is left out of the address.
+  function put(patch: Partial<ViewWords>) {
+    const held = wordsOf(saved())
+    const query = { ...route.query }
+    for (const [key, value] of Object.entries(patch) as [keyof ViewWords, string][]) {
+      if (same(key, value, held[key])) delete query[key]
+      else query[key] = value
+    }
+    const view = id()
+    if (view) query.view = view
+    return router.replace({ query })
+  }
 
   function setQuery(next: string) {
     q.value = next
     clearTimeout(timer)
     if (next) timer = setTimeout(apply, FILTER_DEBOUNCE_MS)
     else apply()
-    void put({ q: next || undefined })
+    void put({ q: next })
   }
 
-  // An address changed from outside, such as a link or going back.
+  // Changed from outside: a link, going back or another view.
   watch(
-    () => text(route.query.q),
+    () => words.value.q,
     (next) => {
-      if (next === q.value) return
+      if (next.trim() === q.value.trim()) return
       q.value = next
       apply()
     },
   )
 
-  const view = computed(() => viewOf(route.query))
+  const view = computed(() => stateOf(words.value))
 
   function setView(next: Partial<BoardViewState>) {
-    const { layout, group, sort, hidden, order } = { ...view.value, ...next }
-    void put({
-      layout: layout === 'table' ? undefined : layout,
-      group: group ?? undefined,
-      sort: sort ? `${sort.direction === 'desc' ? '-' : ''}${sort.key}` : undefined,
-      hidden: hidden.join(',') || undefined,
-      order: order.join(',') || undefined,
-    })
+    const shown: Partial<ViewWords> = wordsOf({ ...view.value, ...next, filter: '' })
+    // The filter has its own setter.
+    delete shown.q
+    void put(shown)
   }
 
   const table = computed<BoardTableView>({
@@ -129,6 +184,7 @@ export function useBoardView() {
     get: () => ({ ...view.value, slice: null }),
     set: ({ layout, group, sort, hidden }) => setView({ layout, group, sort, hidden }),
   })
+  const dirty = computed(() => changed({ ...words.value, q: q.value }, saved()).length > 0)
 
-  return { q, applied, setQuery, view, table, menu }
+  return { q, applied, setQuery, words, view, table, menu, dirty }
 }

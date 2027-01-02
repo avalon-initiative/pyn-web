@@ -26,6 +26,12 @@ export interface BoardSource {
   updateStatus(id: number, body: Wire['UpdateBoardStatus']): Promise<Wire['Board']>
   reorderStatuses(ids: number[]): Promise<Wire['Board']>
   deleteStatus(id: number, moveTo: number | null): Promise<Wire['Board']>
+  views(): Promise<Wire['BoardViewList']>
+  createView(body: Wire['CreateBoardView']): Promise<Wire['BoardView']>
+  editView(view: number, body: Wire['UpdateBoardView']): Promise<Wire['BoardView']>
+  deleteView(view: number): Promise<void>
+  /** Every view's id, in the new order. */
+  orderViews(views: number[]): Promise<Wire['BoardViewList']>
   sprints(): Promise<Wire['SprintList']>
   createSprint(body: Wire['CreateSprint']): Promise<Wire['Sprint']>
   editSprint(sprint: number, body: Wire['UpdateSprint']): Promise<Wire['Sprint']>

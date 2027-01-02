@@ -2233,6 +2233,69 @@ export interface paths {
     patch: operations['update_board_status']
     trace?: never
   }
+  '/v1/orgs/{org}/boards/{number}/views': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List a board's saved views
+     * @description In their order; empty until one is saved. A repository, label, milestone or team the caller may not read shows as
+     *     `@hidden` in `filter`.
+     */
+    get: operations['list_board_views']
+    put?: never
+    /**
+     * Save a new view
+     * @description Added last. With `from` it starts as that view, and only what is sent differs.
+     */
+    post: operations['create_board_view']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}/views/order': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Reorder a board's views */
+    put: operations['reorder_board_views']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}/views/{view}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Delete a view */
+    delete: operations['delete_board_view']
+    options?: never
+    head?: never
+    /**
+     * Save changes to a view
+     * @description `version` is the one the view was read at. A `filter` sent back exactly as it was shown stays as stored.
+     */
+    patch: operations['update_board_view']
+    trace?: never
+  }
   '/v1/orgs/{org}/directory/people': {
     parameters: {
       query?: never
@@ -5894,6 +5957,43 @@ export interface components {
       /** @description The id of every status of the board, once, in the new order. */
       statuses: number[]
     }
+    /** @description A saved view of a board. */
+    BoardView: {
+      /** @description Fields it does not name follow the named ones. */
+      column_order: string[]
+      /** Format: date-time */
+      created_at: string
+      /** @description As `q` of the items list. `@hidden` stands for a name the caller may not read. */
+      filter: string
+      /** @description As `group` of the items list. */
+      group: string | null
+      hidden_fields: string[]
+      /** Format: int64 */
+      id: number
+      layout: components['schemas']['BoardViewLayout']
+      name: string
+      /** @description A `group` key the items are sliced by. */
+      slice: string | null
+      /** @description As `sort` of the items list; null for the board's own order. */
+      sort: string | null
+      /** Format: date-time */
+      updated_at: string
+      /**
+       * Format: int64
+       * @description Send it back to save changes.
+       */
+      version: number
+    }
+    /** @enum {string} */
+    BoardViewLayout: 'table' | 'board' | 'roadmap'
+    BoardViewList: {
+      /** @description In the board's order. */
+      views: components['schemas']['BoardView'][]
+    }
+    BoardViewOrder: {
+      /** @description The id of every view of the board, once, in the new order. */
+      views: number[]
+    }
     /** @description A branch: a name pointing at a commit. The default branch's `.pyn/pyn.toml` is the repository's policy. */
     Branch: {
       /** @description Not stale: the default branch and every branch committed to within the stale period. */
@@ -6271,6 +6371,24 @@ export interface components {
       team?: string | null
       /** @description 1 to 256 characters on one line. */
       title: string
+    }
+    CreateBoardView: {
+      column_order?: string[] | null
+      /** @description At most 1024 bytes. */
+      filter?: string | null
+      /**
+       * Format: int64
+       * @description The id of a view to start from.
+       */
+      from?: number | null
+      group?: string | null
+      /** @description Of number, title, status, type, assignee, label, repo, sprint, milestone, created and updated. */
+      hidden_fields?: string[] | null
+      layout?: components['schemas']['BoardViewLayout'] | null
+      /** @description 1 to 64 characters on one line. */
+      name: string
+      slice?: string | null
+      sort?: string | null
     }
     CreateBranchRequest: {
       /** @description Git ref rules apply: no spaces, none of `~ ^ : ? * [ \`, no `..`. */
@@ -10010,6 +10128,25 @@ export interface components {
     UpdateBoardStatus: {
       closes_as?: components['schemas']['IssueCloseReason'] | null
       name?: string | null
+    }
+    /** @description What is omitted stays as it is. */
+    UpdateBoardView: {
+      column_order?: string[] | null
+      filter?: string | null
+      /** @description `null` stops grouping. */
+      group?: string | null
+      hidden_fields?: string[] | null
+      layout?: components['schemas']['BoardViewLayout'] | null
+      name?: string | null
+      /** @description `null` stops slicing. */
+      slice?: string | null
+      /** @description `null` goes back to the board's own order. */
+      sort?: string | null
+      /**
+       * Format: int64
+       * @description The `version` the view was read at.
+       */
+      version: number
     }
     UpdateIssue: {
       body?: string | null
@@ -17801,6 +17938,293 @@ export interface operations {
         }
       }
       /** @description board_status_exists */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  list_board_views: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BoardViewList']
+        }
+      }
+      /** @description org_not_found or board_not_found, also for a caller who is not a member */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  create_board_view: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateBoardView']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BoardView']
+        }
+      }
+      /** @description invalid_request: bad name, filter, sort, group, slice or fields, or 50 views already */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found or board_view_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  reorder_board_views: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BoardViewOrder']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BoardViewList']
+        }
+      }
+      /** @description invalid_request: not each view once */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found or board_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  delete_board_view: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description the view's id */
+        view: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found or board_view_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  update_board_view: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description the view's id */
+        view: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateBoardView']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BoardView']
+        }
+      }
+      /** @description invalid_request: bad name, filter, sort, group, slice or fields */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found or board_view_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description board_view_stale: changed since `version` */
       409: {
         headers: {
           [name: string]: unknown

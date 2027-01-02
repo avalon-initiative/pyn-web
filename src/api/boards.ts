@@ -77,6 +77,23 @@ export function orgBoard(org: string, number: number): BoardSource {
           },
         }),
       ),
+    views: () => call(api.GET('/v1/orgs/{org}/boards/{number}/views', at)),
+    createView: (body) => call(api.POST('/v1/orgs/{org}/boards/{number}/views', { ...at, body })),
+    editView: (view, body) =>
+      call(
+        api.PATCH('/v1/orgs/{org}/boards/{number}/views/{view}', {
+          params: { path: { ...path, view } },
+          body,
+        }),
+      ),
+    deleteView: (view) =>
+      call(
+        api.DELETE('/v1/orgs/{org}/boards/{number}/views/{view}', {
+          params: { path: { ...path, view } },
+        }),
+      ),
+    orderViews: (views) =>
+      call(api.PUT('/v1/orgs/{org}/boards/{number}/views/order', { ...at, body: { views } })),
     sprints: () => call(api.GET('/v1/orgs/{org}/boards/{number}/sprints', at)),
     createSprint: (body) =>
       call(api.POST('/v1/orgs/{org}/boards/{number}/sprints', { ...at, body })),

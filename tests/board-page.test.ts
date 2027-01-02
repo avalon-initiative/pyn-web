@@ -69,6 +69,7 @@ function stubServer({ refused = false } = {}) {
         created_at: '2026-10-01T09:00:00Z',
         updated_at: '2026-10-01T09:00:00Z',
       })
+    if (path === `${BOARD}/views`) return json({ views: [] })
     if (path === `${BOARD}/items`)
       return json({
         items,

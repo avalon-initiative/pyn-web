@@ -7,7 +7,9 @@ import {
   PynBoardStatuses,
   PynBoardTable,
   PynBoardViewMenu,
+  PynBoardViewTabs,
   PynButton,
+  PynConfirmDialog,
   PynDrawer,
   PynFilterBar,
   PynLoading,
@@ -27,7 +29,8 @@ import { getBoardSettings, orgBoard, setBoardSettings } from '../api/boards'
 import { listTeams } from '../api/teams'
 import { useBoardFilter } from '../state/board-filter.state'
 import { useBoardRows } from '../state/board-rows.state'
-import { hiddenStatuses, serverGroup, serverSort, useBoardView } from '../state/board-view.state'
+import { useBoardTabs } from '../state/board-tabs.state'
+import { hiddenStatuses, serverGroup, serverSort } from '../state/board-view.state'
 import { toBoard, useBoard, useBoardSettings } from '../state/board.state'
 import { orgKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
@@ -47,7 +50,8 @@ const editing = ref(false)
 const configuring = ref(false)
 const { t } = useT()
 const source = orgBoard(props.org, props.number)
-const { q, applied, setQuery, view, table, menu } = useBoardView()
+const tabs = useBoardTabs(source)
+const { q, applied, setQuery, view, table, menu, dirty } = tabs
 const wanted = () => sprintFilterOf(route.query.sprint)
 // The board layout has no grouping, so one does not sort it.
 const sort = () =>
@@ -113,6 +117,15 @@ const then = async (write: Promise<boolean>) => {
   if ((await write) && view.value.layout !== 'board') await list.load()
 }
 const canManage = computed(() => canWrite(board.value?.can_manage ?? false, frozen.value))
+const deleting = ref<string>()
+const askDelete = (id: string) => {
+  tabs.clearError()
+  deleting.value = id
+}
+const confirmDelete = async () => {
+  await tabs.remove(deleting.value!)
+  deleting.value = undefined
+}
 
 const automations = useBoardSettings({
   get: () => getBoardSettings(props.org),
@@ -132,7 +145,8 @@ const destroy = async () => {
 watch([managing, editing], state.clearErrors)
 watch(() => view.value.layout, close)
 watch(configuring, (open) => open && void automations.load())
-void state.load()
+// The views decide the layout and filter the first read takes.
+void tabs.load().then(() => state.load())
 // Only the team's name: without it the slug shows.
 void listTeams(props.org)
   .then((found) => (teams.value = found))
@@ -168,7 +182,28 @@ void listTeams(props.org)
       />
     </PynViewHeader>
     <PynViewSummary v-if="shown.description">{{ shown.description }}</PynViewSummary>
-    <PynBoardViewMenu v-model:view="menu" :fields="menuFields" />
+    <PynBoardViewTabs
+      :active="tabs.active.value"
+      :views="tabs.list.value"
+      :dirty="dirty"
+      :can-manage="canManage"
+      @update:active="tabs.select"
+      @create="tabs.create"
+      @rename="tabs.rename"
+      @reorder="tabs.reorder"
+      @duplicate="tabs.duplicate"
+      @delete="askDelete"
+    />
+    <PynBoardViewMenu
+      v-model:view="menu"
+      :fields="menuFields"
+      :dirty="dirty"
+      :can-manage="canManage"
+      :saving="tabs.saving.value"
+      @save="tabs.save"
+      @discard="tabs.discard"
+    />
+    <PynViewError v-if="tabs.error.value">{{ tabs.error.value }}</PynViewError>
     <PynFilterBar
       :model-value="q"
       :keys="filter.keys.value"
@@ -339,6 +374,17 @@ void listTeams(props.org)
         @change="automations.update"
       />
     </template>
+    <PynConfirmDialog
+      :open="!!canManage && !!deleting"
+      :title="t('boardPage.views.deleteTitle')"
+      :confirm-label="t('boardPage.views.deleteConfirm')"
+      :busy="tabs.saving.value"
+      danger
+      @close="deleting = undefined"
+      @confirm="confirmDelete"
+    >
+      <p>{{ t('boardPage.views.deleteBody', { name: tabs.nameOf(deleting) }) }}</p>
+    </PynConfirmDialog>
     <PynDrawer
       :open="view.layout !== 'table' && !!opened"
       :title="
