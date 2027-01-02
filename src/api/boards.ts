@@ -1,0 +1,52 @@
+import { api, call } from './http'
+import type { Schemas } from './schema'
+import type { BoardSource } from '../types/board.types'
+
+type Wire = Schemas
+
+export const listBoards = (org: string) =>
+  call<Wire['BoardList']>(api.GET('/v1/orgs/{org}/boards', { params: { path: { org } } }))
+
+export const createBoard = (org: string, body: Wire['CreateBoard']) =>
+  call<Wire['Board']>(api.POST('/v1/orgs/{org}/boards', { params: { path: { org } }, body }))
+
+export function orgBoard(org: string, number: number): BoardSource {
+  const path = { org, number }
+  const at = { params: { path } }
+  const issue = (repo: string, n: number) => ({ params: { path: { ...path, repo, issue: n } } })
+  const status = (id: number) => ({ ...path, status: id })
+  return {
+    get: () => call(api.GET('/v1/orgs/{org}/boards/{number}', at)),
+    items: (query) =>
+      call(api.GET('/v1/orgs/{org}/boards/{number}/items', { params: { path, query } })),
+    put: (repo, n, to) =>
+      call(
+        api.PUT('/v1/orgs/{org}/boards/{number}/items/{repo}/{issue}', {
+          ...issue(repo, n),
+          body: { status: to },
+        }),
+      ),
+    remove: (repo, n) =>
+      call(api.DELETE('/v1/orgs/{org}/boards/{number}/items/{repo}/{issue}', issue(repo, n))),
+    addStatus: (name) =>
+      call(api.POST('/v1/orgs/{org}/boards/{number}/statuses', { ...at, body: { name } })),
+    renameStatus: (id, name) =>
+      call(
+        api.PATCH('/v1/orgs/{org}/boards/{number}/statuses/{status}', {
+          params: { path: status(id) },
+          body: { name },
+        }),
+      ),
+    reorderStatuses: (statuses) =>
+      call(api.PUT('/v1/orgs/{org}/boards/{number}/statuses/order', { ...at, body: { statuses } })),
+    deleteStatus: (id, moveTo) =>
+      call(
+        api.DELETE('/v1/orgs/{org}/boards/{number}/statuses/{status}', {
+          params: {
+            path: status(id),
+            query: { move_to: moveTo === null ? 'none' : String(moveTo) },
+          },
+        }),
+      ),
+  }
+}

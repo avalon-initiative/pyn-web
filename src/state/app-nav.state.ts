@@ -47,6 +47,8 @@ const OWNER_CURRENT: Record<string, string> = {
   owner: 'overview',
   'owner-repositories': 'repositories',
   'owner-usage': 'usage',
+  'org-boards': 'boards',
+  'org-board': 'boards',
   'org-milestones': 'milestones',
   'org-milestone': 'milestones',
   'org-members': 'people',

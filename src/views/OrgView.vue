@@ -8,6 +8,7 @@ import {
 import NotFoundView from './NotFoundView.vue'
 import { computed, inject, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { listBoards } from '../api/boards'
 import { listOrgMilestones } from '../api/milestones'
 import { findOrg, getOrgProfile, getOwnerFreeze } from '../api/orgs'
 import { isActing } from '../state/acting.state'
@@ -39,6 +40,7 @@ const canReadFreeze = computed(
 const { freeze, frozen } = useOwnerFreeze(name, getOwnerFreeze, canReadFreeze)
 const profile = ref<Schemas['OrgProfile'] | null>(null)
 const milestones = ref(false)
+const boards = ref(false)
 const userPage = computed(() =>
   ['owner', 'owner-repositories', 'owner-stars', 'owner-usage'].includes(String(route.name)),
 )
@@ -59,7 +61,10 @@ async function load() {
       if (asked !== name.value) return
       org.value = found
       profile.value = decor
-      if (found) void loadMilestoneSupport(asked)
+      if (found) {
+        void loadMilestoneSupport(asked)
+        void loadBoardSupport(asked)
+      }
     } catch (e) {
       if (asked === name.value) throw e
     }
@@ -76,12 +81,23 @@ async function loadMilestoneSupport(asked: string) {
   }
 }
 
+// Boards answer 404 to non-members and on an older server.
+async function loadBoardSupport(asked: string) {
+  try {
+    await listBoards(asked)
+    if (asked === name.value) boards.value = true
+  } catch {
+    // Without them the sidebar offers none.
+  }
+}
+
 watch(
   name,
   async () => {
     org.value = null
     profile.value = null
     milestones.value = false
+    boards.value = false
     error.value = ''
     loaded.value = false
     const asked = name.value
@@ -98,6 +114,7 @@ publishNav(orgNav, () =>
         role: org.value.role,
         avatarUrl: profile.value?.avatar_url,
         milestones: milestones.value,
+        boards: boards.value,
       }
     : null,
 )

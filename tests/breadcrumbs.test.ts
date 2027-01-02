@@ -110,6 +110,8 @@ const table: [string, string, ...(string | undefined)[]][] = [
   ['/alice/game/settings/webhooks', 'settings-webhooks'],
   ['/alice/game/settings/storage', 'settings-storage'],
   ['/alice/game/settings/audit', 'settings-audit'],
+  ['/acme/-/boards', 'org-boards', 'Home', 'acme', 'Boards'],
+  ['/acme/-/boards/2', 'org-board', 'Home', 'acme', 'Boards', '#2'],
 ]
 
 const AUTH_NAMES = [
