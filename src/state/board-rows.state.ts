@@ -236,6 +236,9 @@ export function useBoardRows(opts: {
   function valueOf(field: string, name: string) {
     if (field === 'status') {
       const lower = name.toLowerCase()
+      // A recorded name may since belong to a new status.
+      const then = [...recorded.value].find(([, n]) => n.toLowerCase() === lower)
+      if (then) return String(then[0])
       const options = fields.value.find((f) => f.key === field)?.options
       return options?.find((o) => o.label.toLowerCase() === lower)?.value
     }

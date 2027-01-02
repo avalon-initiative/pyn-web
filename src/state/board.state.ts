@@ -175,7 +175,7 @@ export function useBoard(
     if (got.next_after) cursors.set(status, got.next_after)
     // A completed sprint counts statuses removed since, which get columns of their own.
     const added = got.counts.flatMap((c) =>
-      c.status !== null && c.count && !column(c.status) ? [c.status] : [],
+      past.value && c.status !== null && c.count && !column(c.status) ? [c.status] : [],
     )
     columns.value = [
       ...columns.value,
@@ -412,6 +412,13 @@ export function useBoard(
     return Promise.resolve(false)
   }
 
+  // An add writes the issue's status, which a completed sprint does not show.
+  function addIssue(to: BoardAdd) {
+    if (!past.value) return write(add, () => put(to))
+    add.error.value = t('boardPage.past.add')
+    return Promise.resolve(false)
+  }
+
   const take = (issue: BoardIssueRef) =>
     write(remove, async () => {
       await source.remove(issue.name, issue.number)
@@ -487,8 +494,11 @@ export function useBoard(
   // Columns follow the statuses; ones that stay keep their issues.
   function setBoard(next: Wire['Board']) {
     const before = board.value ? idsOf(board.value) : []
-    const removed = columns.value.filter((c) => !before.includes(c.status))
-    columns.value = [...idsOf(next).map((id) => column(id) ?? emptyColumn(id)), ...removed]
+    const ids = idsOf(next)
+    const removed = columns.value.filter(
+      (c) => !before.includes(c.status) && !ids.includes(c.status),
+    )
+    columns.value = [...ids.map((id) => column(id) ?? emptyColumn(id)), ...removed]
     board.value = next
   }
 
@@ -515,6 +525,7 @@ export function useBoard(
     board,
     columns,
     recorded,
+    past,
     busy,
     error: page.error,
     missing: page.missing,
@@ -548,7 +559,7 @@ export function useBoard(
     load,
     reread,
     more,
-    add: (issue: BoardAdd) => write(add, () => put(issue)),
+    add: addIssue,
     move: changeStatus,
     reorder: (to: BoardReorder) => write(move, () => relocate(to)),
     remove: take,

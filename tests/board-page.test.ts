@@ -361,12 +361,15 @@ describe('completed sprint', () => {
     { ...item(2, 9), status_name: 'Review' },
   ]
 
-  async function openSprint(search: string) {
+  async function openSprint(search: string, current = statuses) {
     const calls = stubServer()
     const base = globalThis.fetch
     stubFetch((url: string, init?: RequestInit) => {
       const [path, query = ''] = url.split('?') as [string, string?]
       if (path === `${BOARD}/sprints`) return json({ sprints: [sprint] })
+      if (path === `${BOARD}/statuses`)
+        return json({ ...board, statuses: [...current, { id: 9, name: 'QA', closes_as: null }] })
+      if (path === BOARD) return json({ ...board, statuses: current })
       if (path !== `${BOARD}/items`) return base(url, init)
       const status = new URLSearchParams(query).get('status')
       const found = held.filter((i) => status === null || String(i.status) === status)
@@ -390,6 +393,57 @@ describe('completed sprint', () => {
     await flushPromises()
     return { w, calls }
   }
+
+  const board = {
+    number: 1,
+    title: 'Delivery',
+    description: '',
+    scope: 'organization',
+    team: null,
+    can_manage: false,
+    created_at: '2026-10-01T09:00:00Z',
+    updated_at: '2026-10-01T09:00:00Z',
+  }
+
+  it('keeps the count of a status removed and then recreated', async () => {
+    const { w } = await openSprint('?sprint=1&group=status', [
+      ...statuses,
+      { id: 10, name: 'Review', closes_as: null },
+    ])
+    expect(w.findComponent(PynBoardTable).props('groupCounts')).toEqual({ '5': 3, '9': 4 })
+  })
+
+  it('refuses to add an issue', async () => {
+    const { w, calls } = await openSprint('?sprint=1&layout=board')
+    const shown = w.findComponent(PynBoard)
+    shown.vm.$emit('add', { owner: 'acme', name: 'game', number: 9, status: 5 })
+    await flushPromises()
+    expect(shown.props('addError')).toContain('completed sprint')
+    expect(calls.filter((c) => c.method !== 'GET')).toEqual([])
+  })
+
+  it('has one column for an unread status once the board brings it', async () => {
+    const { w } = await openSprint('?sprint=1&layout=board')
+    const shown = w.findComponent(PynBoard)
+    shown.vm.$emit('addStatus', 'QA')
+    await flushPromises()
+    expect(shown.props('columns').map((c) => c.status)).toEqual([null, 5, 6, 9])
+  })
+
+  it('adds no column for an unknown status in a live view', async () => {
+    stubServer()
+    const base = globalThis.fetch
+    stubFetch(async (url: string, init?: RequestInit) => {
+      const res = await base(url, init)
+      if (!url.startsWith(`${BOARD}/items`)) return res
+      return json({ ...(await res.json()), counts: [{ status: 9, count: 1 }] })
+    })
+    const { w } = await mountApp('/acme/-/boards/1?layout=board')
+    await flushPromises()
+    const shown = w.findComponent(PynBoard)
+    expect(shown.props('columns').map((c) => c.status)).toEqual([null, 5, 6])
+    expect(shown.props('board').statuses.map((s) => s.id)).toEqual([5, 6])
+  })
 
   it('shows rows under the recorded status names and does not edit them', async () => {
     const { w } = await openSprint('?sprint=1&group=status')

@@ -86,6 +86,7 @@ const shown = computed(() => {
 // A completed sprint's names, including columns of removed statuses not read yet.
 const statusNames = computed(() => {
   const names = new Map(state.recorded.value)
+  if (!state.past.value) return names
   for (const { status } of columns.value)
     if (status && !names.has(status) && !board.value?.statuses.some((s) => s.id === status))
       names.set(status, t('boardPage.removedStatus'))

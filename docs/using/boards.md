@@ -54,7 +54,7 @@ completed, asks where its open issues go: another sprint or the backlog. Complet
 them, with a suggested name and dates; it is created and the issues moved together, or not at all.
 
 A completed sprint shows how it ended: each issue with the state and status it had then, under the status's name at the
-time, even if that status was renamed or removed since. Its statuses cannot be changed there, and its table rows are not
+time, even if that status was renamed or removed since. Its statuses cannot be changed there, issues cannot be added to the board from its columns, and its table rows are not
 edited in place; open an issue to change it as it is now.
 
 The sprint list above the columns shows all issues, the running sprint, the backlog (issues in no planned or running
