@@ -69,6 +69,8 @@ import TroubleSigningInView from './views/TroubleSigningInView.vue'
 import NewOrgView from './views/NewOrgView.vue'
 import OrgAuditView from './views/OrgAuditView.vue'
 import OrgMilestonesView from './views/OrgMilestonesView.vue'
+import OrgBoardsView from './views/OrgBoardsView.vue'
+import OrgBoardView from './views/OrgBoardView.vue'
 import OrgMilestoneView from './views/OrgMilestoneView.vue'
 import OrgMembersView from './views/OrgMembersView.vue'
 import OrgPolicyView from './views/OrgPolicyView.vue'
@@ -225,6 +227,8 @@ export const routes: RouteRecordRaw[] = [
       { path: '-/teams', name: 'org-teams', component: OrgTeamsView },
       { path: '-/teams/:team', name: 'org-team', component: OrgTeamView },
       { path: '-/audit', name: 'org-audit', component: OrgAuditView },
+      { path: '-/boards', name: 'org-boards', component: OrgBoardsView },
+      { path: '-/boards/:number(\\d+)', name: 'org-board', component: OrgBoardView },
       { path: '-/milestones', name: 'org-milestones', component: OrgMilestonesView },
       {
         path: '-/milestones/:number(\\d+)',

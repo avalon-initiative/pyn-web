@@ -1892,6 +1892,47 @@ export interface paths {
     patch: operations['update_board']
     trace?: never
   }
+  '/v1/orgs/{org}/boards/{number}/items': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The issues on a board
+     * @description Those the caller can read, newest issue first, with how many of them have each status.
+     */
+    get: operations['list_board_items']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}/items/{repo}/{issue}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Put an issue on a board, or move it
+     * @description The issue gets the status sent, or none.
+     */
+    put: operations['set_board_item']
+    post?: never
+    /** Take an issue off a board */
+    delete: operations['remove_board_item']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/orgs/{org}/boards/{number}/statuses': {
     parameters: {
       query?: never
@@ -3214,6 +3255,26 @@ export interface paths {
     post?: never
     /** Take someone off an issue */
     delete: operations['remove_issue_assignee']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues/{number}/boards': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The boards an issue is on
+     * @description Empty for a caller who may not read the organization's boards, and where no organization owns the repository.
+     */
+    get: operations['issue_boards']
+    put?: never
+    post?: never
+    delete?: never
     options?: never
     head?: never
     patch?: never
@@ -5435,6 +5496,39 @@ export interface components {
       /** Format: date-time */
       updated_at: string
     }
+    /** @description An issue on a board. */
+    BoardItem: {
+      issue: components['schemas']['IssueSummary']
+      name: string
+      owner: string
+      /**
+       * Format: int64
+       * @description The id of its status on this board; null for none.
+       */
+      status: number | null
+    }
+    BoardItemCount: {
+      /** Format: int64 */
+      count: number
+      /**
+       * Format: int64
+       * @description A status id; null for no status.
+       */
+      status: number | null
+    }
+    BoardItemPage: {
+      /** @description Whatever the filter: no status first, then each status in the board's order. */
+      counts: components['schemas']['BoardItemCount'][]
+      /** @description Newest issue first. */
+      items: components['schemas']['BoardItem'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+      /**
+       * Format: int64
+       * @description The items matching the filter that the caller can read, across every page.
+       */
+      total: number
+    }
     BoardList: {
       /** @description By number. */
       boards: components['schemas']['Board'][]
@@ -6449,6 +6543,17 @@ export interface components {
       next_after: string | null
       /** @description Teams that can be assigned, ordered by slug; on the first page only. */
       teams?: components['schemas']['IssueTeam'][]
+    }
+    /** @description A board an issue is on. */
+    IssueBoard: {
+      /** Format: int64 */
+      number: number
+      status: components['schemas']['BoardStatus'] | null
+      title: string
+    }
+    IssueBoardList: {
+      /** @description By board number. */
+      boards: components['schemas']['IssueBoard'][]
     }
     /** @enum {string} */
     IssueCloseReason: 'completed' | 'not_planned' | 'duplicate'
@@ -8864,6 +8969,13 @@ export interface components {
     /** @description Sets the repository's base role; `null` or left out removes it. */
     SetBaseRoleRequest: {
       role?: components['schemas']['Role'] | null
+    }
+    SetBoardItem: {
+      /**
+       * Format: int64
+       * @description The id of a status of the board; none if null or omitted.
+       */
+      status?: number | null
     }
     /** @description Keeps the email private, or chooses a verified address (the primary when `address` is omitted) for commits. */
     SetCommitEmailRequest: {
@@ -15807,6 +15919,168 @@ export interface operations {
       }
     }
   }
+  list_board_items: {
+    parameters: {
+      query?: {
+        /** @description a status id or `none`; every item if omitted */
+        status?: string
+        /** @description the `next_after` of the previous page */
+        after?: string
+        /** @description 1 to 100, default 30 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BoardItemPage']
+        }
+      }
+      /** @description invalid_request for a bad status or cursor */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found (also for a caller who is not a member) or board_status_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  set_board_item: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description one of the organization's repositories */
+        repo: string
+        /** @description the issue's number there */
+        issue: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetBoardItem']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BoardItem']
+        }
+      }
+      /** @description forbidden: needs the checkin permission in the repository and the issues grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found, board_status_not_found, repo_not_found or issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  remove_board_item: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description one of the organization's repositories */
+        repo: string
+        /** @description the issue's number there */
+        issue: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description also when it was not on the board */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description forbidden: needs the checkin permission in the repository and the issues grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found, repo_not_found or issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   add_board_status: {
     parameters: {
       query?: never
@@ -21205,6 +21479,41 @@ export interface operations {
         }
       }
       /** @description issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  issue_boards: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueBoardList']
+        }
+      }
+      /** @description repo_not_found or issue_not_found */
       404: {
         headers: {
           [name: string]: unknown
