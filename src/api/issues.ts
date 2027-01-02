@@ -140,3 +140,6 @@ export const deleteLabel = (r: RepoRef, label: number) =>
   call<void>(
     api.DELETE('/v1/repos/{owner}/{name}/labels/{label}', { params: { path: { ...r, label } } }),
   )
+
+export const issueBoards = (r: RepoRef, n: number) =>
+  call<Wire['IssueBoardList']>(api.GET('/v1/repos/{owner}/{name}/issues/{number}/boards', at(r, n)))

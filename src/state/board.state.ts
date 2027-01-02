@@ -7,6 +7,7 @@ import type {
   BoardEdit,
   BoardIssueRef,
   BoardMove,
+  BoardReorder,
   BoardSettings,
   BoardStatus,
   IssueStateReason,
@@ -62,8 +63,26 @@ const filterOf = (status: number | null) => (status === null ? 'none' : String(s
 
 const emptyColumn = (status: number | null): BoardColumnData => ({ status, items: [], count: 0 })
 
+export interface BoardViewQuery {
+  q?: string
+  sort?: string
+}
+
+export interface UseBoardOptions {
+  wanted?: () => SprintFilter
+  query?: () => BoardViewQuery
+  /** Whether the columns are shown; without them no issues are read for them. */
+  columnar?: () => boolean
+}
+
+const PAGE = 30
+const MAX_PAGE = 100
+
 /** One board with a page of issues per column, and its writes. */
-export function useBoard(source: BoardSource, wanted: () => SprintFilter = () => 'all') {
+export function useBoard(
+  source: BoardSource,
+  { wanted = () => 'all', query = () => ({}), columnar = () => true }: UseBoardOptions = {},
+) {
   const board = ref<Wire['Board'] | null>(null)
   const columns = ref<BoardColumnData[]>([])
   const cursors = new Map<number | null, string>()
@@ -129,11 +148,16 @@ export function useBoard(source: BoardSource, wanted: () => SprintFilter = () =>
     }
   }
 
-  async function fill(status: number | null) {
+  async function fill(status: number | null, limit?: number) {
     const target = column(status)
     if (!target) return
     const at = turn
-    const got = await source.items({ status: filterOf(status), sprint: sprintQuery(readAs) })
+    const got = await source.items({
+      status: filterOf(status),
+      sprint: sprintQuery(readAs),
+      ...query(),
+      limit,
+    })
     if (at !== turn) return
     target.items = got.items.map(toCard)
     target.hasMore = got.next_after !== null
@@ -156,9 +180,10 @@ export function useBoard(source: BoardSource, wanted: () => SprintFilter = () =>
     await page.attempt(async () => {
       const [got] = await Promise.all([source.get(), sprints.load()])
       readAs = filter.value
-      columns.value = idsOf(got).map((id) => ({ ...emptyColumn(id), loading: true }))
+      const wants = columnar()
+      columns.value = idsOf(got).map((id) => ({ ...emptyColumn(id), loading: wants }))
       board.value = got
-      await Promise.all(idsOf(got).map(read))
+      if (wants) await Promise.all(idsOf(got).map(read))
     })
     reading.value--
   }
@@ -168,6 +193,7 @@ export function useBoard(source: BoardSource, wanted: () => SprintFilter = () =>
     readAs = filter.value
     turn++
     cursors.clear()
+    if (!columnar()) return
     columns.value = columns.value.map((c) => ({ ...emptyColumn(c.status), loading: true }))
     reading.value++
     await Promise.all(columns.value.map((c) => read(c.status)))
@@ -177,6 +203,12 @@ export function useBoard(source: BoardSource, wanted: () => SprintFilter = () =>
   watch(filter, (next) => {
     if (board.value && next !== readAs) void reread()
   })
+  watch(
+    () => JSON.stringify([columnar(), query()]),
+    () => {
+      if (board.value) void reread()
+    },
+  )
 
   async function more(status: number | null) {
     const target = column(status)
@@ -188,6 +220,7 @@ export function useBoard(source: BoardSource, wanted: () => SprintFilter = () =>
       const got = await source.items({
         status: filterOf(status),
         sprint: sprintQuery(readAs),
+        ...query(),
         after,
       })
       if (at !== turn) return
@@ -216,7 +249,7 @@ export function useBoard(source: BoardSource, wanted: () => SprintFilter = () =>
   async function recount() {
     const at = turn
     try {
-      const got = await source.items({ limit: 1, sprint: sprintQuery(readAs) })
+      const got = await source.items({ limit: 1, sprint: sprintQuery(readAs), q: query().q })
       if (at === turn) applyCounts(got.counts)
     } catch {
       // The write itself went through.
@@ -227,15 +260,27 @@ export function useBoard(source: BoardSource, wanted: () => SprintFilter = () =>
     for (const c of columns.value) c.items = c.items.filter((i) => cardKey(i) !== key)
   }
 
-  // Newest issue first, as the server lists them.
   function place(card: BoardCard) {
-    drop(cardKey(card))
+    const key = cardKey(card)
     const target = column(card.status)
+    const at = target?.items.findIndex((i) => cardKey(i) === key) ?? -1
+    if (target && at >= 0) {
+      target.items = target.items.map((i) => (cardKey(i) === key ? card : i))
+      return
+    }
+    drop(key)
+    if (target) target.items = [...target.items, card]
+  }
+
+  // Only the server knows where a card belongs in the board's order, and whether it still matches.
+  async function arrange(status: number | null) {
+    const target = column(status)
     if (!target) return
-    const at = target.items.findIndex((i) => i.issue.createdAt < card.issue.createdAt)
-    const items = [...target.items]
-    items.splice(at < 0 ? items.length : at, 0, card)
-    target.items = items
+    try {
+      await fill(status, Math.min(MAX_PAGE, Math.max(PAGE, target.items.length)))
+    } catch {
+      // The write itself went through.
+    }
   }
 
   const settle = () => Promise.all([recount(), sprints.refresh()])
@@ -262,15 +307,75 @@ export function useBoard(source: BoardSource, wanted: () => SprintFilter = () =>
     else drop(cardKey(card))
   }
 
-  async function put(to: BoardAdd | BoardMove) {
+  // Shows a move before the server answers; the returned function takes it back.
+  function shift(to: BoardMove | BoardReorder) {
+    const key = keyOf(to.owner, to.name, to.number)
+    const card = held(key)
+    if (!card) return () => {}
+    const at = turn
+    const before = columns.value.map((c) => ({ status: c.status, items: c.items, count: c.count }))
+    const source = column(card.status)
+    const target = column(to.status)
+    drop(key)
+    if (target) {
+      const behind = to.after && keyOf(to.after.owner, to.after.name, to.after.number)
+      const found = target.items.findIndex((c) => cardKey(c) === behind)
+      const index = to.after === null ? 0 : found < 0 ? target.items.length : found + 1
+      target.items = [
+        ...target.items.slice(0, index),
+        { ...card, status: to.status },
+        ...target.items.slice(index),
+      ]
+    }
+    if (source !== target) {
+      if (source) source.count--
+      if (target) target.count++
+    }
+    return () => {
+      if (at !== turn) return
+      for (const was of before) {
+        const c = column(was.status)
+        if (c) Object.assign(c, { items: was.items, count: was.count })
+      }
+    }
+  }
+
+  async function relocate(to: BoardMove | BoardReorder) {
+    const before = holding(keyOf(to.owner, to.name, to.number))
+    const old = before()
+    const back = shift(to)
+    let item: Wire['BoardItem']
+    try {
+      item =
+        to.after === undefined
+          ? await source.put(to.name, to.number, to.status)
+          : await source.move(to.name, to.number, {
+              status: 'from' in to ? to.status : undefined,
+              after: to.after && { repo: to.after.name, issue: to.after.number },
+            })
+    } catch (e) {
+      back()
+      throw e
+    }
+    const card = toCard(item)
+    keep(card, old)
+    // A page read after a reorder would start from a cursor of the old order.
+    if (to.after !== undefined || old?.status !== card.status) await arrange(card.status)
+    await settle()
+  }
+
+  async function put(to: BoardAdd) {
     const before = holding(keyOf(to.owner, to.name, to.number))
     let item = await source.put(to.name, to.number, to.status)
-    const sprint = 'sprint' in to ? to.sprint : null
+    const sprint = to.sprint
     if (sprint != null)
       await joining.attempt(async () => {
         item = await source.addToSprint(sprint, to.name, to.number)
       })
-    keep(toCard(item), before())
+    const card = toCard(item)
+    const old = before()
+    keep(card, old)
+    if (old?.status !== card.status) await arrange(card.status)
     await settle()
   }
 
@@ -378,6 +483,7 @@ export function useBoard(source: BoardSource, wanted: () => SprintFilter = () =>
     sprint: filter,
     sprints: sprints.list,
     sprintsError: sprints.error,
+    refreshSprints: sprints.refresh,
     sprintBusy,
     errors: {
       addToSprint: joining.error,
@@ -402,9 +508,11 @@ export function useBoard(source: BoardSource, wanted: () => SprintFilter = () =>
     },
     clearErrors,
     load,
+    reread,
     more,
     add: (issue: BoardAdd) => write(add, () => put(issue)),
-    move: (to: BoardMove) => write(move, () => put(to)),
+    move: (to: BoardMove) => write(move, () => relocate(to)),
+    reorder: (to: BoardReorder) => write(move, () => relocate(to)),
     remove: take,
     addToSprint: join,
     removeFromSprint: leave,

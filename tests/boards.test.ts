@@ -216,7 +216,7 @@ describe('organization boards', () => {
   })
 
   it('shows a column per status and follows a move and a removal', async () => {
-    const { w, calls } = await open('/acme/-/boards/1')
+    const { w, calls } = await open('/acme/-/boards/1?layout=board')
     const page = w.findComponent(PynBoard)
     expect(page.props('canManage')).toBe(false)
     expect(shown(page.props('columns'))).toEqual([
@@ -239,7 +239,7 @@ describe('organization boards', () => {
   })
 
   it('reads the issues again after a status is removed', async () => {
-    const { w } = await open('/acme/-/boards/1', { role: 'owner' })
+    const { w } = await open('/acme/-/boards/1?layout=board', { role: 'owner' })
     const page = w.findComponent(PynBoard)
     page.vm.$emit('deleteStatus', { id: 5, moveTo: 6 })
     await flushPromises()
@@ -250,7 +250,7 @@ describe('organization boards', () => {
   })
 
   it('shows what the server refused and leaves the card', async () => {
-    const { w } = await open('/acme/-/boards/1', { refused: true })
+    const { w } = await open('/acme/-/boards/1?layout=board', { refused: true })
     const page = w.findComponent(PynBoard)
     page.vm.$emit('move', { owner: 'acme', name: 'game', number: 1, from: null, status: 5 })
     await flushPromises()
@@ -259,7 +259,7 @@ describe('organization boards', () => {
   })
 
   it('marks a status as closing and takes the card state from the move', async () => {
-    const { w, calls } = await open('/acme/-/boards/1', { role: 'owner' })
+    const { w, calls } = await open('/acme/-/boards/1?layout=board', { role: 'owner' })
     const page = w.findComponent(PynBoard)
     page.vm.$emit('setStatusCloses', { id: 6, closesAs: 'completed' })
     await flushPromises()
@@ -271,7 +271,7 @@ describe('organization boards', () => {
   })
 
   it('edits and deletes a board', async () => {
-    const { w, calls } = await open('/acme/-/boards/1', { role: 'owner' })
+    const { w, calls } = await open('/acme/-/boards/1?layout=board', { role: 'owner' })
     const page = w.findComponent(PynBoard)
     page.vm.$emit('editBoard', { title: 'Release' })
     await flushPromises()
@@ -283,7 +283,7 @@ describe('organization boards', () => {
   })
 
   it('puts a refused one-field edit on that field', async () => {
-    const { w } = await open('/acme/-/boards/1', { role: 'owner', refused: true })
+    const { w } = await open('/acme/-/boards/1?layout=board', { role: 'owner', refused: true })
     const page = w.findComponent(PynBoard)
     page.vm.$emit('editBoard', { title: 'x' })
     await flushPromises()
@@ -294,9 +294,9 @@ describe('organization boards', () => {
   })
 
   it('offers the automations to owners only and saves one switch', async () => {
-    const member = (await open('/acme/-/boards/1')).w.findComponent(PynBoard)
+    const member = (await open('/acme/-/boards/1?layout=board')).w.findComponent(PynBoard)
     expect(member.props('canManageSettings')).toBe(false)
-    const { w, calls } = await open('/acme/-/boards/1', { role: 'owner' })
+    const { w, calls } = await open('/acme/-/boards/1?layout=board', { role: 'owner' })
     const page = w.findComponent(PynBoard)
     page.vm.$emit('update:configuring', true)
     await flushPromises()
@@ -307,7 +307,7 @@ describe('organization boards', () => {
   })
 
   it('shows no sprints on a server without them', async () => {
-    const { w, calls } = await open('/acme/-/boards/1?sprint=current')
+    const { w, calls } = await open('/acme/-/boards/1?layout=board&sprint=current')
     const page = w.findComponent(PynBoard)
     expect(page.props('sprints')).toBeUndefined()
     expect(calls.some((c) => c.url.includes('sprint='))).toBe(false)
@@ -315,7 +315,9 @@ describe('organization boards', () => {
   })
 
   it('reads the sprint the address names and keeps the choice there', async () => {
-    const { w, calls } = await open('/acme/-/boards/1?sprint=backlog', { sprinting: true })
+    const { w, calls } = await open('/acme/-/boards/1?layout=board&sprint=backlog', {
+      sprinting: true,
+    })
     const page = w.findComponent(PynBoard)
     expect(page.props('sprint')).toBe('backlog')
     expect(shown(page.props('columns'))).toEqual([
@@ -335,7 +337,7 @@ describe('organization boards', () => {
   })
 
   it('moves issues between sprints and adds a new one to a sprint', async () => {
-    const { w, calls } = await open('/acme/-/boards/1?sprint=1', { sprinting: true })
+    const { w, calls } = await open('/acme/-/boards/1?layout=board&sprint=1', { sprinting: true })
     const page = w.findComponent(PynBoard)
     page.vm.$emit('removeFromSprint', { owner: 'acme', name: 'game', number: 2, sprint: 1 })
     await flushPromises()
@@ -351,7 +353,10 @@ describe('organization boards', () => {
   })
 
   it('keeps a carried-over card in the completed sprint that held it', async () => {
-    const { w } = await open('/acme/-/boards/1?sprint=1', { sprinting: true, carried: true })
+    const { w } = await open('/acme/-/boards/1?layout=board&sprint=1', {
+      sprinting: true,
+      carried: true,
+    })
     const page = w.findComponent(PynBoard)
     const card = { owner: 'acme', name: 'game', number: 2, sprint: 2 }
     for (const change of ['removeFromSprint', 'addToSprint']) {
@@ -362,7 +367,7 @@ describe('organization boards', () => {
   })
 
   it('leaves a card out of a view chosen while its move was pending', async () => {
-    const { w } = await open('/acme/-/boards/1?sprint=1', { sprinting: true })
+    const { w } = await open('/acme/-/boards/1?layout=board&sprint=1', { sprinting: true })
     const page = w.findComponent(PynBoard)
     const served = globalThis.fetch
     let release = () => {}
@@ -384,7 +389,7 @@ describe('organization boards', () => {
   })
 
   it('creates, completes and deletes sprints', async () => {
-    const { w, calls } = await open('/acme/-/boards/1?sprint=current', {
+    const { w, calls } = await open('/acme/-/boards/1?layout=board&sprint=current', {
       role: 'owner',
       sprinting: true,
     })

@@ -42,6 +42,19 @@ export function orgBoard(org: string, number: number): BoardSource {
           body: { status: to },
         }),
       ),
+    move: (repo, n, body) =>
+      call(
+        api.POST('/v1/orgs/{org}/boards/{number}/items/{repo}/{issue}/move', {
+          ...issue(repo, n),
+          body,
+        }),
+      ),
+    filterValues: (key) =>
+      call(
+        api.GET('/v1/orgs/{org}/boards/{number}/filter-values', {
+          params: { path, query: { key } },
+        }),
+      ),
     remove: (repo, n) =>
       call(api.DELETE('/v1/orgs/{org}/boards/{number}/items/{repo}/{issue}', issue(repo, n))),
     addStatus: (name) =>

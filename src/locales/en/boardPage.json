@@ -1,0 +1,38 @@
+{
+  "fields": {
+    "repo": "Repository",
+    "assignee": "Assignees",
+    "status": "Status",
+    "sprint": "Sprint",
+    "label": "Labels",
+    "milestone": "Milestone",
+    "type": "Type",
+    "state": "State"
+  },
+  "types": {
+    "epic": "Epic",
+    "issue": "Issue",
+    "task": "Task",
+    "bug": "Bug"
+  },
+  "filter": {
+    "me": "You",
+    "current": "The running sprint",
+    "next": "The next planned sprint",
+    "previous": "The last completed sprint"
+  },
+  "add": {
+    "placeholder": "Add an issue as repository#number and press Enter",
+    "format": "Enter an issue as repository#number.",
+    "held": "That issue is already on this board."
+  },
+  "actions": {
+    "edit": "Edit Board",
+    "manage": "Manage Statuses",
+    "settings": "Board Settings"
+  },
+  "panel": {
+    "open": "Open Issue",
+    "title": "{repo} #{number}"
+  }
+}
