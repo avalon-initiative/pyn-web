@@ -1,9 +1,10 @@
-import { repoPath } from '@avalon-initiative/pyn-common-ui'
+import { repoPath, teamPath } from '@avalon-initiative/pyn-common-ui'
 import type {
   Issue,
   IssueEvent,
   IssueLabel,
   IssueSummary,
+  IssueTeam,
   IssueTimelineEntry,
   NewLabel,
   RepoRef,
@@ -29,6 +30,11 @@ export const labelBody = (l: NewLabel) => ({
   description: l.description,
 })
 
+export const toTeam = (t: Wire['IssueTeam'], org: string): IssueTeam => ({
+  ...t,
+  href: teamPath(org, t.slug),
+})
+
 const visibilityOf = (internal: boolean) => (internal ? 'internal' : 'public')
 
 export const toIssueSummary = (i: Wire['IssueSummary'], target: RepoRef): IssueSummary => ({
@@ -41,6 +47,7 @@ export const toIssueSummary = (i: Wire['IssueSummary'], target: RepoRef): IssueS
   labels: i.labels.map(toLabel),
   author: i.author,
   assignees: i.assignees,
+  teamAssignees: i.team_assignees?.map((t) => toTeam(t, target.owner)),
   milestone: i.milestone ? { ...i.milestone, href: milestoneHref(target, i.milestone) } : null,
   commentCount: i.comments,
   createdAt: i.created_at,

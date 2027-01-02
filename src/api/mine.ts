@@ -2,9 +2,10 @@ import { api, call } from './http'
 import type { Schemas } from './schema'
 
 export type MineQuery = { after?: string; limit?: number }
+type MyIssueQuery = MineQuery & { relation?: 'team_assigned' }
 
 // The caller's open work across repositories: issues assigned, pull requests assigned or awaiting review.
-export const listMyIssues = (query: MineQuery = {}) =>
+export const listMyIssues = (query: MyIssueQuery = {}) =>
   call<Schemas['MyIssuePage']>(
     api.GET('/v1/me/issues', { params: { query: { ...query, state: 'open' } } }),
   )

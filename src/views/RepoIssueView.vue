@@ -32,7 +32,6 @@ const p = useIssuePage({
   number,
   me,
   triage,
-  canList: computed(() => triage.value && permissions.value.includes('manage_users')),
   frozen,
   changed: () => void reloadIssues?.(),
 })
@@ -100,6 +99,10 @@ onBeforeRouteUpdate(mayLeave)
       :state-error="p.state.error.value || undefined"
       :can-assign="triage"
       :assignee-candidates="p.candidates.value"
+      :team-candidates="p.teamCandidates.value"
+      assignee-searchable
+      :assignee-search-busy="p.searchBusy.value"
+      :assignee-search-error="p.searchError.value || undefined"
       :assignees-busy="p.assign.busy.value"
       :assignees-error="p.assign.error.value || undefined"
       :can-label="triage"
@@ -116,6 +119,9 @@ onBeforeRouteUpdate(mayLeave)
       @delete-comment="p.deleteComment"
       @assign="p.addAssignee"
       @unassign="p.removeAssignee"
+      @assign-team="p.addTeam"
+      @unassign-team="p.removeTeam"
+      @search-assignees="p.searchAssignees"
       :can-milestone="triage && !!p.milestones.value"
       :milestones="p.milestones.value ?? undefined"
       :milestone-busy="p.milestone.busy.value"

@@ -5,6 +5,7 @@ import type {
   Issue,
   IssueLabel,
   IssueStateReason,
+  IssueTeam,
   IssueTimelineEntry,
   Milestone,
   MilestoneScope,
@@ -12,11 +13,11 @@ import type {
 } from '@avalon-initiative/pyn-common-ui'
 import * as api from '../api/issues'
 import * as milestoneApi from '../api/milestones'
-import { allMembers } from '../api/repos'
 import type { Schemas } from '../api/schema'
 import { useAction } from './action.state'
+import { describeError } from './error.state'
 import { issueKey, takeNotice } from './issue-notice.state'
-import { allPages, commentId, toIssue, toLabel, toTimeline } from './issue.state'
+import { allPages, commentId, toIssue, toLabel, toTeam, toTimeline } from './issue.state'
 import { milestoneHref, toMilestone } from './milestone.state'
 import { refreshWorkCounts } from './my-work.state'
 
@@ -28,7 +29,6 @@ export function useIssuePage(opts: {
   number: ComputedRef<number>
   me: Ref<string>
   triage: ComputedRef<boolean>
-  canList: ComputedRef<boolean>
   frozen: Ref<boolean>
   changed: () => void
 }) {
@@ -37,7 +37,12 @@ export function useIssuePage(opts: {
   const comments = ref<Schemas['IssueComment'][]>([])
   const events = ref<Schemas['IssueEvent'][]>([])
   const labels = ref<IssueLabel[]>([])
-  const members = ref<string[]>([])
+  const found = ref<Schemas['PublicIdentity'][]>([])
+  const teamCandidates = ref<IssueTeam[]>([])
+  const searched = ref('')
+  const searchBusy = ref(false)
+  const searchError = ref('')
+  let searchSeq = 0
   // Null without milestones: an older server, or they could not be read.
   const milestones = ref<Milestone[] | null>(null)
 
@@ -85,7 +90,12 @@ export function useIssuePage(opts: {
   const deletableComments = computed(() =>
     signedIn.value && triage.value ? comments.value.map((c) => `c${c.id}`) : [],
   )
-  const candidates = computed(() => [...new Set([me.value, ...members.value])].filter(Boolean))
+  // The viewer is offered first until a search, even past the first page.
+  const candidates = computed(() => {
+    if (searched.value || !me.value) return found.value
+    const own = found.value.find((a) => a.user === me.value) ?? { user: me.value }
+    return [own, ...found.value.filter((a) => a.user !== me.value)]
+  })
 
   // Runs `work` unless the page has moved on, in which case neither result nor failure is kept.
   function on(
@@ -244,6 +254,30 @@ export function useIssuePage(opts: {
     reassign(() => api.addIssueAssignee(target.value, number.value, user))
   const removeAssignee = (user: string) =>
     reassign(() => api.removeIssueAssignee(target.value, number.value, user))
+  const addTeam = (slug: string) =>
+    reassign(() => api.addIssueTeam(target.value, number.value, slug))
+  const removeTeam = (slug: string) =>
+    reassign(() => api.removeIssueTeam(target.value, number.value, slug))
+
+  // Only those who may assign may ask; a newer search or page drops this one's answer.
+  async function searchAssignees(query: string) {
+    const mine = ++searchSeq
+    const t = target.value
+    searchBusy.value = true
+    searchError.value = ''
+    try {
+      const page = await api.listAssignees(t, query)
+      if (mine !== searchSeq) return
+      searched.value = query
+      found.value = page.assignees
+      teamCandidates.value = (page.teams ?? []).map((team) => toTeam(team, t.owner))
+    } catch (e) {
+      if (mine === searchSeq) searchError.value = describeError(e)
+    } finally {
+      if (mine === searchSeq) searchBusy.value = false
+    }
+  }
+
   const addLabel = (id: number) =>
     change(label, () => api.addIssueLabel(target.value, number.value, id))
   const removeLabel = (id: number) =>
@@ -286,19 +320,16 @@ export function useIssuePage(opts: {
     { immediate: true },
   )
 
-  // Only those who manage members may list them; others can assign themselves.
   watch(
-    () => [target.value.owner, target.value.name, opts.canList.value] as const,
-    async ([owner, name, may]) => {
-      members.value = []
-      if (!may) return
-      try {
-        const found = await allMembers({ owner, name })
-        if (owner === target.value.owner && name === target.value.name)
-          members.value = found.map((m) => m.user)
-      } catch {
-        // Without the list only the viewer is offered.
-      }
+    () => [target.value.owner, target.value.name, triage.value] as const,
+    ([, , may]) => {
+      searchSeq++
+      found.value = []
+      teamCandidates.value = []
+      searched.value = ''
+      searchBusy.value = false
+      searchError.value = ''
+      if (may) void searchAssignees('')
     },
     { immediate: true },
   )
@@ -330,6 +361,10 @@ export function useIssuePage(opts: {
     canReopen,
     signedIn,
     candidates,
+    teamCandidates,
+    searchBusy,
+    searchError,
+    searchAssignees,
     page,
     title,
     edit,
@@ -350,6 +385,8 @@ export function useIssuePage(opts: {
     saveComment,
     addAssignee,
     removeAssignee,
+    addTeam,
+    removeTeam,
     addLabel,
     removeLabel,
     setMilestone,

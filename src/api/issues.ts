@@ -99,6 +99,27 @@ export const removeIssueAssignee = (r: RepoRef, n: number, user: string) =>
     }),
   )
 
+export const listAssignees = (r: RepoRef, q?: string) =>
+  call<Wire['IssueAssigneeCandidates']>(
+    api.GET('/v1/repos/{owner}/{name}/assignees', {
+      params: { path: r, query: { q: q || undefined } },
+    }),
+  )
+
+export const addIssueTeam = (r: RepoRef, n: number, team: string) =>
+  call<Wire['Issue']>(
+    api.PUT('/v1/repos/{owner}/{name}/issues/{number}/team-assignees/{team}', {
+      params: { path: { ...r, number: n, team } },
+    }),
+  )
+
+export const removeIssueTeam = (r: RepoRef, n: number, team: string) =>
+  call<Wire['Issue']>(
+    api.DELETE('/v1/repos/{owner}/{name}/issues/{number}/team-assignees/{team}', {
+      params: { path: { ...r, number: n, team } },
+    }),
+  )
+
 export const listLabels = (r: RepoRef) =>
   call<Wire['IssueLabel'][]>(api.GET('/v1/repos/{owner}/{name}/labels', { params: { path: r } }))
 

@@ -46,7 +46,11 @@ refuses.
 
 On the issue page its author and people who can check in may edit the title and description, close it as completed or
 not planned or a duplicate, and reopen it. You can edit your own comments, and people who can check in delete any. People who can check in also set labels and assignees;
-those who manage members can assign anyone with a role, others can assign themselves.
+type in the assignee menu to find anyone with a role.
+
+In a repository an organization owns, the menu also offers the organization's teams that have a role there. Members of
+the organization see the assigned teams on the issue and in its timeline, and the issues list of your own work (**Issues**
+in the sidebar) has an **Assigned to My Teams** group for open issues assigned to a team you are in and not to you.
 
 ## Team-only
 

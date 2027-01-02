@@ -1264,8 +1264,8 @@ export interface paths {
       cookie?: never
     }
     /**
-     * List the issues assigned to you
-     * @description Across every repository whose own issue list would answer the credential, with internal issues only where you hold a
+     * List the issues assigned to you or your teams
+     * @description `relation=team_assigned` lists those assigned to a team you are in and not to you. Across every repository whose own issue list would answer the credential, with internal issues only where you hold a
      *     role there.
      */
     get: operations['my_issues']
@@ -1847,6 +1847,107 @@ export interface paths {
     options?: never
     head?: never
     patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List an organization's boards
+     * @description By number. Only members of the organization read its boards.
+     */
+    get: operations['list_boards']
+    put?: never
+    /**
+     * Create a board
+     * @description It has no statuses. Organization owners create any board, a team's leads one of their team.
+     */
+    post: operations['create_board']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** One board */
+    get: operations['get_board']
+    put?: never
+    post?: never
+    /** Delete a board */
+    delete: operations['delete_board']
+    options?: never
+    head?: never
+    /** Edit a board */
+    patch: operations['update_board']
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}/statuses': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Add a status
+     * @description It goes last.
+     */
+    post: operations['add_board_status']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}/statuses/order': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Reorder the statuses */
+    put: operations['reorder_board_statuses']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}/statuses/{status}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Remove a status
+     * @description `move_to` is required: where its items go.
+     */
+    delete: operations['remove_board_status']
+    options?: never
+    head?: never
+    /** Rename a status */
+    patch: operations['rename_board_status']
     trace?: never
   }
   '/v1/orgs/{org}/invitations': {
@@ -3275,6 +3376,24 @@ export interface paths {
     /** Reopen an issue */
     post: operations['reopen_issue']
     delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issues/{number}/team-assignees/{team}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Assign a team to an issue */
+    put: operations['add_issue_team']
+    post?: never
+    /** Take a team off an issue */
+    delete: operations['remove_issue_team']
     options?: never
     head?: never
     patch?: never
@@ -5296,6 +5415,50 @@ export interface components {
       owner: string
       path: string
     }
+    Board: {
+      /** @description Whether the caller may change the board and its statuses. */
+      can_manage: boolean
+      /** Format: date-time */
+      created_at: string
+      description: string
+      /**
+       * Format: int64
+       * @description Unique within the organization and never given twice.
+       */
+      number: number
+      scope: components['schemas']['BoardScope']
+      /** @description In the board's order. */
+      statuses: components['schemas']['BoardStatus'][]
+      /** @description The slug of the owning team; null for an organization board, and once the team is deleted. */
+      team: string | null
+      title: string
+      /** Format: date-time */
+      updated_at: string
+    }
+    BoardList: {
+      /** @description By number. */
+      boards: components['schemas']['Board'][]
+    }
+    /** @enum {string} */
+    BoardScope: 'organization' | 'teams'
+    /** @description A status a board's team defined. */
+    BoardStatus: {
+      /**
+       * Format: int64
+       * @description Kept through renames and reorders.
+       */
+      id: number
+      name: string
+    }
+    /** @description A status to add, or the new name of one. */
+    BoardStatusName: {
+      /** @description 1 to 64 characters on one line, unique on the board in any letter case. */
+      name: string
+    }
+    BoardStatusOrder: {
+      /** @description The id of every status of the board, once, in the new order. */
+      statuses: number[]
+    }
     /** @description A branch: a name pointing at a commit. The default branch's `.pyn/pyn.toml` is the repository's policy. */
     Branch: {
       /** @description Not stale: the default branch and every branch committed to within the stale period. */
@@ -5655,6 +5818,14 @@ export interface components {
       /** @description An `http` or `https` address, at most 200 bytes; blank or left out for none. */
       link?: string | null
       /** @description Trimmed; 1 to 200 characters without control characters. */
+      title: string
+    }
+    CreateBoard: {
+      /** @description At most 4096 bytes. */
+      description?: string | null
+      /** @description The slug of the team that owns the board; an organization board if omitted. */
+      team?: string | null
+      /** @description 1 to 256 characters on one line. */
       title: string
     }
     CreateBranchRequest: {
@@ -6276,6 +6447,8 @@ export interface components {
       assignees: components['schemas']['PublicIdentity'][]
       /** @description Pass as `after` to fetch the next page; null on the last page. */
       next_after: string | null
+      /** @description Teams that can be assigned, ordered by slug; on the first page only. */
+      teams?: components['schemas']['IssueTeam'][]
     }
     /** @enum {string} */
     IssueCloseReason: 'completed' | 'not_planned' | 'duplicate'
@@ -6311,7 +6484,7 @@ export interface components {
       internal: boolean
       /**
        * @description `closed`, `reopened`, `retitled`, `retyped`, `visibility_changed`, `labeled`, `unlabeled`, `assigned`,
-       *     `unassigned`, `milestoned`, `demilestoned`, `comment_deleted` or `body_edited` (by someone other than the author,
+       *     `unassigned`, `team_assigned`, `team_unassigned` (a team, its slug in `to` or `from`), `milestoned`, `demilestoned`, `comment_deleted` or `body_edited` (by someone other than the author,
        *     or an administrator acting as them); more may be added.
        */
       kind: string
@@ -6395,11 +6568,18 @@ export interface components {
       number: number
       state: components['schemas']['IssueState']
       state_reason?: components['schemas']['IssueCloseReason'] | null
+      /** @description Teams assigned; left out when none, and for callers without a role in the repository. */
+      team_assignees?: components['schemas']['IssueTeam'][]
       title: string
       /** @description `epic`, `issue`, `task` or `bug`. */
       type: string
       /** Format: date-time */
       updated_at: string
+    }
+    /** @description A team of the organization that owns the repository. */
+    IssueTeam: {
+      name: string
+      slug: string
     }
     /** @description One programming language's share of a repository, detected from file names. */
     LanguageShare: {
@@ -9194,6 +9374,10 @@ export interface components {
       /** @description An `http` or `https` address; `null` or blank removes it. */
       link?: string | null
       /** @description Trimmed; 1 to 200 characters without control characters. */
+      title?: string | null
+    }
+    UpdateBoard: {
+      description?: string | null
       title?: string | null
     }
     UpdateIssue: {
@@ -13610,6 +13794,8 @@ export interface operations {
   my_issues: {
     parameters: {
       query?: {
+        /** @description assigned (the default) or team_assigned */
+        relation?: string
         /** @description open or closed; both if omitted */
         state?: string
         /** @description the `next_after` of the previous page */
@@ -13632,7 +13818,7 @@ export interface operations {
           'application/json': components['schemas']['MyIssuePage']
         }
       }
-      /** @description invalid_request for an unknown state or cursor */
+      /** @description invalid_request for an unknown relation, state or cursor */
       400: {
         headers: {
           [name: string]: unknown
@@ -15372,6 +15558,523 @@ export interface operations {
       }
       /** @description owner_frozen */
       409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  list_boards: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BoardList']
+        }
+      }
+      /** @description org_not_found, also for a caller who is not a member */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  create_board: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateBoard']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Board']
+        }
+      }
+      /** @description invalid_request: bad title or description, or 100 boards already */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner, or a token without the organization's issues grant for every repository */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found or team_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  get_board: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Board']
+        }
+      }
+      /** @description org_not_found, or board_not_found, also for a caller who is not a member */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  delete_board: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description its statuses go with it; its history is kept */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found or board_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  update_board: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateBoard']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Board']
+        }
+      }
+      /** @description invalid_request: bad title or description */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found or board_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  add_board_status: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BoardStatusName']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Board']
+        }
+      }
+      /** @description invalid_request: bad name, or 50 statuses already */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found or board_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description board_status_exists */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  reorder_board_statuses: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BoardStatusOrder']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Board']
+        }
+      }
+      /** @description invalid_request: not each status of the board exactly once */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found or board_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  remove_board_status: {
+    parameters: {
+      query: {
+        /** @description the id of another status of the board, or `none` */
+        move_to: string
+      }
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description the status's id */
+        status: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Board']
+        }
+      }
+      /** @description invalid_request: no or bad move_to */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found or board_status_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  rename_board_status: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description the status's id */
+        status: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BoardStatusName']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Board']
+        }
+      }
+      /** @description invalid_request: bad name */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description not_org_owner: neither an owner nor a lead of its team */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found or board_status_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description board_status_exists */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
         headers: {
           [name: string]: unknown
         }
@@ -18325,7 +19028,7 @@ export interface operations {
   issue_assignee_candidates: {
     parameters: {
       query?: {
-        /** @description keeps accounts whose name or visible display name starts with this text, ignoring case; at most 64 characters */
+        /** @description keeps teams whose slug or name, and accounts whose name or visible display name starts with this text, ignoring case; at most 64 characters */
         q?: string
         /** @description return accounts after this account name */
         after?: string
@@ -18343,7 +19046,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description active accounts with a role here, never with an email address, role or hidden field */
+      /** @description active accounts with a role here, and for members of the organization with org_teams read the teams with one, never with an email address, role or hidden field */
       200: {
         headers: {
           [name: string]: unknown
@@ -21135,6 +21838,116 @@ export interface operations {
       }
       /** @description too_many_attempts: the account's hourly limit */
       429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  add_issue_team: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+        /** @description the slug of a team of the owning organization with access to the repository */
+        team: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description invalid_request: the team has no access here (also the answer to anyone who may not read the organization's teams), or 10 teams already */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  remove_issue_team: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+        /** @description the issue's number */
+        number: number
+        /** @description the assigned team's slug */
+        team: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+      /** @description invalid_request: the caller may not read the organization's teams */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description forbidden: needs the checkin permission */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description issue_not_found */
+      404: {
         headers: {
           [name: string]: unknown
         }
