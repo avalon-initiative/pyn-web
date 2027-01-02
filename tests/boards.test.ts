@@ -71,11 +71,16 @@ function stubServer({
   teamRole = 'member',
   refused = false,
   sprinting = false,
+  carried = false, // sprint 1 is completed and issue 2 moved on to sprint 2
 } = {}) {
   const calls: Call[] = []
   let items = [issue(1, null), issue(2, 5)].map((i) => ({ ...i, sprint: null as number | null }))
   let sprints = [sprint(1, 'running'), sprint(2, 'planned')]
   if (sprinting) items[1]!.sprint = 1
+  if (carried) {
+    sprints = [sprint(1, 'completed'), sprint(2, 'running')]
+    items[1]!.sprint = 2
+  }
   let statuses: { id: number; name: string; closes_as?: string | null }[] = board.statuses
   let settings = { move_changes_state: true, reopen_restores_status: true }
   const counts = (listed = items) =>
@@ -118,7 +123,10 @@ function stubServer({
       const within = query.get('sprint')
       const number = within === 'current' ? 1 : Number(within)
       const listed = items.filter(
-        (i) => within === null || (within === 'none' ? i.sprint === null : i.sprint === number),
+        (i) =>
+          within === null ||
+          (within === 'none' ? i.sprint === null : i.sprint === number) ||
+          (carried && number === 1 && i.issue.number === 2),
       )
       const held = listed.filter((i) => wanted === null || String(i.status ?? 'none') === wanted)
       return json({ items: held, next_after: null, total: held.length, counts: counts(listed) })
@@ -148,12 +156,13 @@ function stubServer({
     if (path.startsWith(`${BOARDS}/1/items/game/`)) {
       if (refused) return refuse(403, 'forbidden', 'no check-in there')
       const number = Number(path.split('/').at(-1))
+      const within = items.find((i) => i.issue.number === number)?.sprint ?? null
       items = items.filter((i) => i.issue.number !== number)
       if (method === 'DELETE') return reply(204)
       const put = issue(number, body.status)
       if (statuses.find((s) => s.id === body.status)?.closes_as) put.issue.state = 'closed'
-      items.push({ ...put, sprint: null })
-      return json({ ...put, sprint: null })
+      items.push({ ...put, sprint: within })
+      return json({ ...put, sprint: within })
     }
     if (path === `${BOARDS}/1/statuses/5` && method === 'DELETE') {
       statuses = statuses.filter((s) => s.id !== 5)
@@ -339,6 +348,39 @@ describe('organization boards', () => {
     ])
     expect(shown(page.props('columns'))[1]?.[2]).toEqual([3])
     expect(page.props('busy')).toBe(false)
+  })
+
+  it('keeps a carried-over card in the completed sprint that held it', async () => {
+    const { w } = await open('/acme/-/boards/1?sprint=1', { sprinting: true, carried: true })
+    const page = w.findComponent(PynBoard)
+    const card = { owner: 'acme', name: 'game', number: 2, sprint: 2 }
+    for (const change of ['removeFromSprint', 'addToSprint']) {
+      page.vm.$emit(change, card)
+      await flushPromises()
+      expect(shown(page.props('columns'))[1]?.[2]).toEqual([2])
+    }
+  })
+
+  it('leaves a card out of a view chosen while its move was pending', async () => {
+    const { w } = await open('/acme/-/boards/1?sprint=1', { sprinting: true })
+    const page = w.findComponent(PynBoard)
+    const served = globalThis.fetch
+    let release = () => {}
+    const gate = new Promise<void>((done) => (release = done))
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') await gate
+      return served(url, init)
+    })
+    page.vm.$emit('move', { owner: 'acme', name: 'game', number: 2, from: 5, status: 6 })
+    page.vm.$emit('update:sprint', 'backlog')
+    await flushPromises()
+    release()
+    await flushPromises()
+    expect(shown(page.props('columns'))).toEqual([
+      [null, 1, [1]],
+      [5, 0, []],
+      [6, 0, []],
+    ])
   })
 
   it('creates, completes and deletes sprints', async () => {

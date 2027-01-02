@@ -243,22 +243,34 @@ export function useBoard(source: BoardSource, wanted: () => SprintFilter = () =>
   const held = (key: string) =>
     columns.value.flatMap((c) => c.items).find((i) => cardKey(i) === key)
 
-  // A card stays while it matches the view, or as long as its sprint did not change.
+  /** The card as shown before a request; the one shown now if the view was read again meanwhile. */
+  function holding(key: string) {
+    const at = turn
+    const before = held(key)
+    return () => (at === turn ? before : held(key))
+  }
+
+  // A card stays while it matches the view, as long as its sprint did not change,
+  // or once shown in a completed sprint, which still held it.
   function keep(card: BoardCard, before?: BoardCard) {
-    if (inSprintView(card, readAs, sprints.list.value) || (before && before.sprint === card.sprint))
+    const past = sprints.list.value?.some((s) => s.number === readAs && s.state === 'completed')
+    if (
+      inSprintView(card, readAs, sprints.list.value) ||
+      (before && (past || before.sprint === card.sprint))
+    )
       place({ ...card, carriedOver: before?.carriedOver })
     else drop(cardKey(card))
   }
 
   async function put(to: BoardAdd | BoardMove) {
-    const before = held(keyOf(to.owner, to.name, to.number))
+    const before = holding(keyOf(to.owner, to.name, to.number))
     let item = await source.put(to.name, to.number, to.status)
     const sprint = 'sprint' in to ? to.sprint : null
     if (sprint != null)
       await joining.attempt(async () => {
         item = await source.addToSprint(sprint, to.name, to.number)
       })
-    keep(toCard(item), before)
+    keep(toCard(item), before())
     await settle()
   }
 
@@ -271,8 +283,9 @@ export function useBoard(source: BoardSource, wanted: () => SprintFilter = () =>
 
   const join = (to: BoardIssueRef & { sprint: number }) =>
     write(joining, async () => {
-      const before = held(keyOf(to.owner, to.name, to.number))
-      keep(toCard(await source.addToSprint(to.sprint, to.name, to.number)), before)
+      const before = holding(keyOf(to.owner, to.name, to.number))
+      const item = await source.addToSprint(to.sprint, to.name, to.number)
+      keep(toCard(item), before())
       await settle()
     })
 
