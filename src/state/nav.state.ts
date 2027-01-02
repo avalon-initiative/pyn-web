@@ -318,6 +318,7 @@ export function orgGroups(t: Translate, org: OrgNav): NavGroup[] {
       id: 'people',
       heading: t('appNav.peopleHeading'),
       items: [
+        ...(org.directory ? [item('directory', t('appNav.directory'), 'directory', 'list')] : []),
         item('teams', t('appNav.teams'), 'teams', 'users'),
         item('people', t('appNav.people'), 'members', 'user'),
       ],

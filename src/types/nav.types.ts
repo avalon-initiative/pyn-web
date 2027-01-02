@@ -33,4 +33,5 @@ export interface OrgNav {
   avatarUrl?: string | null
   milestones?: boolean
   boards?: boolean
+  directory?: boolean
 }

@@ -9,6 +9,7 @@ import NotFoundView from './NotFoundView.vue'
 import { computed, inject, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { listBoards } from '../api/boards'
+import { listDirectoryTeams } from '../api/directory'
 import { listOrgMilestones } from '../api/milestones'
 import { findOrg, getOrgProfile, getOwnerFreeze } from '../api/orgs'
 import { isActing } from '../state/acting.state'
@@ -41,6 +42,7 @@ const { freeze, frozen } = useOwnerFreeze(name, getOwnerFreeze, canReadFreeze)
 const profile = ref<Schemas['OrgProfile'] | null>(null)
 const milestones = ref(false)
 const boards = ref(false)
+const directory = ref(false)
 const userPage = computed(() =>
   ['owner', 'owner-repositories', 'owner-stars', 'owner-usage'].includes(String(route.name)),
 )
@@ -64,6 +66,7 @@ async function load() {
       if (found) {
         void loadMilestoneSupport(asked)
         void loadBoardSupport(asked)
+        if (found.role) void loadDirectorySupport(asked)
       }
     } catch (e) {
       if (asked === name.value) throw e
@@ -91,6 +94,16 @@ async function loadBoardSupport(asked: string) {
   }
 }
 
+// The directory is for members; an older server has none.
+async function loadDirectorySupport(asked: string) {
+  try {
+    await listDirectoryTeams(asked, { limit: 1 })
+    if (asked === name.value) directory.value = true
+  } catch {
+    // Without it the sidebar offers none.
+  }
+}
+
 watch(
   name,
   async () => {
@@ -98,6 +111,7 @@ watch(
     profile.value = null
     milestones.value = false
     boards.value = false
+    directory.value = false
     error.value = ''
     loaded.value = false
     const asked = name.value
@@ -115,6 +129,7 @@ publishNav(orgNav, () =>
         avatarUrl: profile.value?.avatar_url,
         milestones: milestones.value,
         boards: boards.value,
+        directory: directory.value,
       }
     : null,
 )
