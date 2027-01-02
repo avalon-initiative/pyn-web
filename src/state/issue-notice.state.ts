@@ -1,5 +1,5 @@
 /** What of a new issue was not set, by the section that shows it. */
-export type IssueNotice = Partial<Record<'milestone' | 'labels' | 'assignees', string>>
+export type IssueNotice = Partial<Record<'milestone' | 'assignees', string>>
 
 let pending: { key: string; notice: IssueNotice } | null = null
 

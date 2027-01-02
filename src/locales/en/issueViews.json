@@ -7,9 +7,13 @@
   "newEpic": "New epic",
   "discard": "Discard what you have written and not sent?",
   "milestoneNotSet": "The issue was opened, but its milestone was not set: {error}",
-  "labelsNotSet": "The issue was opened, but its labels were not all set: {error}",
   "assigneesNotSet": "The issue was opened, but it was not assigned as chosen: {error}",
   "created": "Issue #{number} was opened.",
   "teamOnly": "Team only",
-  "signInToComment": "Sign in to comment."
+  "signInToComment": "Sign in to comment.",
+  "loadingTemplates": "Loading templates...",
+  "templateProblems": "Some issue template files could not be used:",
+  "templateProblem": "{path}: {message}",
+  "templateSkipped": "{path} was left out: {message}",
+  "fieldUnsupported": "Files cannot be attached here. Paste a link instead."
 }

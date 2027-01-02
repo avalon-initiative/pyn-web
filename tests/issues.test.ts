@@ -1,5 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import {
+  PynIssueTemplateChooser,
   PynNewIssue,
   PynIssueList,
   PynIssuePage,
@@ -43,6 +44,7 @@ function stubServer({
   anonymous = false,
   listInternal = false,
   hold = undefined as Promise<void> | undefined,
+  templates = undefined as object | undefined,
 } = {}) {
   const calls: Call[] = []
   const said: unknown[] = []
@@ -74,6 +76,15 @@ function stubServer({
       const made = () => json({ ...issue, number: 5 })
       return hold ? hold.then(made) : made()
     }
+    if (path === `${BASE}/issue-templates` && templates)
+      return json({
+        blank_issues: true,
+        contact_links: [],
+        problems: [],
+        templates: [],
+        source: '.pyn/issues/templates',
+        ...templates,
+      })
     if (path === `${BASE}/milestones`) {
       const first = { number: 2, title: 'Gate', description: '', state: 'open', due_on: null }
       return json({
@@ -394,24 +405,16 @@ describe('issues', () => {
 
   const picks = { labels: [7], assignees: ['bob'], teamAssignees: ['art'] }
 
-  it.each([false, true])(
-    'labels and assigns a new issue once it exists (labels refused: %s)',
-    async (refused) => {
-      const { w, calls } = await open('/acme/game/issues/new', { refuse: refused })
-      w.findComponent(PynNewIssue).vm.$emit('submit', { title: 'Moat', body: '', ...picks })
-      await flushPromises()
-      expect(posts(calls).map(([url]) => url)).toEqual([`${BASE}/issues`])
-      const puts = calls.filter((c) => c.method === 'PUT').map((c) => c.url)
-      expect(puts).toEqual([
-        `${BASE}/issues/5/labels/7`,
-        `${BASE}/issues/5/assignees/bob`,
-        `${BASE}/issues/5/team-assignees/art`,
-      ])
-      const page = w.findComponent(PynIssuePage)
-      expect(!!page.props('labelsError')).toBe(refused)
-      expect(page.props('assigneesError')).toBeUndefined()
-    },
-  )
+  it('sends labels and assignees with the new issue, and assigns the team after', async () => {
+    const { w, calls } = await open('/acme/game/issues/new')
+    w.findComponent(PynNewIssue).vm.$emit('submit', { title: 'Moat', body: '', ...picks })
+    await flushPromises()
+    expect(posts(calls)).toEqual([
+      [`${BASE}/issues`, expect.objectContaining({ labels: ['bug'], assignees: ['bob'] })],
+    ])
+    const puts = calls.filter((c) => c.method === 'PUT').map((c) => c.url)
+    expect(puts).toEqual([`${BASE}/issues/5/team-assignees/art`])
+  })
 
   it('stays for the next issue with "Create more", keeping the picks', async () => {
     const { w, router } = await open('/acme/game/issues/new')
@@ -443,6 +446,86 @@ describe('issues', () => {
     expect(form.props('canLabel')).toBe(false)
     expect(form.props('canAssign')).toBe(false)
     expect(calls.map((c) => c.url)).not.toContain(`${BASE}/labels`)
+  })
+
+  const report = {
+    id: 'bug.yml',
+    name: 'Bug report',
+    description: 'Something is broken',
+    title: '[Bug] ',
+    type: 'bug',
+    labels: ['bug'],
+    assignees: ['alice'],
+    fields: [
+      { type: 'textarea', id: 'log', label: 'Log', render: 'text', options: [] },
+      { type: 'upload', id: 'shot', label: 'Screenshot', required: true, options: [] },
+    ],
+  }
+  const created = (calls: Call[]) =>
+    calls.find((c) => c.method === 'POST')?.body as Record<string, unknown>
+  const pick = async (w: Awaited<ReturnType<typeof open>>['w'], id: string) => {
+    w.findComponent(PynIssueTemplateChooser).vm.$emit('choose', id ? report : null)
+    await flushPromises()
+  }
+
+  it('offers the templates and opens an issue from the chosen form', async () => {
+    const { w, router, calls } = await open('/acme/game/issues/new', {
+      templates: { templates: [report] },
+    })
+    expect(w.findComponent(PynNewIssue).exists()).toBe(false)
+    await pick(w, 'bug.yml')
+    expect(router.currentRoute.value.query).toEqual({ template: 'bug.yml' })
+    const form = w.findComponent(PynNewIssue)
+    form.vm.$emit('update:values', { log: 'boom', shot: '' })
+    await form.find('form').trigger('submit')
+    await flushPromises()
+    expect(created(calls)).toMatchObject({
+      title: '[Bug]',
+      type: 'bug',
+      template: 'bug.yml',
+      labels: ['bug'],
+      assignees: ['alice'],
+      body: '### Log\n\n```text\nboom\n```\n\n### Screenshot\n\n_No response_',
+    })
+  })
+
+  it('leaves labels and assignees to the server for those who may not set them', async () => {
+    const { w, calls } = await open('/acme/game/issues/new?template=bug.yml', {
+      permissions: ['read'],
+      templates: { templates: [report], problems: [{ path: 'x.yml', message: 'bad' }] },
+    })
+    await w.find('[data-new-issue] form').trigger('submit')
+    await flushPromises()
+    expect(created(calls).template).toBe('bug.yml')
+    expect(created(calls)).not.toHaveProperty('labels')
+    expect(created(calls)).not.toHaveProperty('assignees')
+    expect(w.text()).not.toContain('x.yml')
+  })
+
+  it('names unreadable template files to those with checkin', async () => {
+    const problems = [{ path: 'x.yml', message: 'bad', skipped: true }]
+    const { w } = await open('/acme/game/issues/new', { templates: { problems } })
+    expect(w.text()).toContain('x.yml was left out: bad')
+  })
+
+  it('keeps a blank issue out when the repository turned it off', async () => {
+    const { w, router } = await open('/acme/game/issues/new?template=blank', {
+      templates: { blank_issues: false, templates: [report] },
+    })
+    const chooser = w.findComponent(PynIssueTemplateChooser)
+    expect(chooser.props()).toMatchObject({ open: true, blank: false })
+    expect(w.findComponent(PynNewIssue).exists()).toBe(false)
+    chooser.vm.$emit('close')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/acme/game/issues')
+  })
+
+  it('offers a blank issue when the templates cannot be read', async () => {
+    const { w } = await open('/acme/game/issues/new')
+    expect(w.findComponent(PynNewIssue).props()).toMatchObject({
+      template: null,
+      canChooseTemplate: false,
+    })
   })
 
   it('merges comments and events by time, naming the label of an event', () => {

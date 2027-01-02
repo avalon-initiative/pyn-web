@@ -1623,7 +1623,7 @@ export interface paths {
     /**
      * List the issues of your sprints
      * @description The issues you can read in the sprints of the boards `/v1/me/boards` lists, by organization, board and sprint,
-     *     then newest first. A completed sprint lists what it held.
+     *     then newest first. A completed sprint lists what it held, with the state and status recorded when it was completed.
      */
     get: operations['my_sprint_items']
     put?: never
@@ -2005,7 +2005,9 @@ export interface paths {
      * The issues on a board
      * @description Those the caller can read, in the board's manual order, with how many of them have each status. `q`, `status` and
      *     `sprint` narrow them; a completed sprint lists what it held, on the board still or not, and `carried_over` says which
-     *     were open then.
+     *     were open then. For it, `issue.state`,
+     *     `issue.state_reason`, `status` and `status_name` are as recorded when it was completed, also for a `q` whose `sprint:`
+     *     names only that sprint.
      */
     get: operations['list_board_items']
     put?: never
@@ -3569,6 +3571,26 @@ export interface paths {
     get: operations['get_issue_settings']
     /** Set who may open issues */
     put: operations['set_issue_settings']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/repos/{owner}/{name}/issue-templates': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Issue templates of a repository
+     * @description Read from the default branch: `.pyn/issues/templates/`, or else `.github/ISSUE_TEMPLATE/`.
+     */
+    get: operations['list_issue_templates']
+    put?: never
     post?: never
     delete?: never
     options?: never
@@ -5893,6 +5915,11 @@ export interface components {
        * @description The id of its status on this board; null for none.
        */
       status: number | null
+      /**
+       * @description Only when a completed sprint is listed: the name `status` had when it was completed, kept if that status was
+       *     renamed or removed since.
+       */
+      status_name?: string | null
     }
     BoardItemCount: {
       /** Format: int64 */
@@ -6410,13 +6437,19 @@ export interface components {
       role: components['schemas']['Role']
     }
     CreateIssue: {
+      /** @description Account names, at most 10, replacing the template's; needs the permission to assign. */
+      assignees?: string[] | null
       /** @description At most 64 KiB. */
       body?: string | null
       /** @description Only people with a role may ask for this. */
       internal?: boolean | null
+      /** @description Label names, at most 50, replacing the template's; needs the permission to label. */
+      labels?: string[] | null
+      /** @description The `id` of a template of `issue-templates`: its labels, assignees and type apply. */
+      template?: string | null
       /** @description One line, 1 to 256 characters. */
       title: string
-      /** @description `epic`, `issue` (the default), `task` or `bug`. */
+      /** @description `epic`, `issue`, `task` or `bug`; the template's, or else `issue`, if omitted. */
       type?: string | null
     }
     CreateIssueComment: {
@@ -7101,6 +7134,12 @@ export interface components {
        */
       next_after: number | null
     }
+    IssueContactLink: {
+      about: string
+      name: string
+      /** @description `http` or `https`. */
+      url: string
+    }
     IssueEvent: {
       actor: components['schemas']['PublicIdentity']
       /** Format: date-time */
@@ -7132,6 +7171,38 @@ export interface components {
       events: components['schemas']['IssueEvent'][]
       /** Format: int64 */
       next_after: number | null
+    }
+    IssueFieldOption: {
+      label: string
+      /** @description Of a checkbox that must be ticked. */
+      required: boolean
+    }
+    IssueFormField: {
+      /** @description File extensions an `upload` takes, comma-separated. */
+      accept?: string | null
+      /**
+       * Format: int32
+       * @description The index of the option a `dropdown` starts with.
+       */
+      default?: number | null
+      description?: string | null
+      /** @description Absent for `markdown`. */
+      id?: string | null
+      label?: string | null
+      /** Format: int32 */
+      min_length?: number | null
+      /** @description A `dropdown` that takes several options. */
+      multiple: boolean
+      /** @description Of `dropdown` and `checkboxes`. */
+      options: components['schemas']['IssueFieldOption'][]
+      placeholder?: string | null
+      /** @description The language a `textarea` is quoted as. */
+      render?: string | null
+      required: boolean
+      /** @description `markdown`, `input`, `textarea`, `dropdown`, `checkboxes` or `upload`. */
+      type: string
+      /** @description The text of `markdown`, or what the field starts with. */
+      value?: string | null
     }
     IssueLabel: {
       /** @description Six hex digits. */
@@ -7208,6 +7279,38 @@ export interface components {
     IssueTeam: {
       name: string
       slug: string
+    }
+    /** @description A Markdown template has `body`, a form has `fields`. */
+    IssueTemplate: {
+      assignees: string[]
+      body?: string | null
+      description: string
+      fields?: components['schemas']['IssueFormField'][] | null
+      /** @description The file name, passed as `template` when opening an issue. */
+      id: string
+      labels: string[]
+      name: string
+      /** @description What the title starts as. */
+      title?: string | null
+      type?: string | null
+    }
+    IssueTemplateProblem: {
+      message: string
+      /** @description The path in the repository. */
+      path: string
+      /** @description The file is left out; otherwise it is used without the part named. */
+      skipped: boolean
+    }
+    IssueTemplates: {
+      /** @description Whether to offer an issue without a template. */
+      blank_issues: boolean
+      contact_links: components['schemas']['IssueContactLink'][]
+      /** @description Files, or parts of them, that could not be used. */
+      problems: components['schemas']['IssueTemplateProblem'][]
+      /** @description The folder of the default branch they were read from; null when it has none. */
+      source: string | null
+      /** @description By file name. */
+      templates: components['schemas']['IssueTemplate'][]
     }
     /** @description One programming language's share of a repository, detected from file names. */
     LanguageShare: {
@@ -23285,6 +23388,30 @@ export interface operations {
       }
     }
   }
+  list_issue_templates: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The namespace that owns the repository. */
+        owner: string
+        /** @description The repository's name within its owner; spaces (`%20`) read as `-` and case is ignored. */
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IssueTemplates']
+        }
+      }
+    }
+  }
   list_issues: {
     parameters: {
       query?: {
@@ -23372,7 +23499,7 @@ export interface operations {
           'application/json': components['schemas']['Issue']
         }
       }
-      /** @description invalid_request: bad title, body or type */
+      /** @description invalid_request: bad title, body or type, no such template, or more than 50 labels or 10 assignees */
       400: {
         headers: {
           [name: string]: unknown
@@ -23381,7 +23508,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description issues_restricted: the repository limits who may open issues, or an internal issue was asked for without a role */
+      /** @description issues_restricted: the repository limits who may open issues, or an internal issue was asked for without a role; forbidden: `labels` or `assignees` without the permission to set them */
       403: {
         headers: {
           [name: string]: unknown

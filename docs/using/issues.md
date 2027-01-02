@@ -53,6 +53,14 @@ In a repository an organization owns, the menu also offers the organization's te
 the organization see the assigned teams on the issue and in its timeline, and the issues list of your own work (**Issues**
 in the sidebar) has an **Assigned to My Teams** group for open issues assigned to a team you are in and not to you.
 
+### Templates and forms
+
+A repository can keep issue templates and forms in `.pyn/issues/templates/`, or else `.github/ISSUE_TEMPLATE/`, on its
+default branch. **New issue** then first offers them, its contact links, and **Blank issue** unless the repository turned
+that off. The choice is kept in the address. A template's labels and assignees are applied to the new issue; only people
+who can check in may change them. A form cannot take file uploads here: such a field takes a link as text. People who can
+check in also see which template files could not be used.
+
 ## Team-only
 
 An issue or a comment can be team-only: seen only by people with a role in the repository. They can mark a new issue or

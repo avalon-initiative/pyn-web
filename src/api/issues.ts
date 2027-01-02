@@ -20,6 +20,11 @@ export const listIssues = (r: RepoRef, query: IssueQuery = {}) =>
     api.GET('/v1/repos/{owner}/{name}/issues', { params: { path: r, query } }),
   )
 
+export const listIssueTemplates = (r: RepoRef) =>
+  call<Wire['IssueTemplates']>(
+    api.GET('/v1/repos/{owner}/{name}/issue-templates', { params: { path: r } }),
+  )
+
 export const createIssue = (r: RepoRef, body: Wire['CreateIssue']) =>
   call<Wire['Issue']>(api.POST('/v1/repos/{owner}/{name}/issues', { params: { path: r }, body }))
 

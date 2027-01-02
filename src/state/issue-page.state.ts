@@ -283,7 +283,6 @@ export function useIssuePage(opts: {
       }
       const notice = takeNotice(issueKey(target.value.owner, target.value.name, number.value))
       milestone.error.value = notice.milestone ?? ''
-      label.error.value = notice.labels ?? ''
       assign.error.value = notice.assignees ?? ''
       void load()
     },
