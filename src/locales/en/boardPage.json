@@ -34,5 +34,14 @@
   "panel": {
     "open": "Open Issue",
     "title": "{repo} #{number}"
+  },
+  "views": {
+    "table": "Table",
+    "new": "New View",
+    "copy": "{name} copy",
+    "stale": "This view changed since you opened it. It has been reloaded with your changes kept; save again to apply them.",
+    "deleteTitle": "Delete View",
+    "deleteBody": "Delete the view {name}? It is removed for everyone who reads this board.",
+    "deleteConfirm": "Delete View"
   }
 }
