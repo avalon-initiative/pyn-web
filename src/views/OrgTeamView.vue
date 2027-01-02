@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  PynTeamBoards,
   PynTeamDelete,
   PynTeamDetail,
   PynTeamForm,
@@ -30,6 +31,7 @@ import { useAction } from '../state/action.state'
 import { orgKey, sessionKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
 import { useT } from '../state/i18n.state'
+import { useTeamBoards } from '../state/team-boards.state'
 
 const { name, org, frozen } = inject(orgKey)!
 const { user: me } = inject(sessionKey)!
@@ -51,6 +53,10 @@ const page = useAction()
 const members = useAction()
 const edit = useAction()
 const del = useAction()
+const owned = useTeamBoards(
+  () => name.value,
+  () => slug.value,
+)
 
 const candidates = computed(() => teamCandidates(orgMembers.value, team.value?.members ?? []))
 
@@ -135,6 +141,12 @@ watch(
       @remove="remove"
       @remove-many="removeMany"
       @set-role="setRole"
+    />
+    <PynTeamBoards
+      v-if="owned.shown.value"
+      :boards="owned.boards.value"
+      :loading="owned.loading.value"
+      :error="owned.error.value || undefined"
     />
     <PynTeamForm
       v-if="editable"

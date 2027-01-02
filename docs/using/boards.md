@@ -9,6 +9,8 @@ audience: user
 An organization has boards, each with its own statuses: **Boards** in the organization's sidebar. Members see every
 board of their organization. The entry needs a server with boards.
 
+A team's page, and its page in the directory, list the boards the team owns, each with its running sprint.
+
 ## Creating a board
 
 **Create Board** asks for a title, an optional description and, where there is a choice, the owning team. Organization
