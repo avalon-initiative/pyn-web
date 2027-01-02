@@ -57,6 +57,8 @@ export function useBoard(source: BoardSource) {
   const columns = ref<BoardColumnData[]>([])
   const cursors = new Map<number | null, string>()
   const page = useAction()
+  // Made here, since useAction injects the session and only setup can.
+  const reader = useAction()
   const add = useAction()
   const move = useAction()
   const remove = useAction()
@@ -90,12 +92,11 @@ export function useBoard(source: BoardSource) {
 
   /** A column that fails says so by itself. */
   async function read(status: number | null) {
-    const a = useAction()
-    await a.attempt(() => fill(status))
+    const ok = await reader.attempt(() => fill(status))
     const target = column(status)
     if (!target) return
     target.loading = false
-    target.error = a.error.value || undefined
+    target.error = ok ? undefined : reader.error.value
   }
 
   async function load() {
@@ -114,8 +115,7 @@ export function useBoard(source: BoardSource) {
     const after = cursors.get(status)
     if (!target?.hasMore || !after || target.loadingMore) return
     target.loadingMore = true
-    const a = useAction()
-    await a.attempt(async () => {
+    const ok = await reader.attempt(async () => {
       const got = await source.items({ status: filterOf(status), after })
       const shown = new Set(columns.value.flatMap((c) => c.items.map(cardKey)))
       target.items = [
@@ -127,7 +127,7 @@ export function useBoard(source: BoardSource) {
       applyCounts(got.counts)
     })
     target.loadingMore = false
-    target.error = a.error.value || undefined
+    target.error = ok ? undefined : reader.error.value
   }
 
   const clearErrors = () => writes.forEach((w) => (w.error.value = ''))
