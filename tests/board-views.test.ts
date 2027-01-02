@@ -3,6 +3,7 @@ import {
   PynBoardTable,
   PynBoardViewMenu,
   PynBoardViewTabs,
+  PynConfirmDialog,
   PynFilterBar,
 } from '@avalon-initiative/pyn-common-ui'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -29,10 +30,16 @@ const saved = (id: number, over: Record<string, unknown> = {}) => ({
 
 type Call = { path: string; method: string; query: URLSearchParams; body: unknown }
 
-function stubServer({ views = [] as ReturnType<typeof saved>[], manager = true, stale = false }) {
+function stubServer({
+  views = [] as ReturnType<typeof saved>[],
+  manager = true,
+  stale = false,
+  gone = false,
+  hold = undefined as Promise<void> | undefined,
+}) {
   const calls: Call[] = []
   let held = views
-  stubFetch((url: string, init?: RequestInit) => {
+  const answer = (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
     const [path, search = ''] = url.split('?') as [string, string?]
@@ -67,6 +74,14 @@ function stubServer({ views = [] as ReturnType<typeof saved>[], manager = true, 
       return json(made)
     }
     const one = /\/views\/(\d+)$/.exec(path)
+    if (one && gone) {
+      held = held.filter((v) => v.id !== Number(one[1]))
+      return refuse(404, 'board_view_not_found', 'gone')
+    }
+    if (one && method === 'DELETE') {
+      held = held.filter((v) => v.id !== Number(one[1]))
+      return new Response(null, { status: 204 })
+    }
     if (one && method === 'PATCH') {
       const id = Number(one[1])
       if (stale) {
@@ -78,6 +93,12 @@ function stubServer({ views = [] as ReturnType<typeof saved>[], manager = true, 
       return json(held.find((v) => v.id === id))
     }
     return json({ code: 'not_found', message: 'x' }, 404)
+  }
+  // Writes to views answer only once `hold` settles.
+  stubFetch((url: string, init?: RequestInit) => {
+    const response = answer(url, init)
+    const waits = hold && (init?.method ?? 'GET') !== 'GET' && url.includes('/views')
+    return waits ? hold.then(() => response) : response
   })
   return calls
 }
@@ -95,6 +116,16 @@ async function open(options: Parameters<typeof stubServer>[0], search = '') {
 
 const writes = (calls: Call[]) =>
   calls.filter((c) => c.method !== 'GET' && c.path.startsWith(`${BOARD}/views`))
+
+type Wrapper = Awaited<ReturnType<typeof open>>['w']
+type Tabs = Awaited<ReturnType<typeof open>>['tabs']
+type Menu = Awaited<ReturnType<typeof open>>['menu']
+
+const deferred = () => {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => (resolve = done))
+  return { promise, resolve }
+}
 
 const settle = async () => {
   await flushPromises()
@@ -167,5 +198,59 @@ describe('saved board views', () => {
     ])
     expect(w.vm.$route.query).toEqual({ view: '2' })
     expect(w.findComponent(PynBoardTable).exists()).toBe(false)
+  })
+
+  it.each([
+    ['select', (tabs: Tabs) => tabs.vm.$emit('create')],
+    ['tidy', (_: Tabs, menu: Menu) => menu.vm.$emit('save')],
+    ['duplicate', (tabs: Tabs) => tabs.vm.$emit('duplicate', '1')],
+    [
+      'remove',
+      (tabs: Tabs, _: Menu, w: Wrapper) => {
+        tabs.vm.$emit('delete', '1')
+        return flushPromises().then(() => w.findComponent(PynConfirmDialog).vm.$emit('confirm'))
+      },
+    ],
+  ])('leaves another page alone when %s answers late', async (_, act) => {
+    const gate = deferred()
+    const { w, calls, tabs, menu } = await open(
+      { views: [saved(1), saved(2)], hold: gate.promise },
+      '?layout=roadmap',
+    )
+    await act(tabs, menu, w)
+    await settle()
+    await w.vm.$router.push('/acme/-/boards?q=mine')
+    await settle()
+    gate.resolve()
+    await settle()
+    expect(writes(calls).length).toBeGreaterThan(0)
+    expect(w.vm.$route.fullPath).toBe('/acme/-/boards?q=mine')
+  })
+
+  it('drops the changes of a view that was deleted', async () => {
+    const { w, menu } = await open({ views: [saved(1), saved(2)], gone: true }, '?view=2&q=x')
+    menu.vm.$emit('save')
+    await settle()
+    expect(w.vm.$route.query).toEqual({})
+    expect(menu.props('dirty')).toBe(false)
+  })
+
+  it('queues a write made while another is in flight', async () => {
+    const gate = deferred()
+    const { calls, tabs, menu } = await open(
+      { views: [saved(1)], hold: gate.promise },
+      '?layout=roadmap',
+    )
+    menu.vm.$emit('save')
+    tabs.vm.$emit('rename', { id: '1', name: 'Plan' })
+    await settle()
+    expect(writes(calls)).toHaveLength(1)
+    gate.resolve()
+    await settle()
+    expect(writes(calls).map((c) => c.body)).toEqual([
+      { version: 1, layout: 'roadmap' },
+      { version: 2, name: 'Plan' },
+    ])
+    expect(tabs.props('views')[0]?.name).toBe('Plan')
   })
 })

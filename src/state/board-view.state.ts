@@ -62,7 +62,7 @@ export function addressWords(query: LocationQuery, saved: BoardViewSaved): ViewW
   return words
 }
 
-const stateOf = (words: ViewWords): BoardViewState => ({
+export const stateOf = (words: ViewWords): BoardViewState => ({
   layout: words.layout === 'board' || words.layout === 'roadmap' ? words.layout : 'table',
   group: words.group || null,
   sort: sortOf(words.sort),

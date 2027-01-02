@@ -1,13 +1,13 @@
 import type { BoardViewTab } from '@avalon-initiative/pyn-common-ui'
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
 import { ApiError } from '../api/client'
 import type { Schemas } from '../api/schema'
 import type { BoardSource } from '../types/board.types'
 import { useAction } from './action.state'
-import { DEFAULT_VIEW, VIEW_KEYS, changed, sortOf, useBoardView } from './board-view.state'
-import type { BoardViewSaved } from './board-view.state'
+import { DEFAULT_VIEW, VIEW_KEYS, changed, sortOf, stateOf, useBoardView } from './board-view.state'
+import type { BoardViewSaved, ViewWords } from './board-view.state'
 import { useT } from './i18n.state'
 
 type Wire = Schemas
@@ -57,8 +57,14 @@ export function useBoardTabs(source: BoardSource) {
         ([key]) => !(VIEW_KEYS as readonly string[]).includes(key),
       ),
     )
-  const select = (id: string) => router.replace({ query: { ...clean(), view: id } })
-  const discard = () => router.replace({ query: clean() })
+  // A response can arrive after the panel is gone; the address is another page's by then.
+  let gone = false
+  onScopeDispose(() => (gone = true))
+  const go = async (query: LocationQuery) => {
+    if (!gone) await router.replace({ query })
+  }
+  const select = (id: string) => go({ ...clean(), view: id })
+  const discard = () => go(clean())
 
   // Drops the parameters the saved view now says itself.
   function tidy() {
@@ -66,7 +72,7 @@ export function useBoardTabs(source: BoardSource) {
     const query = clean()
     for (const key of keep) query[key] = shown.words.value[key]
     if (current.value) query.view = active.value
-    return router.replace({ query })
+    return go(query)
   }
 
   const load = () =>
@@ -85,52 +91,85 @@ export function useBoardTabs(source: BoardSource) {
     writer.error.value = ''
   }
 
-  // A view changed or deleted by someone else is read again; the address keeps the local changes.
+  let queue = Promise.resolve(true)
+  let failures = 0
+
+  // Writes run one at a time; a failure drops those waiting behind it.
   function write(request: () => Promise<void>) {
-    if (writer.busy.value) return Promise.resolve(false)
-    clearError()
-    return writer.attempt(async () => {
-      try {
-        await request()
-      } catch (e) {
-        if (!(e instanceof ApiError)) throw e
-        if (e.code !== 'board_view_stale' && e.code !== 'board_view_not_found') throw e
-        await load()
-        if (e.code !== 'board_view_stale') throw e
-        stale.value = true
-      }
+    const before = failures
+    queue = queue.then(async () => {
+      if (before !== failures) return false
+      clearError()
+      const done = await writer.attempt(() => run(request))
+      if (!done) failures++
+      return done
     })
+    return queue
   }
 
-  // The first write to a board without views saves its default one.
-  async function ensure() {
-    if (current.value) return current.value
+  // A view changed or deleted by someone else is read again; only a deleted one takes its local changes along.
+  async function run(request: () => Promise<void>) {
+    try {
+      await request()
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e
+      if (e.code !== 'board_view_stale' && e.code !== 'board_view_not_found') throw e
+      const shownId = active.value
+      await load()
+      if (e.code === 'board_view_stale') stale.value = true
+      else {
+        if (!views.value.some((v) => String(v.id) === shownId)) {
+          const query = clean()
+          delete query.view
+          await go(query)
+        }
+        throw e
+      }
+    }
+  }
+
+  // The first write to a board without views saves its default one; a view deleted meanwhile is none.
+  async function ensure(id?: number) {
+    if (id !== undefined) return views.value.find((v) => v.id === id)
+    if (views.value[0]) return views.value[0]
     const made = await source.createView({ name: t('boardPage.views.table') })
     put(made)
     return made
   }
 
-  async function saveChanges() {
-    const view = await ensure()
+  // The view and its changes as they were when asked for; the address may differ when the write runs.
+  const pending = () => {
+    const words = { ...shown.words.value }
+    return { id: current.value?.id, words, keys: changed(words, saved()) }
+  }
+
+  async function saveChanges(view: View, words: ViewWords, keys: (keyof ViewWords)[]) {
     // What was not changed is left out, so a filter with hidden names stays as stored.
-    const words = shown.words.value
-    const keys = changed(words, toSaved(view))
-    if (keys.length) {
+    const differing = changed(words, toSaved(view))
+    const send = keys.filter((key) => differing.includes(key))
+    if (send.length) {
+      const next = stateOf(words)
       const body: Wire['UpdateBoardView'] = { version: view.version }
-      for (const key of keys) {
+      for (const key of send) {
         if (key === 'q') body.filter = words.q
-        else if (key === 'layout') body.layout = shown.view.value.layout
+        else if (key === 'layout') body.layout = next.layout
         else if (key === 'group') body.group = words.group || null
         else if (key === 'sort') body.sort = words.sort || null
-        else if (key === 'hidden') body.hidden_fields = shown.view.value.hidden
-        else body.column_order = shown.view.value.order
+        else if (key === 'hidden') body.hidden_fields = next.hidden
+        else body.column_order = next.order
       }
       put(await source.editView(view.id, body))
     }
     await tidy()
   }
 
-  const save = () => write(saveChanges)
+  const save = () => {
+    const { id, words, keys } = pending()
+    return write(async () => {
+      const view = await ensure(id)
+      if (view) await saveChanges(view, words, keys)
+    })
+  }
 
   const create = () =>
     write(async () => {
@@ -141,30 +180,32 @@ export function useBoardTabs(source: BoardSource) {
     })
 
   // The copy takes the unsaved changes with it.
-  const duplicate = (id: string) =>
-    write(async () => {
-      const from = await ensure()
+  const duplicate = (id: string) => {
+    const { id: shownId, words, keys } = pending()
+    return write(async () => {
+      const from = await ensure(shownId)
+      if (!from) return
       const name = t('boardPage.views.copy', { name: from.name })
-      const words = shown.words.value
-      const kept = changed(words, saved())
       const made = await source.createView({
         name: Array.from(name).slice(0, NAME_MAX).join(''),
         from: id === UNSAVED ? from.id : Number(id),
       })
       put(made)
       const query = clean()
-      for (const key of kept) query[key] = words[key]
-      await router.replace({ query: { ...query, view: String(made.id) } })
-      if (kept.length) await saveChanges()
+      for (const key of keys) query[key] = words[key]
+      await go({ ...query, view: String(made.id) })
+      if (keys.length) await saveChanges(made, words, keys)
     })
+  }
 
   const rename = ({ id, name }: { id: string; name: string }) =>
     write(async () => {
-      if (id === UNSAVED) {
+      // A write ahead of this one may have saved the default view.
+      const view = id === UNSAVED ? views.value[0] : views.value.find((v) => String(v.id) === id)
+      if (!view && id === UNSAVED) {
         put(await source.createView({ name }))
         return
       }
-      const view = views.value.find((v) => String(v.id) === id)
       if (view) put(await source.editView(view.id, { version: view.version, name }))
     })
 
@@ -177,17 +218,19 @@ export function useBoardTabs(source: BoardSource) {
       views.value = views.value.filter((v) => String(v.id) !== id)
       const next = views.value[Math.max(0, at - 1)]
       if (was !== id) return
-      await router.replace({ query: { ...clean(), view: next && String(next.id) } })
+      await go({ ...clean(), view: next && String(next.id) })
     })
 
   const reorder = (ids: string[]) =>
     write(async () => {
       const before = views.value
       // Without an id in the address the first tab is shown, whichever it becomes.
-      await router.replace({ query: { ...route.query, view: active.value } })
-      views.value = ids.flatMap((id) => before.filter((v) => String(v.id) === id))
+      await go({ ...route.query, view: active.value })
+      const moved = ids.flatMap((id) => before.filter((v) => String(v.id) === id))
+      // A view made while this waited goes last.
+      views.value = [...moved, ...before.filter((v) => !moved.includes(v))]
       try {
-        views.value = (await source.orderViews(ids.map(Number))).views
+        views.value = (await source.orderViews(views.value.map((v) => v.id))).views
       } catch (e) {
         views.value = before
         throw e
