@@ -22,8 +22,9 @@ import { ApiError } from '../api/client'
 import type { Schemas } from '../api/schema'
 import type { BoardSettingsSource, BoardSource } from '../types/board.types'
 import { useAction } from './action.state'
+import { useT } from './i18n.state'
 import { toIssueSummary } from './issue.state'
-import { inSprintView, sprintQuery, useSprints } from './sprint.state'
+import { inSprintView, isCompleted, recordedNames, sprintQuery, useSprints } from './sprint.state'
 
 type Wire = Schemas
 
@@ -109,6 +110,7 @@ export function useBoard(
   const joining = useAction()
   const leaving = useAction()
   const sprints = useSprints(source)
+  const { t } = useT()
   const writes = [
     add,
     move,
@@ -134,6 +136,14 @@ export function useBoard(
     if (typeof want !== 'number') return want
     return sprints.list.value.some((s) => s.number === want) ? want : 'all'
   })
+  const recorded = ref(new Map<number, string>())
+  // Showing how a sprint ended, where statuses are history.
+  const past = computed(
+    () => isCompleted(sprints.list.value, filter.value) || recorded.value.size > 0,
+  )
+  const remember = (items: Wire['BoardItem'][]) =>
+    (recorded.value = new Map([...recorded.value, ...recordedNames(items)]))
+
   // The filter the columns hold, and a count that voids replies to earlier reads.
   let readAs: SprintFilter = 'all'
   let turn = 0
@@ -159,10 +169,20 @@ export function useBoard(
       limit,
     })
     if (at !== turn) return
+    remember(got.items)
     target.items = got.items.map(toCard)
     target.hasMore = got.next_after !== null
     if (got.next_after) cursors.set(status, got.next_after)
+    // A completed sprint counts statuses removed since, which get columns of their own.
+    const added = got.counts.flatMap((c) =>
+      c.status !== null && c.count && !column(c.status) ? [c.status] : [],
+    )
+    columns.value = [
+      ...columns.value,
+      ...added.map((id) => ({ ...emptyColumn(id), loading: true })),
+    ]
     applyCounts(got.counts)
+    await Promise.all(added.map(read))
   }
 
   /** A column that fails says so by itself. */
@@ -180,6 +200,7 @@ export function useBoard(
     await page.attempt(async () => {
       const [got] = await Promise.all([source.get(), sprints.load()])
       readAs = filter.value
+      recorded.value = new Map()
       const wants = columnar()
       columns.value = idsOf(got).map((id) => ({ ...emptyColumn(id), loading: wants }))
       board.value = got
@@ -193,8 +214,10 @@ export function useBoard(
     readAs = filter.value
     turn++
     cursors.clear()
-    if (!columnar()) return
-    columns.value = columns.value.map((c) => ({ ...emptyColumn(c.status), loading: true }))
+    recorded.value = new Map()
+    move.error.value = ''
+    if (!columnar() || !board.value) return
+    columns.value = idsOf(board.value).map((id) => ({ ...emptyColumn(id), loading: true }))
     reading.value++
     await Promise.all(columns.value.map((c) => read(c.status)))
     reading.value--
@@ -224,6 +247,7 @@ export function useBoard(
         after,
       })
       if (at !== turn) return
+      remember(got.items)
       const shown = new Set(columns.value.flatMap((c) => c.items.map(cardKey)))
       target.items = [
         ...target.items,
@@ -298,10 +322,11 @@ export function useBoard(
   // A card stays while it matches the view, as long as its sprint did not change,
   // or once shown in a completed sprint, which still held it.
   function keep(card: BoardCard, before?: BoardCard) {
-    const past = sprints.list.value?.some((s) => s.number === readAs && s.state === 'completed')
-    if (
+    // A card of a completed sprint stays as it ended; only its current sprint changes.
+    if (past.value && before) place({ ...before, sprint: card.sprint })
+    else if (
       inSprintView(card, readAs, sprints.list.value) ||
-      (before && (past || before.sprint === card.sprint))
+      (before && before.sprint === card.sprint)
     )
       place({ ...card, carriedOver: before?.carriedOver })
     else drop(cardKey(card))
@@ -357,8 +382,9 @@ export function useBoard(
       back()
       throw e
     }
-    const card = toCard(item)
-    keep(card, old)
+    const live = toCard(item)
+    keep(live, old)
+    const card = past.value && old ? old : live
     // A page read after a reorder would start from a cursor of the old order.
     if (to.after !== undefined || old?.status !== card.status) await arrange(card.status)
     await settle()
@@ -372,11 +398,18 @@ export function useBoard(
       await joining.attempt(async () => {
         item = await source.addToSprint(sprint, to.name, to.number)
       })
-    const card = toCard(item)
+    const live = toCard(item)
     const old = before()
-    keep(card, old)
+    keep(live, old)
+    const card = past.value && old ? old : live
     if (old?.status !== card.status) await arrange(card.status)
     await settle()
+  }
+
+  function changeStatus(to: BoardMove) {
+    if (!past.value) return write(move, () => relocate(to))
+    move.error.value = t('boardPage.past.move')
+    return Promise.resolve(false)
   }
 
   const take = (issue: BoardIssueRef) =>
@@ -453,7 +486,9 @@ export function useBoard(
 
   // Columns follow the statuses; ones that stay keep their issues.
   function setBoard(next: Wire['Board']) {
-    columns.value = idsOf(next).map((id) => column(id) ?? emptyColumn(id))
+    const before = board.value ? idsOf(board.value) : []
+    const removed = columns.value.filter((c) => !before.includes(c.status))
+    columns.value = [...idsOf(next).map((id) => column(id) ?? emptyColumn(id)), ...removed]
     board.value = next
   }
 
@@ -479,6 +514,7 @@ export function useBoard(
   return {
     board,
     columns,
+    recorded,
     busy,
     error: page.error,
     missing: page.missing,
@@ -513,7 +549,7 @@ export function useBoard(
     reread,
     more,
     add: (issue: BoardAdd) => write(add, () => put(issue)),
-    move: (to: BoardMove) => write(move, () => relocate(to)),
+    move: changeStatus,
     reorder: (to: BoardReorder) => write(move, () => relocate(to)),
     remove: take,
     addToSprint: join,

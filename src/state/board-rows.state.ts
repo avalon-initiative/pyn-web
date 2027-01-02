@@ -17,6 +17,7 @@ import { useAction } from './action.state'
 import { describeError } from './error.state'
 import { useT } from './i18n.state'
 import { toLabel } from './issue.state'
+import { recordedNames, recordedStatuses } from './sprint.state'
 
 type Wire = Schemas
 type Item = Wire['BoardItem']
@@ -59,6 +60,8 @@ export function useBoardRows(opts: {
   active: () => boolean
   query: () => { q?: string; sort?: string; sprint?: string; group?: string }
   editable: () => boolean
+  /** Whether a completed sprint is shown. */
+  completed: () => boolean
 }) {
   const { source, org } = opts
   const { t } = useT()
@@ -130,6 +133,9 @@ export function useBoardRows(opts: {
     { immediate: true },
   )
 
+  const recorded = computed(() => recordedNames(items.value))
+  const past = computed(() => opts.completed() || recorded.value.size > 0)
+
   const typeNames = {
     epic: () => t('boardPage.types.epic'),
     issue: () => t('boardPage.types.issue'),
@@ -153,7 +159,10 @@ export function useBoardRows(opts: {
         key: 'status',
         name: t('boardPage.fields.status'),
         type: 'single',
-        options: (board?.statuses ?? []).map((s) => ({ value: String(s.id), label: s.name })),
+        options: recordedStatuses(board?.statuses ?? [], recorded.value).map((s) => ({
+          value: String(s.id),
+          label: s.name,
+        })),
       },
       ...(sprints
         ? [
@@ -201,7 +210,7 @@ export function useBoardRows(opts: {
       title: issue.title,
       state: issue.state,
       stateReason: issue.state_reason ?? null,
-      canEdit: item.can_edit && opts.editable(),
+      canEdit: item.can_edit && opts.editable() && !past.value,
       values: {
         repo: item.name,
         assignee: assigneesOf(issue),
@@ -227,8 +236,8 @@ export function useBoardRows(opts: {
   function valueOf(field: string, name: string) {
     if (field === 'status') {
       const lower = name.toLowerCase()
-      const found = opts.board()?.statuses.find((s) => s.name.toLowerCase() === lower)
-      return found && String(found.id)
+      const options = fields.value.find((f) => f.key === field)?.options
+      return options?.find((o) => o.label.toLowerCase() === lower)?.value
     }
     if (field !== 'milestone') return name
     const keys = new Set(

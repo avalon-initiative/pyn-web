@@ -53,6 +53,10 @@ sprint runs on a board at a time, and only starting it by hand starts it. Comple
 completed, asks where its open issues go: another sprint or the backlog. Completing can also create a new sprint for
 them, with a suggested name and dates; it is created and the issues moved together, or not at all.
 
+A completed sprint shows how it ended: each issue with the state and status it had then, under the status's name at the
+time, even if that status was renamed or removed since. Its statuses cannot be changed there, and its table rows are not
+edited in place; open an issue to change it as it is now.
+
 The sprint list above the columns shows all issues, the running sprint, the backlog (issues in no planned or running
 sprint) or one sprint; the choice is kept in the page's address. A card's menu puts an issue in a sprint or takes it out,
 and **Add Issue** can choose a sprint for a new one. A completed sprint lists what it held and marks the issues carried

@@ -25,6 +25,25 @@ export function sprintFilterOf(value: unknown): SprintFilter {
 export const sprintQuery = (filter: SprintFilter) =>
   filter === 'all' ? undefined : filter === 'backlog' ? 'none' : String(filter)
 
+export const isCompleted = (sprints: Sprint[] | undefined, filter: SprintFilter) =>
+  !!sprints?.some((s) => s.number === filter && s.state === 'completed')
+
+/** The status names a completed sprint's items were recorded with, by status id. */
+export const recordedNames = (items: Wire['BoardItem'][]) =>
+  new Map(items.flatMap((i) => (i.status && i.status_name ? [[i.status, i.status_name]] : [])))
+
+/** The statuses under their recorded names, then those removed since. */
+export function recordedStatuses<T extends { id: number; name: string }>(
+  statuses: T[],
+  names: Map<number, string>,
+) {
+  const removed = [...names].filter(([id]) => !statuses.some((s) => s.id === id))
+  return [
+    ...statuses.map((s) => ({ ...s, name: names.get(s.id) ?? s.name })),
+    ...removed.map(([id, name]) => ({ id, name, closesAs: null })),
+  ]
+}
+
 export function inSprintView(card: BoardCard, filter: SprintFilter, sprints: Sprint[] = []) {
   if (filter === 'all') return true
   if (filter === 'backlog') return card.sprint == null
