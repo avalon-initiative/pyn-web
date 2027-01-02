@@ -130,12 +130,16 @@ const authLinks = computed(() => [
 const user = ref('')
 const admin = ref(false)
 const serverBuild = ref<ServerBuild | null>(null)
-const serverOutdated = computed(() => serverTooOld(serverBuild.value?.version))
-const outdatedNote = computed(() =>
-  t('app.outdated.body', {
-    minimum: minServerVersion,
-    version: serverBuild.value?.version ?? '',
-  }),
+const serverWarning = computed(() =>
+  admin.value && serverTooOld(serverBuild.value?.version)
+    ? {
+        title: t('app.outdated.title'),
+        body: t('app.outdated.body', {
+          minimum: minServerVersion,
+          version: serverBuild.value?.version ?? '',
+        }),
+      }
+    : undefined,
 )
 const STAY_SIGNED_IN = true
 const callbackError = new URLSearchParams(window.location.search).get('error') ?? ''
@@ -522,6 +526,7 @@ watch(
             :repos="slugs"
             :theme="theme"
             :admin="admin"
+            :warning="serverWarning"
             :hide-settings="!!acting"
             :extra-account="extras"
             :extra-links="exploreLinks"
@@ -557,9 +562,6 @@ watch(
           v-bind="securityNotice"
           @dismiss="dismissSecurityNotice"
         />
-        <PynViewNotice v-if="serverOutdated" tone="warning" :title="t('app.outdated.title')">
-          {{ outdatedNote }}
-        </PynViewNotice>
         <PynAccessSessionBanner :sessions="ownAccessSessions" />
         <PynViewNotice v-if="deletedRepo" tone="success" dismissible @dismiss="deletedRepo = ''">
           {{ t('app.deletedRepo', { repo: deletedRepo }) }}

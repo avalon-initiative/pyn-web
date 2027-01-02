@@ -1,4 +1,4 @@
-import { PynViewNotice } from '@avalon-initiative/pyn-common-ui'
+import { PynTopBar } from '@avalon-initiative/pyn-common-ui'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { onPendingDeletion } from '../src/state/pending.state'
 import { compareVersions, minServerVersion, serverTooOld } from '../src/state/server-compat.state'
@@ -49,12 +49,12 @@ describe('serverTooOld', () => {
   })
 })
 
-async function openWith(serverVersion: string | undefined) {
+async function openWith(serverVersion: string | undefined, admin = true) {
   const routes: Record<string, unknown> = {
     '/v1/setup': { initialised: true },
     '/v1/registration': { registration: 'closed' },
     '/v1/session': { user: 'wendy', csrf_token: 't' },
-    '/v1/me': { id: 'a', user: 'wendy', admin: false },
+    '/v1/me': { id: 'a', user: 'wendy', admin },
     '/v1/repos': [],
     '/v1/orgs': [],
     '/v1/invitations': [],
@@ -71,8 +71,8 @@ async function openWith(serverVersion: string | undefined) {
   return w
 }
 
-const notice = (w: Awaited<ReturnType<typeof openWith>>) =>
-  w.findAllComponents(PynViewNotice).filter((n) => n.text().includes('PYN server'))
+const warning = (w: Awaited<ReturnType<typeof openWith>>) =>
+  w.findComponent(PynTopBar).props('warning')
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -80,17 +80,24 @@ afterEach(() => {
 })
 
 describe('outdated server notice', () => {
-  it('warns when the server is older than min_server', async () => {
+  it('warns an administrator in the top bar when the server is older than min_server', async () => {
     const w = await openWith('0.0.1')
-    const [n] = notice(w)
-    expect(n.props('tone')).toBe('warning')
-    expect(n.text()).toContain(minServerVersion)
-    expect(n.text()).toContain('0.0.1')
+    const shown = warning(w)
+    expect(shown?.title).toBe('Server update available')
+    expect(shown?.body).toContain(minServerVersion)
+    expect(shown?.body).toContain('0.0.1')
+    expect(w.text()).not.toContain('Server update')
+  })
+
+  it('tells nobody but an administrator', async () => {
+    const w = await openWith('0.0.1', false)
+    expect(warning(w)).toBeUndefined()
+    expect(w.text()).not.toContain('Server update')
   })
 
   it('stays quiet for a newer server, no version, or an equal pre-release', async () => {
     for (const v of ['99.0.0', undefined, `${minServerVersion}-alpha`]) {
-      expect(notice(await openWith(v))).toHaveLength(0)
+      expect(warning(await openWith(v))).toBeUndefined()
     }
   })
 })
