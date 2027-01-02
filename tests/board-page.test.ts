@@ -345,3 +345,127 @@ describe('board view', () => {
     expect(serverSort({ sort: { key: 'label', direction: 'asc' }, group: null })).toBeUndefined()
   })
 })
+
+describe('completed sprint', () => {
+  const sprint = {
+    number: 1,
+    title: 'Sprint 1',
+    starts_on: '2026-10-01',
+    ends_on: '2026-10-14',
+    state: 'completed',
+    issues: { open: 2, closed: 0 },
+  }
+  // Status 5 was renamed since, status 9 removed.
+  const held = [
+    { ...item(1, 5), status_name: 'Doing' },
+    { ...item(2, 9), status_name: 'Review' },
+  ]
+
+  async function openSprint(search: string, current = statuses) {
+    const calls = stubServer()
+    const base = globalThis.fetch
+    stubFetch((url: string, init?: RequestInit) => {
+      const [path, query = ''] = url.split('?') as [string, string?]
+      if (path === `${BOARD}/sprints`) return json({ sprints: [sprint] })
+      if (path === `${BOARD}/statuses`)
+        return json({ ...board, statuses: [...current, { id: 9, name: 'QA', closes_as: null }] })
+      if (path === BOARD) return json({ ...board, statuses: current })
+      if (path !== `${BOARD}/items`) return base(url, init)
+      const status = new URLSearchParams(query).get('status')
+      const found = held.filter((i) => status === null || String(i.status) === status)
+      return json({
+        items: found,
+        next_after: null,
+        total: found.length,
+        counts: [
+          { status: null, count: 0 },
+          { status: 5, count: 1 },
+          { status: 6, count: 0 },
+          { status: 9, count: 1 },
+        ],
+        groups: [
+          { value: 'doing', count: 3 },
+          { value: 'review', count: 4 },
+        ],
+      })
+    })
+    const { w } = await mountApp(`/acme/-/boards/1${search}`)
+    await flushPromises()
+    return { w, calls }
+  }
+
+  const board = {
+    number: 1,
+    title: 'Delivery',
+    description: '',
+    scope: 'organization',
+    team: null,
+    can_manage: false,
+    created_at: '2026-10-01T09:00:00Z',
+    updated_at: '2026-10-01T09:00:00Z',
+  }
+
+  it('keeps the count of a status removed and then recreated', async () => {
+    const { w } = await openSprint('?sprint=1&group=status', [
+      ...statuses,
+      { id: 10, name: 'Review', closes_as: null },
+    ])
+    expect(w.findComponent(PynBoardTable).props('groupCounts')).toEqual({ '5': 3, '9': 4 })
+  })
+
+  it('refuses to add an issue', async () => {
+    const { w, calls } = await openSprint('?sprint=1&layout=board')
+    const shown = w.findComponent(PynBoard)
+    shown.vm.$emit('add', { owner: 'acme', name: 'game', number: 9, status: 5 })
+    await flushPromises()
+    expect(shown.props('addError')).toContain('completed sprint')
+    expect(calls.filter((c) => c.method !== 'GET')).toEqual([])
+  })
+
+  it('has one column for an unread status once the board brings it', async () => {
+    const { w } = await openSprint('?sprint=1&layout=board')
+    const shown = w.findComponent(PynBoard)
+    shown.vm.$emit('addStatus', 'QA')
+    await flushPromises()
+    expect(shown.props('columns').map((c) => c.status)).toEqual([null, 5, 6, 9])
+  })
+
+  it('adds no column for an unknown status in a live view', async () => {
+    stubServer()
+    const base = globalThis.fetch
+    stubFetch(async (url: string, init?: RequestInit) => {
+      const res = await base(url, init)
+      if (!url.startsWith(`${BOARD}/items`)) return res
+      return json({ ...(await res.json()), counts: [{ status: 9, count: 1 }] })
+    })
+    const { w } = await mountApp('/acme/-/boards/1?layout=board')
+    await flushPromises()
+    const shown = w.findComponent(PynBoard)
+    expect(shown.props('columns').map((c) => c.status)).toEqual([null, 5, 6])
+    expect(shown.props('board').statuses.map((s) => s.id)).toEqual([5, 6])
+  })
+
+  it('shows rows under the recorded status names and does not edit them', async () => {
+    const { w } = await openSprint('?sprint=1&group=status')
+    const table = w.findComponent(PynBoardTable)
+    const field = table.props('fields').find((f) => f.key === 'status')
+    expect(field?.options?.map((o) => o.label)).toEqual(['Doing', 'Done', 'Review'])
+    expect(table.props('rows').map((r) => [r.values.status, r.canEdit])).toEqual([
+      ['5', false],
+      ['9', false],
+    ])
+    expect(table.props('groupCounts')).toEqual({ '5': 3, '9': 4 })
+  })
+
+  it('gives a removed status its own column and refuses to change a status', async () => {
+    const { w, calls } = await openSprint('?sprint=1&layout=board')
+    const board = w.findComponent(PynBoard)
+    expect(board.props('board').statuses.map((s) => s.name)).toEqual(['Doing', 'Done', 'Review'])
+    const removed = board.props('columns').find((c) => c.status === 9)
+    expect(removed?.items.map((c) => c.issue.number)).toEqual([2])
+    board.vm.$emit('move', { owner: 'acme', name: 'game', number: 1, from: 5, status: 6 })
+    await flushPromises()
+    expect(board.props('moveError')).toContain('completed sprint')
+    expect(calls.filter((c) => c.method !== 'GET')).toEqual([])
+  })
+})

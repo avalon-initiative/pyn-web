@@ -1623,7 +1623,7 @@ export interface paths {
     /**
      * List the issues of your sprints
      * @description The issues you can read in the sprints of the boards `/v1/me/boards` lists, by organization, board and sprint,
-     *     then newest first. A completed sprint lists what it held.
+     *     then newest first. A completed sprint lists what it held, with the state and status recorded when it was completed.
      */
     get: operations['my_sprint_items']
     put?: never
@@ -2005,7 +2005,9 @@ export interface paths {
      * The issues on a board
      * @description Those the caller can read, in the board's manual order, with how many of them have each status. `q`, `status` and
      *     `sprint` narrow them; a completed sprint lists what it held, on the board still or not, and `carried_over` says which
-     *     were open then.
+     *     were open then. For it, `issue.state`,
+     *     `issue.state_reason`, `status` and `status_name` are as recorded when it was completed, also for a `q` whose `sprint:`
+     *     names only that sprint.
      */
     get: operations['list_board_items']
     put?: never
@@ -5893,6 +5895,11 @@ export interface components {
        * @description The id of its status on this board; null for none.
        */
       status: number | null
+      /**
+       * @description Only when a completed sprint is listed: the name `status` had when it was completed, kept if that status was
+       *     renamed or removed since.
+       */
+      status_name?: string | null
     }
     BoardItemCount: {
       /** Format: int64 */

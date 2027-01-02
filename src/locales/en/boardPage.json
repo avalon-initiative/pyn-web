@@ -21,6 +21,11 @@
     "next": "The next planned sprint",
     "previous": "The last completed sprint"
   },
+  "removedStatus": "Removed status",
+  "past": {
+    "move": "A completed sprint shows how it ended, so its statuses cannot be changed here.",
+    "add": "A completed sprint shows how it ended, so issues cannot be added here."
+  },
   "add": {
     "placeholder": "Add an issue as repository#number and press Enter",
     "format": "Enter an issue as repository#number.",

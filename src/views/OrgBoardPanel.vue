@@ -35,7 +35,7 @@ import { toBoard, useBoard, useBoardSettings } from '../state/board.state'
 import { orgKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
 import { useT } from '../state/i18n.state'
-import { sprintFilterOf, sprintQuery } from '../state/sprint.state'
+import { isCompleted, recordedStatuses, sprintFilterOf, sprintQuery } from '../state/sprint.state'
 import BoardIssuePanel from './BoardIssuePanel.vue'
 
 // Mounted anew for each board.
@@ -73,15 +73,28 @@ const list = useBoardRows({
     group: view.value.layout === 'table' ? serverGroup(view.value) : undefined,
   }),
   editable: () => !frozen.value,
+  completed: () => isCompleted(state.sprints.value, state.sprint.value),
 })
 const shown = computed(() => {
   if (!board.value) return undefined
   const mapped = toBoard(board.value, props.org, teams.value)
-  // The status dialog needs every status.
+  // The status dialog needs every status, as it is now.
   if (managing.value) return mapped
-  return { ...mapped, statuses: mapped.statuses.filter((s) => !hidden.value.has(s.id)) }
+  const statuses = recordedStatuses(mapped.statuses, statusNames.value)
+  return { ...mapped, statuses: statuses.filter((s) => !hidden.value.has(s.id)) }
 })
-const hidden = computed(() => hiddenStatuses(applied.value, board.value?.statuses ?? []))
+// A completed sprint's names, including columns of removed statuses not read yet.
+const statusNames = computed(() => {
+  const names = new Map(state.recorded.value)
+  if (!state.past.value) return names
+  for (const { status } of columns.value)
+    if (status && !names.has(status) && !board.value?.statuses.some((s) => s.id === status))
+      names.set(status, t('boardPage.removedStatus'))
+  return names
+})
+const hidden = computed(() =>
+  hiddenStatuses(applied.value, recordedStatuses(board.value?.statuses ?? [], statusNames.value)),
+)
 const count = computed(() =>
   view.value.layout === 'board'
     ? columns.value.reduce((sum, c) => sum + c.count, 0)
