@@ -17,6 +17,7 @@ need "content-security-policy: .*frame-ancestors 'none'" "frame-ancestors 'none'
 need 'x-frame-options: deny' 'X-Frame-Options: DENY'
 need 'x-content-type-options: nosniff' 'X-Content-Type-Options: nosniff'
 need 'referrer-policy: ' 'a Referrer-Policy'
+need 'cross-origin-opener-policy: same-origin' 'Cross-Origin-Opener-Policy: same-origin'
 if [[ $url == https://* ]]; then
   need 'strict-transport-security: max-age=[1-9]' 'Strict-Transport-Security'
 fi

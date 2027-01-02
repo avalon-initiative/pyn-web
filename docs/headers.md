@@ -14,14 +14,15 @@ longer blocked. The reference is `docker/nginx/security-headers.conf`.
 
 Send these on every response from the web root, including `index.html`, the files under `/assets/` and error pages:
 
-| Header                      | Value                                                                                                                                                                                                                      |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Content-Security-Policy`   | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` |
-| `X-Frame-Options`           | `DENY` (for browsers without `frame-ancestors`)                                                                                                                                                                            |
-| `X-Content-Type-Options`    | `nosniff`                                                                                                                                                                                                                  |
-| `Referrer-Policy`           | `same-origin`                                                                                                                                                                                                              |
-| `Permissions-Policy`        | `camera=(), microphone=(), geolocation=()` (recommended)                                                                                                                                                                   |
-| `Strict-Transport-Security` | `max-age=31536000` or longer, over HTTPS only                                                                                                                                                                              |
+| Header                       | Value                                                                                                                                                                                                                      |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Content-Security-Policy`    | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` |
+| `X-Frame-Options`            | `DENY` (for browsers without `frame-ancestors`)                                                                                                                                                                            |
+| `X-Content-Type-Options`     | `nosniff`                                                                                                                                                                                                                  |
+| `Referrer-Policy`            | `same-origin`                                                                                                                                                                                                              |
+| `Cross-Origin-Opener-Policy` | `same-origin`                                                                                                                                                                                                              |
+| `Permissions-Policy`         | `camera=(), microphone=(), geolocation=()` (recommended)                                                                                                                                                                   |
+| `Strict-Transport-Security`  | `max-age=31536000` or longer, over HTTPS only                                                                                                                                                                              |
 
 A composed build that adds its own pages may widen the policy for what those pages need (another `img-src` origin, for
 example), but keeps `script-src 'self'` with no `'unsafe-eval'` or `'unsafe-inline'`, `object-src 'none'` and

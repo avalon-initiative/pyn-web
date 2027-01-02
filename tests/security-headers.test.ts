@@ -18,6 +18,7 @@ describe('security headers', () => {
         'X-Frame-Options',
         'X-Content-Type-Options',
         'Referrer-Policy',
+        'Cross-Origin-Opener-Policy',
       ]),
     )
     expect(snippet).toMatch(/^add_header Strict-Transport-Security \$pyn_hsts always;$/m)
