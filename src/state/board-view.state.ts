@@ -43,6 +43,11 @@ export function serverSort({ sort, group }: Pick<BoardViewState, 'sort' | 'group
   return !sort && group && SORTS.includes(group) ? group : undefined
 }
 
+// The server's group keys.
+const GROUPS = ['status', 'assignee', 'label', 'repo', 'sprint', 'milestone', 'type']
+export const serverGroup = ({ group }: Pick<BoardViewSettings, 'group'>) =>
+  group && GROUPS.includes(group) ? group : undefined
+
 /** The statuses a filter leaves no room for; `none` is "No status". Values it does not know hide nothing. */
 export function hiddenStatuses(q: string, statuses: { id: number; name: string }[]) {
   let shown = new Set<number | 'none'>(['none', ...statuses.map((s) => s.id)])

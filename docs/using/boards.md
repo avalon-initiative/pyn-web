@@ -33,7 +33,9 @@ existing issue, written `repository#12`. The roadmap places each issue on its sp
 ## Issues on a board
 
 The board layout shows a column per status, after **No status**; a status the filter rules out has no column. **Add Issue** takes an issue of one of the organization's
-repositories, written `repository#12`. Drag a card to another column, or move or remove it from the card's menu.
+repositories, written `repository#12`. Drag a card to another column, or move or remove it from the card's menu. While
+no sort is chosen, a card can also be dragged, or moved up and down from its menu, to a place in its column. A card's
+title opens the issue in a side panel.
 Changing what is on a board needs check-in access to the issue's repository; the server's refusal is shown on the page.
 
 ## Statuses

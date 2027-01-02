@@ -57,13 +57,14 @@ export function useBoardRows(opts: {
   refreshSprints: () => Promise<void>
   /** Whether the rows are shown; unshown ones are not read. */
   active: () => boolean
-  query: () => { q?: string; sort?: string; sprint?: string }
+  query: () => { q?: string; sort?: string; sprint?: string; group?: string }
   editable: () => boolean
 }) {
   const { source, org } = opts
   const { t } = useT()
   const items = ref<Item[]>([])
   const total = ref<number>()
+  const groups = ref<Wire['BoardItemGroup'][]>([])
   const after = ref<string | null>(null)
   const loading = ref(true)
   const error = ref('')
@@ -92,6 +93,7 @@ export function useBoardRows(opts: {
       if (at !== turn) return
       items.value = got.items
       total.value = got.total
+      groups.value = got.groups ?? []
       after.value = got.next_after
       errors.value = {}
     })
@@ -112,6 +114,7 @@ export function useBoardRows(opts: {
       const held = new Set(items.value.map(rowId))
       items.value = [...items.value, ...got.items.filter((i) => !held.has(rowId(i)))]
       total.value = got.total
+      groups.value = got.groups ?? []
       after.value = got.next_after
     })
     if (at !== turn) return
@@ -220,6 +223,46 @@ export function useBoardRows(opts: {
 
   const rows = computed(() => items.value.map(toRow))
 
+  // The server names a group as a filter does; the table keys it by the field's value.
+  function valueOf(field: string, name: string) {
+    if (field === 'status') {
+      const lower = name.toLowerCase()
+      const found = opts.board()?.statuses.find((s) => s.name.toLowerCase() === lower)
+      return found && String(found.id)
+    }
+    if (field !== 'milestone') return name
+    const keys = new Set(
+      items.value
+        .filter((i) => i.issue.milestone?.title.toLowerCase() === name.toLowerCase())
+        .map((i) => milestoneValue(i.issue.milestone)!),
+    )
+    // Milestones sharing a title are counted together, so neither has a count.
+    return keys.size === 1 ? [...keys][0] : undefined
+  }
+
+  const groupCounts = computed(() => {
+    const field = opts.query().group
+    if (!field) return undefined
+    const counts: Record<string, number> = {}
+    for (const g of groups.value) {
+      const value = g.value === null ? '' : valueOf(field, g.value)
+      if (value !== undefined) counts[value] = g.count
+    }
+    return counts
+  })
+
+  // The counts after an edit; ones that cannot be read stay as they were.
+  async function recount() {
+    if (!opts.query().group) return
+    const at = turn
+    try {
+      const got = await source.items({ ...opts.query(), limit: 1 })
+      if (at === turn) groups.value = got.groups ?? []
+    } catch {
+      // The edit itself went through.
+    }
+  }
+
   const find = (id: string) => items.value.find((i) => rowId(i) === id)
   const replace = (id: string, next: Partial<Item>) => {
     items.value = items.value.map((i) => (rowId(i) === id ? { ...i, ...next } : i))
@@ -238,6 +281,7 @@ export function useBoardRows(opts: {
     fail(id, field, undefined)
     try {
       await request(item)
+      await recount()
     } catch (e) {
       fail(id, field, describeError(e))
     }
@@ -384,6 +428,7 @@ export function useBoardRows(opts: {
     rows,
     fields,
     total,
+    groupCounts,
     loading,
     error,
     hasMore: computed(() => after.value !== null),

@@ -13,10 +13,13 @@ export interface BoardSource {
     sprint?: string
     q?: string
     sort?: string
+    group?: string
     after?: string
     limit?: number
   }): Promise<Wire['BoardItemPage']>
   put(repo: string, issue: number, status: number | null): Promise<Wire['BoardItem']>
+  /** Puts the item behind `after`, or first; with a status it takes that too. */
+  move(repo: string, issue: number, to: Wire['MoveBoardItem']): Promise<Wire['BoardItem']>
   remove(repo: string, issue: number): Promise<void>
   filterValues(key: string): Promise<Wire['BoardFilterValues']>
   addStatus(name: string): Promise<Wire['Board']>

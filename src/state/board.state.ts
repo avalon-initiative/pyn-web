@@ -7,6 +7,7 @@ import type {
   BoardEdit,
   BoardIssueRef,
   BoardMove,
+  BoardReorder,
   BoardSettings,
   BoardStatus,
   IssueStateReason,
@@ -306,10 +307,67 @@ export function useBoard(
     else drop(cardKey(card))
   }
 
-  async function put(to: BoardAdd | BoardMove) {
+  // Shows a move before the server answers; the returned function takes it back.
+  function shift(to: BoardMove | BoardReorder) {
+    const key = keyOf(to.owner, to.name, to.number)
+    const card = held(key)
+    if (!card) return () => {}
+    const at = turn
+    const before = columns.value.map((c) => ({ status: c.status, items: c.items, count: c.count }))
+    const source = column(card.status)
+    const target = column(to.status)
+    drop(key)
+    if (target) {
+      const behind = to.after && keyOf(to.after.owner, to.after.name, to.after.number)
+      const found = target.items.findIndex((c) => cardKey(c) === behind)
+      const index = to.after === null ? 0 : found < 0 ? target.items.length : found + 1
+      target.items = [
+        ...target.items.slice(0, index),
+        { ...card, status: to.status },
+        ...target.items.slice(index),
+      ]
+    }
+    if (source !== target) {
+      if (source) source.count--
+      if (target) target.count++
+    }
+    return () => {
+      if (at !== turn) return
+      for (const was of before) {
+        const c = column(was.status)
+        if (c) Object.assign(c, { items: was.items, count: was.count })
+      }
+    }
+  }
+
+  async function relocate(to: BoardMove | BoardReorder) {
+    const before = holding(keyOf(to.owner, to.name, to.number))
+    const old = before()
+    const back = shift(to)
+    let item: Wire['BoardItem']
+    try {
+      item =
+        to.after === undefined
+          ? await source.put(to.name, to.number, to.status)
+          : await source.move(to.name, to.number, {
+              status: 'from' in to ? to.status : undefined,
+              after: to.after && { repo: to.after.name, issue: to.after.number },
+            })
+    } catch (e) {
+      back()
+      throw e
+    }
+    const card = toCard(item)
+    keep(card, old)
+    // A page read after a reorder would start from a cursor of the old order.
+    if (to.after !== undefined || old?.status !== card.status) await arrange(card.status)
+    await settle()
+  }
+
+  async function put(to: BoardAdd) {
     const before = holding(keyOf(to.owner, to.name, to.number))
     let item = await source.put(to.name, to.number, to.status)
-    const sprint = 'sprint' in to ? to.sprint : null
+    const sprint = to.sprint
     if (sprint != null)
       await joining.attempt(async () => {
         item = await source.addToSprint(sprint, to.name, to.number)
@@ -453,7 +511,8 @@ export function useBoard(
     reread,
     more,
     add: (issue: BoardAdd) => write(add, () => put(issue)),
-    move: (to: BoardMove) => write(move, () => put(to)),
+    move: (to: BoardMove) => write(move, () => relocate(to)),
+    reorder: (to: BoardReorder) => write(move, () => relocate(to)),
     remove: take,
     addToSprint: join,
     removeFromSprint: leave,

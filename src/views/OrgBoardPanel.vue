@@ -16,17 +16,18 @@ import {
   PynViewError,
   PynViewHeader,
   PynViewStack,
+  PynViewSummary,
   isOrgOwner,
   orgPath,
 } from '@avalon-initiative/pyn-common-ui'
-import type { SprintFilter, TeamInfo } from '@avalon-initiative/pyn-common-ui'
+import type { BoardIssueRef, SprintFilter, TeamInfo } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getBoardSettings, orgBoard, setBoardSettings } from '../api/boards'
 import { listTeams } from '../api/teams'
 import { useBoardFilter } from '../state/board-filter.state'
 import { useBoardRows } from '../state/board-rows.state'
-import { hiddenStatuses, serverSort, useBoardView } from '../state/board-view.state'
+import { hiddenStatuses, serverGroup, serverSort, useBoardView } from '../state/board-view.state'
 import { toBoard, useBoard, useBoardSettings } from '../state/board.state'
 import { orgKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
@@ -48,7 +49,10 @@ const { t } = useT()
 const source = orgBoard(props.org, props.number)
 const { q, applied, setQuery, view, table, menu } = useBoardView()
 const wanted = () => sprintFilterOf(route.query.sprint)
-const query = () => ({ q: applied.value || undefined, sort: serverSort(view.value) })
+// The board layout has no grouping, so one does not sort it.
+const sort = () =>
+  serverSort(view.value.layout === 'board' ? { ...view.value, group: null } : view.value)
+const query = () => ({ q: applied.value || undefined, sort: sort() })
 const state = useBoard(source, { wanted, query, columnar: () => view.value.layout === 'board' })
 const { board, columns, busy, errors } = state
 const filter = useBoardFilter(source)
@@ -59,7 +63,11 @@ const list = useBoardRows({
   sprints: () => state.sprints.value,
   refreshSprints: state.refreshSprints,
   active: () => view.value.layout !== 'board',
-  query: () => ({ ...query(), sprint: sprintQuery(state.sprint.value) }),
+  query: () => ({
+    ...query(),
+    sprint: sprintQuery(state.sprint.value),
+    group: view.value.layout === 'table' ? serverGroup(view.value) : undefined,
+  }),
   editable: () => !frozen.value,
 })
 const shown = computed(() => {
@@ -67,9 +75,9 @@ const shown = computed(() => {
   const mapped = toBoard(board.value, props.org, teams.value)
   // The status dialog needs every status.
   if (managing.value) return mapped
-  const out = hiddenStatuses(applied.value, mapped.statuses)
-  return { ...mapped, statuses: mapped.statuses.filter((s) => !out.has(s.id)) }
+  return { ...mapped, statuses: mapped.statuses.filter((s) => !hidden.value.has(s.id)) }
 })
+const hidden = computed(() => hiddenStatuses(applied.value, board.value?.statuses ?? []))
 const count = computed(() =>
   view.value.layout === 'board'
     ? columns.value.reduce((sum, c) => sum + c.count, 0)
@@ -85,7 +93,17 @@ const menuFields = computed(() =>
 )
 
 const openId = ref<string | null>(null)
-const opened = computed(() => (openId.value ? list.issue(openId.value) : undefined))
+// A card of the board layout, whose issue no row holds.
+const openCard = ref<BoardIssueRef>()
+const opened = computed(() => {
+  if (view.value.layout === 'board') return openCard.value
+  return openId.value ? list.issue(openId.value) : undefined
+})
+const panelKey = computed(() => opened.value && `${opened.value.name}#${opened.value.number}`)
+const close = () => {
+  openId.value = null
+  openCard.value = undefined
+}
 const draft = ref('')
 const add = async (text: string) => {
   if (await list.add(text)) draft.value = ''
@@ -112,6 +130,7 @@ const destroy = async () => {
 }
 
 watch([managing, editing], state.clearErrors)
+watch(() => view.value.layout, close)
 watch(configuring, (open) => open && void automations.load())
 void state.load()
 // Only the team's name: without it the slug shows.
@@ -124,6 +143,31 @@ void listTeams(props.org)
   <PynViewError v-if="state.error.value">{{ state.error.value }}</PynViewError>
   <PynLoading v-else-if="!shown" />
   <PynViewStack v-else>
+    <PynViewHeader :title="shown.title">
+      <PynTeamChip v-if="shown.team" :name="shown.team.name" :href="shown.team.href" />
+      <PynButton
+        v-if="canManage"
+        variant="secondary"
+        :label="t('boardPage.actions.edit')"
+        data-edit
+        @click="editing = true"
+      />
+      <PynButton
+        v-if="canManage"
+        variant="secondary"
+        :label="t('boardPage.actions.manage')"
+        data-manage
+        @click="managing = true"
+      />
+      <PynButton
+        v-if="canManageSettings"
+        variant="secondary"
+        :label="t('boardPage.actions.settings')"
+        data-settings
+        @click="configuring = true"
+      />
+    </PynViewHeader>
+    <PynViewSummary v-if="shown.description">{{ shown.description }}</PynViewSummary>
     <PynBoardViewMenu v-model:view="menu" :fields="menuFields" />
     <PynFilterBar
       :model-value="q"
@@ -169,6 +213,12 @@ void listTeams(props.org)
       :can-manage-settings="canManageSettings"
       :settings="automations.settings.value"
       :settings-error="automations.error.value || undefined"
+      :reorderable="!sort() && !frozen"
+      openable
+      :hide-no-status="hidden.has('none')"
+      hide-header
+      @open="openCard = $event"
+      @reorder="state.reorder"
       @add="state.add"
       @move="state.move"
       @remove="state.remove"
@@ -191,30 +241,6 @@ void listTeams(props.org)
       @update-settings="automations.update"
     />
     <template v-else>
-      <PynViewHeader :title="shown.title">
-        <PynTeamChip v-if="shown.team" :name="shown.team.name" :href="shown.team.href" />
-        <PynButton
-          v-if="canManage"
-          variant="secondary"
-          :label="t('boardPage.actions.edit')"
-          data-edit
-          @click="editing = true"
-        />
-        <PynButton
-          v-if="canManage"
-          variant="secondary"
-          :label="t('boardPage.actions.manage')"
-          data-manage
-          @click="managing = true"
-        />
-        <PynButton
-          v-if="canManageSettings"
-          variant="secondary"
-          :label="t('boardPage.actions.settings')"
-          data-settings
-          @click="configuring = true"
-        />
-      </PynViewHeader>
       <PynSprintBar
         v-if="state.sprints.value"
         :view="state.sprint.value"
@@ -245,6 +271,7 @@ void listTeams(props.org)
         :error="list.error.value || undefined"
         :has-more="list.hasMore.value"
         :loading-more="list.loadingMore.value"
+        :group-counts="list.groupCounts.value"
         :can-add="!frozen"
         :adding="list.adding.value"
         :add-error="list.addError.value || undefined"
@@ -273,16 +300,6 @@ void listTeams(props.org)
           @open="openId = $event"
           @load-more="list.more"
         />
-        <PynDrawer
-          :open="!!opened"
-          :title="
-            opened ? t('boardPage.panel.title', { repo: opened.name, number: opened.number }) : ''
-          "
-          width="28.75rem"
-          @close="openId = null"
-        >
-          <BoardIssuePanel v-if="opened" :key="openId!" v-bind="opened" />
-        </PynDrawer>
       </template>
       <PynViewError v-if="list.moreError.value">{{ list.moreError.value }}</PynViewError>
       <PynBoardStatuses
@@ -322,5 +339,15 @@ void listTeams(props.org)
         @change="automations.update"
       />
     </template>
+    <PynDrawer
+      :open="view.layout !== 'table' && !!opened"
+      :title="
+        opened ? t('boardPage.panel.title', { repo: opened.name, number: opened.number }) : ''
+      "
+      width="28.75rem"
+      @close="close"
+    >
+      <BoardIssuePanel v-if="opened" :key="panelKey" v-bind="opened" />
+    </PynDrawer>
   </PynViewStack>
 </template>

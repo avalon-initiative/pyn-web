@@ -70,7 +70,16 @@ function stubServer({ refused = false } = {}) {
         updated_at: '2026-10-01T09:00:00Z',
       })
     if (path === `${BOARD}/items`)
-      return json({ items, next_after: null, total: items.length, counts: [] })
+      return json({
+        items,
+        next_after: null,
+        total: items.length,
+        counts: [],
+        groups: [
+          { value: null, count: 4 },
+          { value: 'in progress', count: 7 },
+        ],
+      })
     if (path === `${BOARD}/filter-values`) return json({ values: ['@me', '"In Progress"', 'bob'] })
     if (path === `${BOARD}/items/game/1`) {
       if (refused) return refuse(403, 'forbidden', 'no check-in there')
@@ -180,6 +189,43 @@ describe('board page', () => {
         .props('board')
         .statuses.map((s) => s.name),
     ).toEqual(['In Progress'])
+  })
+
+  it('shows a reorder at once and takes it back when it is refused', async () => {
+    const calls = stubServer()
+    const usual = globalThis.fetch
+    let release!: (r: Response) => void
+    const reply = new Promise<Response>((r) => (release = r))
+    stubFetch((url: string, init?: RequestInit) => {
+      const [path, search = ''] = url.split('?') as [string, string?]
+      if (path === `${BOARD}/items/game/2/move`) return reply
+      if (path === `${BOARD}/items` && new URLSearchParams(search).get('status') === 'none')
+        return json({ items: [item(1, null), item(2, null)], next_after: null, counts: [] })
+      return usual(url, init)
+    })
+    const { w } = await mountApp('/acme/-/boards/1?layout=board')
+    await flushPromises()
+    const shown = () =>
+      w
+        .findComponent(PynBoard)
+        .props('columns')[0]!
+        .items.map((c) => c.issue.number)
+    expect(w.findComponent(PynBoard).props('reorderable')).toBe(true)
+    const card = { owner: 'acme', name: 'game', number: 2 }
+    w.findComponent(PynBoard).vm.$emit('reorder', { ...card, status: null, after: null })
+    await flushPromises()
+    expect(shown()).toEqual([2, 1])
+    release(refuse(403, 'forbidden', 'no check-in there'))
+    await flushPromises()
+    expect(shown()).toEqual([1, 2])
+    expect(w.findComponent(PynBoard).props('moveError')).toBe('no check-in there')
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  })
+
+  it('counts the groups across pages', async () => {
+    const { w, calls } = await open('?group=status')
+    expect(listed(calls)[0]?.query.get('group')).toBe('status')
+    expect(w.findComponent(PynBoardTable).props('groupCounts')).toEqual({ '': 4, '5': 7 })
   })
 
   it('shows the roadmap and changes layout from the address', async () => {
