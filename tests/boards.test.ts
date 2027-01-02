@@ -55,7 +55,8 @@ type Call = { url: string; method: string; body: unknown }
 function stubServer({ role = 'member', teamRole = 'member', refused = false } = {}) {
   const calls: Call[] = []
   let items = [issue(1, null), issue(2, 5)]
-  let statuses = board.statuses
+  let statuses: { id: number; name: string; closes_as?: string | null }[] = board.statuses
+  let settings = { move_changes_state: true, reopen_restores_status: true }
   const counts = () =>
     [null, ...statuses.map((s) => s.id)].map((status) => ({
       status,
@@ -77,6 +78,19 @@ function stubServer({ role = 'member', teamRole = 'member', refused = false } = 
     if (path === '/v1/orgs/acme/teams') return json([art(teamRole)])
     if (path === BOARDS && method === 'POST') return json({ ...board, number: 2, title: 'New' })
     if (path === BOARDS) return json({ boards: [board] })
+    if (path === '/v1/orgs/acme/board-settings') {
+      settings = { ...settings, ...body }
+      return json(settings)
+    }
+    if (path === `${BOARDS}/1` && method === 'PATCH') {
+      if (refused) return refuse(400, 'invalid_request', 'title too long')
+      return json({ ...board, ...body, statuses, can_manage: true })
+    }
+    if (path === `${BOARDS}/1` && method === 'DELETE') return reply(204)
+    if (path === `${BOARDS}/1/statuses/6` && method === 'PATCH') {
+      statuses = statuses.map((s) => (s.id === 6 ? { ...s, ...body } : s))
+      return json({ ...board, statuses, can_manage: true })
+    }
     if (path === `${BOARDS}/1`) return json({ ...board, statuses, can_manage: role === 'owner' })
     if (path === `${BOARDS}/1/items`) {
       const wanted = query.get('status')
@@ -89,6 +103,7 @@ function stubServer({ role = 'member', teamRole = 'member', refused = false } = 
       items = items.filter((i) => i.issue.number !== number)
       if (method === 'DELETE') return reply(204)
       const put = issue(number, body.status)
+      if (statuses.find((s) => s.id === body.status)?.closes_as) put.issue.state = 'closed'
       items.push(put)
       return json(put)
     }
@@ -184,5 +199,53 @@ describe('organization boards', () => {
     await flushPromises()
     expect(page.props('moveError')).toBe('no check-in there')
     expect(shown(page.props('columns'))[0]).toEqual([null, 1, [1]])
+  })
+
+  it('marks a status as closing and takes the card state from the move', async () => {
+    const { w, calls } = await open('/acme/-/boards/1', { role: 'owner' })
+    const page = w.findComponent(PynBoard)
+    page.vm.$emit('setStatusCloses', { id: 6, closesAs: 'completed' })
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ closes_as: 'completed' })
+    expect(page.props('board').statuses[1]).toMatchObject({ closesAs: 'completed' })
+    page.vm.$emit('move', { owner: 'acme', name: 'game', number: 1, from: null, status: 6 })
+    await flushPromises()
+    expect(page.props('columns')[2]?.items[0]?.issue.state).toBe('closed')
+  })
+
+  it('edits and deletes a board', async () => {
+    const { w, calls } = await open('/acme/-/boards/1', { role: 'owner' })
+    const page = w.findComponent(PynBoard)
+    page.vm.$emit('editBoard', { title: 'Release' })
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ title: 'Release' })
+    expect(page.props('board').title).toBe('Release')
+    page.vm.$emit('deleteBoard')
+    await flushPromises()
+    expect(w.findComponent(PynBoardList).exists()).toBe(true)
+  })
+
+  it('puts a refused one-field edit on that field', async () => {
+    const { w } = await open('/acme/-/boards/1', { role: 'owner', refused: true })
+    const page = w.findComponent(PynBoard)
+    page.vm.$emit('editBoard', { title: 'x' })
+    await flushPromises()
+    expect([page.props('titleError'), page.props('editError')]).toEqual([
+      'title too long',
+      undefined,
+    ])
+  })
+
+  it('offers the automations to owners only and saves one switch', async () => {
+    const member = (await open('/acme/-/boards/1')).w.findComponent(PynBoard)
+    expect(member.props('canManageSettings')).toBe(false)
+    const { w, calls } = await open('/acme/-/boards/1', { role: 'owner' })
+    const page = w.findComponent(PynBoard)
+    page.vm.$emit('update:configuring', true)
+    await flushPromises()
+    page.vm.$emit('updateSettings', { moveChangesState: false })
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ move_changes_state: false })
+    expect(page.props('settings')).toEqual({ moveChangesState: false, reopenRestoresStatus: true })
   })
 })

@@ -1849,6 +1849,27 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/orgs/{org}/board-settings': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get board automations
+     * @description Both are on until an owner turns them off. Only members of the organization read them.
+     */
+    get: operations['get_board_settings']
+    /** Set board automations */
+    put: operations['set_board_settings']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/orgs/{org}/boards': {
     parameters: {
       query?: never
@@ -1922,7 +1943,8 @@ export interface paths {
     get?: never
     /**
      * Put an issue on a board, or move it
-     * @description The issue gets the status sent, or none.
+     * @description The issue gets the status sent, or none. A status with `closes_as` closes the issue, and leaving one reopens it,
+     *     unless the organization turned that off.
      */
     put: operations['set_board_item']
     post?: never
@@ -1987,8 +2009,11 @@ export interface paths {
     delete: operations['remove_board_status']
     options?: never
     head?: never
-    /** Rename a status */
-    patch: operations['rename_board_status']
+    /**
+     * Change a status
+     * @description Its name, what it closes issues as, or both. No issue is closed or reopened.
+     */
+    patch: operations['update_board_status']
     trace?: never
   }
   '/v1/orgs/{org}/invitations': {
@@ -5535,18 +5560,21 @@ export interface components {
     }
     /** @enum {string} */
     BoardScope: 'organization' | 'teams'
+    /** @description An organization's board automations. */
+    BoardSettings: {
+      /** @description Moving an item into a closing status closes its issue, and out of one reopens it. */
+      move_changes_state: boolean
+      /** @description Reopening an issue returns its items in closing statuses to their earlier status. */
+      reopen_restores_status: boolean
+    }
     /** @description A status a board's team defined. */
     BoardStatus: {
+      closes_as: components['schemas']['IssueCloseReason'] | null
       /**
        * Format: int64
        * @description Kept through renames and reorders.
        */
       id: number
-      name: string
-    }
-    /** @description A status to add, or the new name of one. */
-    BoardStatusName: {
-      /** @description 1 to 64 characters on one line, unique on the board in any letter case. */
       name: string
     }
     BoardStatusOrder: {
@@ -7205,6 +7233,12 @@ export interface components {
        * @description The matching pull requests across every page.
        */
       total: number
+    }
+    /** @description A status to add. */
+    NewBoardStatus: {
+      closes_as?: components['schemas']['IssueCloseReason'] | null
+      /** @description 1 to 64 characters on one line, unique on the board in any letter case. */
+      name: string
     }
     /** @description A message for the account, shown by the web app until dismissed. */
     Notice: {
@@ -9491,6 +9525,15 @@ export interface components {
     UpdateBoard: {
       description?: string | null
       title?: string | null
+    }
+    /** @description What is omitted stays as it is. */
+    UpdateBoardSettings: {
+      move_changes_state?: boolean | null
+      reopen_restores_status?: boolean | null
+    }
+    UpdateBoardStatus: {
+      closes_as?: components['schemas']['IssueCloseReason'] | null
+      name?: string | null
     }
     UpdateIssue: {
       body?: string | null
@@ -15679,6 +15722,82 @@ export interface operations {
       }
     }
   }
+  get_board_settings: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BoardSettings']
+        }
+      }
+      /** @description org_not_found, also for a caller who is not a member */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  set_board_settings: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateBoardSettings']
+      }
+    }
+    responses: {
+      /** @description the settings after the change */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BoardSettings']
+        }
+      }
+      /** @description not_org_owner, agent_not_allowed, or a token without the organization grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   list_boards: {
     parameters: {
       query?: never
@@ -16095,7 +16214,7 @@ export interface operations {
     }
     requestBody: {
       content: {
-        'application/json': components['schemas']['BoardStatusName']
+        'application/json': components['schemas']['NewBoardStatus']
       }
     }
     responses: {
@@ -16283,7 +16402,7 @@ export interface operations {
       }
     }
   }
-  rename_board_status: {
+  update_board_status: {
     parameters: {
       query?: never
       header?: never
@@ -16299,7 +16418,7 @@ export interface operations {
     }
     requestBody: {
       content: {
-        'application/json': components['schemas']['BoardStatusName']
+        'application/json': components['schemas']['UpdateBoardStatus']
       }
     }
     responses: {
