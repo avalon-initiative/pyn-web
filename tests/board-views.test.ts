@@ -242,15 +242,15 @@ describe('saved board views', () => {
       '?layout=roadmap',
     )
     menu.vm.$emit('save')
-    tabs.vm.$emit('rename', { id: '1', name: 'Plan' })
+    tabs.vm.$emit('rename', { id: '1', name: 'Triage' })
     await settle()
     expect(writes(calls)).toHaveLength(1)
     gate.resolve()
     await settle()
     expect(writes(calls).map((c) => c.body)).toEqual([
       { version: 1, layout: 'roadmap' },
-      { version: 2, name: 'Plan' },
+      { version: 2, name: 'Triage' },
     ])
-    expect(tabs.props('views')[0]?.name).toBe('Plan')
+    expect(tabs.props('views')[0]?.name).toBe('Triage')
   })
 })
