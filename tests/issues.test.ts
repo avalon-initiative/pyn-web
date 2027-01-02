@@ -42,6 +42,7 @@ function stubServer({
   visibility = 'private',
   anonymous = false,
   listInternal = false,
+  hold = undefined as Promise<void> | undefined,
 } = {}) {
   const calls: Call[] = []
   const said: unknown[] = []
@@ -69,7 +70,10 @@ function stubServer({
     if (old) return missing
     if (path === `${BASE}/issues` && method === 'POST' && refuseCreate)
       return json({ code: 'conflict', message: 'refused' }, 409)
-    if (path === `${BASE}/issues` && method === 'POST') return json({ ...issue, number: 5 })
+    if (path === `${BASE}/issues` && method === 'POST') {
+      const made = () => json({ ...issue, number: 5 })
+      return hold ? hold.then(made) : made()
+    }
     if (path === `${BASE}/milestones`) {
       const first = { number: 2, title: 'Gate', description: '', state: 'open', due_on: null }
       return json({
@@ -375,6 +379,17 @@ describe('issues', () => {
     await flushPromises()
     expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ title: 'Moat leaks' })
     expect(router.currentRoute.value.path).toBe('/acme/game/issues/5')
+  })
+
+  it('does not pull back someone who left while the issue was being opened', async () => {
+    let release = () => {}
+    const hold = new Promise<void>((done) => (release = done))
+    const { w, router } = await open('/acme/game/issues/new', { hold })
+    w.findComponent(PynNewIssue).vm.$emit('submit', { title: 'Moat', body: '' })
+    await router.push('/acme/game/issues')
+    release()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/acme/game/issues')
   })
 
   const picks = { labels: [7], assignees: ['bob'], teamAssignees: ['art'] }

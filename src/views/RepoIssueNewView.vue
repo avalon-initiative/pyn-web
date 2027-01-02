@@ -12,7 +12,7 @@ import type {
   MilestoneScope,
   NewIssueDraft,
 } from '@avalon-initiative/pyn-common-ui'
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   addIssueAssignee,
@@ -135,6 +135,9 @@ async function setRest(number: number, issue: NewIssueDraft): Promise<IssueNotic
   return failed
 }
 
+let left = false
+onBeforeUnmount(() => (left = true))
+
 async function submit(issue: NewIssueDraft) {
   const to = target.value
   made.value = undefined
@@ -148,6 +151,8 @@ async function submit(issue: NewIssueDraft) {
     guard.settle()
     const failed = await setRest(number, issue)
     void reloadIssues?.()
+    // Someone who has moved on is not pulled back.
+    if (left || to !== target.value) return
     if (issue.createMore) {
       made.value = { number, failed: Object.values(failed) }
     } else {
