@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import {
-  PynIssueForm,
+  PynNewIssue,
   PynIssueList,
   PynIssuePage,
   PynMyWorkList,
@@ -36,6 +36,7 @@ type Call = { url: string; method: string; body: unknown }
 function stubServer({
   old = false,
   refuse = false,
+  refuseCreate = false,
   permissions = ['read', 'checkin'],
   internal = false,
   visibility = 'private',
@@ -66,6 +67,8 @@ function stubServer({
     if (path === `${BASE}/me`) return json({ permissions })
     const missing = json({ code: 'not_found', message: 'x' }, 404)
     if (old) return missing
+    if (path === `${BASE}/issues` && method === 'POST' && refuseCreate)
+      return json({ code: 'conflict', message: 'refused' }, 409)
     if (path === `${BASE}/issues` && method === 'POST') return json({ ...issue, number: 5 })
     if (path === `${BASE}/milestones`) {
       const first = { number: 2, title: 'Gate', description: '', state: 'open', due_on: null }
@@ -99,6 +102,9 @@ function stubServer({
         next_after: null,
       })
     }
+    if (path === `${BASE}/issues/5/labels/7`) return refuse ? missing : json(issue)
+    if (path === `${BASE}/issues/5/assignees/bob`) return json(issue)
+    if (path === `${BASE}/issues/5/team-assignees/art`) return json(issue)
     if (path === `${BASE}/issues/4/team-assignees/art`) return json(issue)
     if (path === `${BASE}/issues/4/assignees/bob`) return json(issue)
     if (path === `${BASE}/issues/4/close`) return json({ ...issue, state: 'closed' })
@@ -147,7 +153,7 @@ describe('issues', () => {
     expect(w.find('a[href="/acme/game/issues/new"]').exists()).toBe(false)
     await router.push(w.find('a[href="/acme/game/issues/new?type=epic"]').attributes('href')!)
     await flushPromises()
-    expect(w.findComponent(PynIssueForm).props('type')).toBe('epic')
+    expect(w.findComponent(PynNewIssue).props('type')).toBe('epic')
   })
 
   it('does not call an empty Epics page a search with no matches', async () => {
@@ -313,7 +319,7 @@ describe('issues', () => {
     'opens a team-only issue in a milestone (refused: %s)',
     async (refused) => {
       const { w, router, calls } = await open('/acme/game/issues/new', { refuse: refused })
-      const form = w.findComponent(PynIssueForm)
+      const form = w.findComponent(PynNewIssue)
       form.vm.$emit('submit', { title: 'Gate', body: '', internal: true, milestone: 2 })
       await flushPromises()
       expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ internal: true })
@@ -364,11 +370,64 @@ describe('issues', () => {
 
   it('opens a new issue and goes to it', async () => {
     const { w, router, calls } = await open('/acme/game/issues/new')
-    await w.find('[data-issue-form] input').setValue('Moat leaks')
-    await w.find('[data-issue-form]').trigger('submit')
+    await w.find('[data-new-issue] form input').setValue('Moat leaks')
+    await w.find('[data-new-issue] form').trigger('submit')
     await flushPromises()
     expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ title: 'Moat leaks' })
     expect(router.currentRoute.value.path).toBe('/acme/game/issues/5')
+  })
+
+  const picks = { labels: [7], assignees: ['bob'], teamAssignees: ['art'] }
+
+  it.each([false, true])(
+    'labels and assigns a new issue once it exists (labels refused: %s)',
+    async (refused) => {
+      const { w, calls } = await open('/acme/game/issues/new', { refuse: refused })
+      w.findComponent(PynNewIssue).vm.$emit('submit', { title: 'Moat', body: '', ...picks })
+      await flushPromises()
+      expect(posts(calls).map(([url]) => url)).toEqual([`${BASE}/issues`])
+      const puts = calls.filter((c) => c.method === 'PUT').map((c) => c.url)
+      expect(puts).toEqual([
+        `${BASE}/issues/5/labels/7`,
+        `${BASE}/issues/5/assignees/bob`,
+        `${BASE}/issues/5/team-assignees/art`,
+      ])
+      const page = w.findComponent(PynIssuePage)
+      expect(!!page.props('labelsError')).toBe(refused)
+      expect(page.props('assigneesError')).toBeUndefined()
+    },
+  )
+
+  it('stays for the next issue with "Create more", keeping the picks', async () => {
+    const { w, router } = await open('/acme/game/issues/new')
+    const form = w.findComponent(PynNewIssue)
+    await form.find('input').setValue('Moat leaks')
+    form.vm.$emit('update:pickedLabels', [7])
+    form.vm.$emit('submit', { title: 'Moat leaks', body: '', labels: [7], createMore: true })
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/acme/game/issues/new')
+    expect(form.props('title')).toBe('')
+    expect(form.props('pickedLabels')).toEqual([7])
+    expect(w.find('a[href="/acme/game/issues/5"]').exists()).toBe(true)
+  })
+
+  it('keeps the draft when the issue cannot be opened', async () => {
+    const { w, router } = await open('/acme/game/issues/new', { refuseCreate: true })
+    const form = w.findComponent(PynNewIssue)
+    await form.find('input').setValue('Moat leaks')
+    await form.find('form').trigger('submit')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/acme/game/issues/new')
+    expect(form.props('title')).toBe('Moat leaks')
+    expect(form.props('error')).toBeTruthy()
+  })
+
+  it('offers labels and assignees to those who may triage only', async () => {
+    const { w, calls } = await open('/acme/game/issues/new', { permissions: ['read'] })
+    const form = w.findComponent(PynNewIssue)
+    expect(form.props('canLabel')).toBe(false)
+    expect(form.props('canAssign')).toBe(false)
+    expect(calls.map((c) => c.url)).not.toContain(`${BASE}/labels`)
   })
 
   it('merges comments and events by time, naming the label of an event', () => {

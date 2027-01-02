@@ -1,3 +1,4 @@
+import type { SprintEnd } from '@avalon-initiative/pyn-common-ui'
 import type { Schemas } from '../api/schema'
 
 type Wire = Schemas
@@ -36,8 +37,8 @@ export interface BoardSource {
   createSprint(body: Wire['CreateSprint']): Promise<Wire['Sprint']>
   editSprint(sprint: number, body: Wire['UpdateSprint']): Promise<Wire['Sprint']>
   startSprint(sprint: number): Promise<Wire['Sprint']>
-  /** `moveTo` is a sprint number or `backlog`, taking the open issues. */
-  completeSprint(sprint: number, moveTo: string): Promise<Wire['Sprint']>
+  /** `moveTo` takes the open issues; `{ new }` creates that sprint and moves them into it, both or neither. */
+  completeSprint(sprint: number, moveTo: NonNullable<SprintEnd['moveTo']>): Promise<Wire['Sprint']>
   deleteSprint(sprint: number, moveTo?: string): Promise<void>
   addToSprint(sprint: number, repo: string, issue: number): Promise<Wire['BoardItem']>
   removeFromSprint(sprint: number, repo: string, issue: number): Promise<void>

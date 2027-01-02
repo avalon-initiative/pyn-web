@@ -388,6 +388,19 @@ describe('organization boards', () => {
     ])
   })
 
+  it('completes into a new sprint with one request', async () => {
+    const { w, calls } = await open('/acme/-/boards/1?layout=board&sprint=1', { sprinting: true })
+    const page = w.findComponent(PynBoard)
+    expect(page.props('completeIntoNew')).toBe(true)
+    const draft = { title: 'Sprint 9', startsOn: '2026-11-01', endsOn: '2026-11-14' }
+    page.vm.$emit('completeSprint', { number: 1, moveTo: { new: draft } })
+    await flushPromises()
+    const posted = calls.filter((c) => c.method === 'POST').map((c) => c.url)
+    expect(posted).toEqual([
+      `${BOARDS}/1/sprints/1/complete?move_to=new&title=Sprint%209&starts_on=2026-11-01&ends_on=2026-11-14`,
+    ])
+  })
+
   it('creates, completes and deletes sprints', async () => {
     const { w, calls } = await open('/acme/-/boards/1?layout=board&sprint=current', {
       role: 'owner',

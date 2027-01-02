@@ -40,9 +40,10 @@ issue's page or when opening it, beside the repository's milestones, and the iss
 
 ## Opening and discussing
 
-**New issue** asks for a title, a type and a description (Markdown). On a public repository anyone signed in may open
-one and comment, unless the repository limits that to people with a role or turns it off; the server says so when it
-refuses.
+**New issue** asks for a title and a description (Markdown, with a preview), and a type from the side column. People who
+can check in can also set assignees, labels and a milestone there. **Create more** keeps you on the page for the next
+issue with the same choices, and Ctrl+Enter creates. On a public repository anyone signed in may open an issue and
+comment, unless the repository limits that to people with a role or turns it off; the server says so when it refuses.
 
 On the issue page its author and people who can check in may edit the title and description, close it as completed or
 not planned or a duplicate, and reopen it. You can edit your own comments, and people who can check in delete any. People who can check in also set labels and assignees;

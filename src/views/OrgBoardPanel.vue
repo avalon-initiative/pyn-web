@@ -236,6 +236,7 @@ void listTeams(props.org)
       :delete-error="errors.delete.value || undefined"
       :sprint="state.sprint.value"
       :sprints="state.sprints.value"
+      complete-into-new
       :sprints-error="state.sprintsError.value || undefined"
       :sprint-busy="state.sprintBusy.value"
       :sprint-create-error="errors.sprintCreate.value || undefined"
@@ -281,6 +282,7 @@ void listTeams(props.org)
         :view="state.sprint.value"
         :sprints="state.sprints.value"
         :can-manage="canManage"
+        complete-into-new
         :error="state.sprintsError.value || undefined"
         :busy="state.sprintBusy.value"
         :create-error="errors.sprintCreate.value || undefined"

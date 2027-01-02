@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import {
-  PynIssueForm,
+  PynNewIssue,
   PynIssueList,
   PynIssuePage,
   PynMilestoneHeader,
@@ -210,7 +210,7 @@ describe('milestones', () => {
     const link = w.findAll('a').find((a) => a.attributes('href')?.includes('issues/new'))!
     await router.push(link.attributes('href')!)
     await flushPromises()
-    expect(w.findComponent(PynIssueForm).props('milestone')).toBe(1)
+    expect(w.findComponent(PynNewIssue).props('milestone')).toBe(1)
   })
 
   it("shows a milestone's progress and only its issues", async () => {
@@ -379,7 +379,7 @@ describe('organization milestones', () => {
 
   it('opens an issue in an organization milestone', async () => {
     const { w, calls } = await openOrg('/acme/game/issues/new')
-    const form = w.findComponent(PynIssueForm)
+    const form = w.findComponent(PynNewIssue)
     form.vm.$emit('submit', {
       title: 'Moat',
       body: '',
