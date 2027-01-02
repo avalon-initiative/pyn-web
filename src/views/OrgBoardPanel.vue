@@ -57,6 +57,7 @@ const list = useBoardRows({
   org: props.org,
   board: () => board.value,
   sprints: () => state.sprints.value,
+  refreshSprints: state.refreshSprints,
   active: () => view.value.layout !== 'board',
   query: () => ({ ...query(), sprint: sprintQuery(state.sprint.value) }),
   editable: () => !frozen.value,
@@ -283,6 +284,7 @@ void listTeams(props.org)
           <BoardIssuePanel v-if="opened" :key="openId!" v-bind="opened" />
         </PynDrawer>
       </template>
+      <PynViewError v-if="list.moreError.value">{{ list.moreError.value }}</PynViewError>
       <PynBoardStatuses
         :open="!!canManage && managing"
         :statuses="shown.statuses"

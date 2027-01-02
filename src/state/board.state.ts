@@ -425,6 +425,7 @@ export function useBoard(
     sprint: filter,
     sprints: sprints.list,
     sprintsError: sprints.error,
+    refreshSprints: sprints.refresh,
     sprintBusy,
     errors: {
       addToSprint: joining.error,

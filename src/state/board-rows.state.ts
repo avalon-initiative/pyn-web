@@ -53,6 +53,8 @@ export function useBoardRows(opts: {
   org: string
   board: () => Wire['Board'] | null
   sprints: () => Sprint[] | undefined
+  /** Rereads the sprints, whose totals an edit here moves. */
+  refreshSprints: () => Promise<void>
   /** Whether the rows are shown; unshown ones are not read. */
   active: () => boolean
   query: () => { q?: string; sort?: string; sprint?: string }
@@ -66,6 +68,7 @@ export function useBoardRows(opts: {
   const loading = ref(true)
   const error = ref('')
   const loadingMore = ref(false)
+  const moreError = ref('')
   const pending = ref<Record<string, string[]>>({})
   const errors = ref<Record<string, Record<string, string>>>({})
   const labels = ref<Record<string, BoardFieldOption[]>>({})
@@ -73,12 +76,17 @@ export function useBoardRows(opts: {
   const people = ref<Record<string, BoardFieldOption[]>>({})
   const adding = useAction()
   const reader = useAction()
+  const pager = useAction()
+  const searches: Record<string, number> = {}
   let turn = 0
 
   async function load() {
     const at = ++turn
     loading.value = !items.value.length
     loadingMore.value = false
+    // The old cursor belongs to the old query.
+    after.value = null
+    moreError.value = ''
     const ok = await reader.attempt(async () => {
       const got = await source.items({ ...opts.query(), limit: PAGE })
       if (at !== turn) return
@@ -97,7 +105,8 @@ export function useBoardRows(opts: {
     if (!after.value || loadingMore.value) return
     const at = turn
     loadingMore.value = true
-    const ok = await reader.attempt(async () => {
+    moreError.value = ''
+    const ok = await pager.attempt(async () => {
       const got = await source.items({ ...opts.query(), limit: PAGE, after: after.value! })
       if (at !== turn) return
       const held = new Set(items.value.map(rowId))
@@ -106,7 +115,7 @@ export function useBoardRows(opts: {
       after.value = got.next_after
     })
     if (at !== turn) return
-    error.value = ok ? '' : reader.error.value
+    moreError.value = ok ? '' : pager.error.value
     loadingMore.value = false
   }
 
@@ -264,6 +273,7 @@ export function useBoardRows(opts: {
           await source.removeFromSprint(item.sprint, item.name, n)
           replace(id, { sprint: null })
         }
+        await opts.refreshSprints()
       } else if (field === 'type') {
         replace(id, { issue: await issues.updateIssue(r, n, { type: one }) })
       } else if (field === 'label') {
@@ -313,7 +323,12 @@ export function useBoardRows(opts: {
     )
 
   async function searchPeople(id: string, item: Item, q: string) {
-    const got = await issues.listAssignees(repo(item), q)
+    const at = (searches[id] = (searches[id] ?? 0) + 1)
+    // Only the latest search of a row counts, its failure included.
+    const got = await issues.listAssignees(repo(item), q).catch((e) => {
+      if (searches[id] === at) throw e
+    })
+    if (searches[id] !== at || !got) return
     people.value = {
       ...people.value,
       [id]: [...got.assignees.map((a) => userOption(a.user)), ...(got.teams ?? []).map(teamOption)],
@@ -373,6 +388,7 @@ export function useBoardRows(opts: {
     error,
     hasMore: computed(() => after.value !== null),
     loadingMore,
+    moreError,
     adding: adding.busy,
     addError: adding.error,
     load,

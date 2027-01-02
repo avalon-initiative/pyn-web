@@ -191,6 +191,97 @@ describe('board page', () => {
   })
 })
 
+describe('board page loading', () => {
+  type Reply = Response | Promise<Response>
+  const page = (next: string | null, ...numbers: number[]) =>
+    json({ items: numbers.map((n) => item(n, null)), next_after: next, total: 9, counts: [] })
+  const held = () => {
+    let release!: (r: Response) => void
+    return { reply: new Promise<Response>((r) => (release = r)), release }
+  }
+
+  // The usual server, with some replies swapped.
+  async function openWith(swap: (path: string, query: URLSearchParams) => Reply | undefined) {
+    const calls = stubServer()
+    const usual = globalThis.fetch
+    stubFetch((url: string, init?: RequestInit) => {
+      const [path, search = ''] = url.split('?') as [string, string?]
+      return swap(path, new URLSearchParams(search)) ?? usual(url, init)
+    })
+    const { w } = await mountApp('/acme/-/boards/1')
+    await flushPromises()
+    return { w, calls, table: w.findComponent(PynBoardTable) }
+  }
+
+  it('reads no further page with an old cursor while the rows load', async () => {
+    const next = held()
+    const asked: URLSearchParams[] = []
+    const { w, table } = await openWith((path, query) => {
+      if (path !== `${BOARD}/items`) return
+      asked.push(query)
+      return query.get('sort') ? next.reply : page('c1', 1)
+    })
+    await w.vm.$router.replace({ query: { sort: '-title' } })
+    await flushPromises()
+    table.vm.$emit('loadMore')
+    await flushPromises()
+    expect(asked.map((q) => q.get('after'))).toEqual([null, null])
+    expect(table.props('hasMore')).toBe(false)
+    next.release(page('c2', 2))
+    await flushPromises()
+    expect(table.props('hasMore')).toBe(true)
+  })
+
+  it('keeps the rows when a further page fails, and reads it again on request', async () => {
+    let failing = true
+    const { w, table } = await openWith((path, query) => {
+      if (path !== `${BOARD}/items`) return
+      if (!query.get('after')) return page('c1', 1)
+      return failing ? refuse(500, 'internal', 'page lost') : page(null, 2)
+    })
+    table.vm.$emit('loadMore')
+    await flushPromises()
+    expect(table.props('error')).toBeUndefined()
+    expect(table.props('hasMore')).toBe(true)
+    expect(w.text()).toContain('page lost')
+    failing = false
+    table.vm.$emit('loadMore')
+    await flushPromises()
+    expect(table.props('rows').map((r) => r.id)).toEqual(['game#1', 'game#2'])
+    expect(w.text()).not.toContain('page lost')
+  })
+
+  it('keeps the latest assignee search when an earlier one answers last', async () => {
+    const first = held()
+    const found = (user: string) => json({ assignees: [{ user }], teams: [] })
+    const { table } = await openWith((path, query) => {
+      if (path !== '/v1/repos/acme/game/assignees') return
+      return query.get('q') === 'a' ? first.reply : found('abe')
+    })
+    const cell = { id: 'game#1', field: 'assignee' }
+    table.vm.$emit('searchOptions', { ...cell, query: 'a' })
+    table.vm.$emit('searchOptions', { ...cell, query: 'ab' })
+    await flushPromises()
+    first.release(found('ann'))
+    await flushPromises()
+    expect(table.props('rows')[0]?.options?.assignee?.map((o) => o.value)).toEqual(['abe'])
+  })
+
+  it('rereads the sprints after a sprint is changed in the table', async () => {
+    let reads = 0
+    const { table } = await openWith((path) => {
+      if (path === `${BOARD}/sprints`) {
+        reads++
+        return json({ sprints: [] })
+      }
+      if (path === `${BOARD}/sprints/2/items/game/1`) return json({ ...item(1, null), sprint: 2 })
+    })
+    table.vm.$emit('edit', { id: 'game#1', field: 'sprint', value: '2' })
+    await flushPromises()
+    expect(reads).toBe(2)
+  })
+})
+
 describe('board view', () => {
   const named = (q: string) => [...hiddenStatuses(q, statuses)]
 
