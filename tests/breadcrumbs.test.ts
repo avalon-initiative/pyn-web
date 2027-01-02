@@ -60,6 +60,8 @@ const table: [string, string, ...(string | undefined)[]][] = [
   ['/alice/-/usage', 'owner-usage', 'Home', 'alice', 'Usage'],
   ['/acme/-/members', 'org-members', 'Home', 'acme', 'People'],
   ['/acme/-/teams', 'org-teams', 'Home', 'acme', 'Teams'],
+  ['/acme/-/directory', 'org-directory', 'Home', 'acme', 'Directory'],
+  ['/acme/-/directory/teams/art', 'org-directory-team', 'Home', 'acme', 'Directory', 'art'],
   ['/acme/-/teams/art', 'org-team', 'Home', 'acme', 'Teams', 'art'],
   ['/acme/-/audit', 'org-audit', 'Home', 'acme', 'Audit log'],
   ['/acme/-/settings', 'org-settings', 'Home', 'acme', 'Settings'],

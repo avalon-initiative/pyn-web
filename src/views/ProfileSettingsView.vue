@@ -8,6 +8,7 @@ import { removeAvatar, saveProfile, uploadAvatar } from '../api/profile'
 import type { Profile } from '../api/profile'
 import { useAction } from '../state/action.state'
 import { ownProfile } from '../state/own-profile.state'
+import ContactSettingsPanel from './ContactSettingsPanel.vue'
 import { applyPreferences, ensurePreferences, preferences } from '../state/preferences.state'
 import { sessionKey } from '../state/context.state'
 
@@ -66,6 +67,7 @@ async function changeAvatar(change: () => Promise<Profile>) {
       @avatar="(file: File) => changeAvatar(() => uploadAvatar(file))"
       @remove-avatar="changeAvatar(removeAvatar)"
     />
+    <ContactSettingsPanel />
     <PynCommentOrder
       v-if="preferences"
       :order="preferences.comment_order"

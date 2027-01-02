@@ -1102,6 +1102,24 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/me/contact': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get your contact details */
+    get: operations['get_contact']
+    /** Replace your contact details */
+    put: operations['put_contact']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/me/emails': {
     parameters: {
       query?: never
@@ -2014,6 +2032,74 @@ export interface paths {
      * @description Its name, what it closes issues as, or both. No issue is closed or reopened.
      */
     patch: operations['update_board_status']
+    trace?: never
+  }
+  '/v1/orgs/{org}/directory/people': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Search the people of an organization */
+    get: operations['people']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/directory/people/{user}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get a person's contact card */
+    get: operations['card']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/directory/teams': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Search the teams of an organization */
+    get: operations['teams']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/directory/teams/{team}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get a team's directory page */
+    get: operations['team']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
     trace?: never
   }
   '/v1/orgs/{org}/invitations': {
@@ -5926,6 +6012,15 @@ export interface components {
     CompareChangeKind: 'added' | 'modified' | 'deleted'
     /** @enum {string} */
     CompareStatus: 'identical' | 'ahead' | 'behind' | 'diverged'
+    /** @description How to reach a person, set by the person; empty until then. Shown only to members of their organizations. */
+    ContactDetails: {
+      /** @description A chat handle, at most 64 characters. */
+      chat?: string | null
+      /** @description An address the person chose to share, never their sign-in email unless they typed it. */
+      email?: string | null
+      /** @description At most 32 characters. */
+      phone?: string | null
+    }
     CreateAnnouncementRequest: {
       /**
        * @description Markdown, at most 65536 bytes without control characters other than newline and tab; blank or left out for
@@ -6301,6 +6396,45 @@ export interface components {
      * @enum {string}
      */
     DiffSide: 'left' | 'right'
+    DirectoryCard: {
+      contact: components['schemas']['ContactDetails']
+      identity: components['schemas']['PublicIdentity']
+      /** @description Ordered by slug. */
+      teams: components['schemas']['DirectoryCardTeam'][]
+    }
+    DirectoryCardTeam: {
+      lead: boolean
+      name: string
+      slug: string
+    }
+    DirectoryPeoplePage: {
+      next_after?: string | null
+      people: components['schemas']['PublicIdentity'][]
+    }
+    DirectoryTeam: {
+      description: string
+      /** @description Leads first, then by user name. */
+      members: components['schemas']['DirectoryTeamMember'][]
+      name: string
+      slug: string
+    }
+    DirectoryTeamEntry: {
+      description: string
+      /** @description Ordered by user name. */
+      leads: components['schemas']['PublicIdentity'][]
+      /** Format: int64 */
+      member_count: number
+      name: string
+      slug: string
+    }
+    DirectoryTeamMember: {
+      identity: components['schemas']['PublicIdentity']
+      lead: boolean
+    }
+    DirectoryTeamPage: {
+      next_after?: string | null
+      teams: components['schemas']['DirectoryTeamEntry'][]
+    }
     DisableAccountRequest: {
       /** @description Shown to administrators; not to the account holder. */
       reason?: string | null
@@ -13542,6 +13676,92 @@ export interface operations {
       }
     }
   }
+  get_contact: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ContactDetails']
+        }
+      }
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description a token without the account grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  put_contact: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ContactDetails']
+      }
+    }
+    responses: {
+      /** @description the stored details */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ContactDetails']
+        }
+      }
+      /** @description invalid_request: a field is too long, has control characters, or the email is not an address */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description a token without the account grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   list_emails: {
     parameters: {
       query?: never
@@ -16468,6 +16688,205 @@ export interface operations {
       }
       /** @description too_many_attempts: the account's hourly limit */
       429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  people: {
+    parameters: {
+      query?: {
+        /** @description part of a user name or display name, at most 64 characters */
+        q?: string
+        /** @description the previous page's `next_after` */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description active members by user name */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['DirectoryPeoplePage']
+        }
+      }
+      /** @description invalid_request: `q` is too long */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description a token without the organization grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found: no such organization, or the caller is not a member */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  card: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description a member's user name */
+        user: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['DirectoryCard']
+        }
+      }
+      /** @description a token without the organization grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found (also for a caller who is not a member) or user_not_found: not an active member */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  teams: {
+    parameters: {
+      query?: {
+        /** @description part of a team's name, slug or description, at most 64 characters */
+        q?: string
+        /** @description the previous page's `next_after` */
+        after?: string
+        /** @description page size, default 50, max 200 */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description teams by slug */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['DirectoryTeamPage']
+        }
+      }
+      /** @description invalid_request: `q` is too long */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description a token without the organization grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found: no such organization, or the caller is not a member */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  team: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the team's slug */
+        team: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description leads first, then members, each by user name */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['DirectoryTeam']
+        }
+      }
+      /** @description a token without the organization grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found (also for a caller who is not a member) or team_not_found */
+      404: {
         headers: {
           [name: string]: unknown
         }
