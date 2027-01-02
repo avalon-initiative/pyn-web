@@ -3,6 +3,7 @@ import {
   PynIssueForm,
   PynIssueList,
   PynIssuePage,
+  PynMyWorkList,
   PynContextSidebar,
 } from '@avalon-initiative/pyn-common-ui'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -54,6 +55,13 @@ function stubServer({
     if (path === '/v1/setup') return json({ initialised: true })
     if (path === '/v1/me') return json({ user: 'bob', admin: false })
     if (path === '/v1/server') return json({ version: '0', revision: 'x' })
+    if (path === '/v1/me/pulls') return json({ pulls: [], total: 0, next_after: null })
+    if (path === '/v1/me/issues') {
+      const team = new URLSearchParams(search).has('relation')
+      const title = team ? 'Team banner' : issue.title
+      const mine = { owner: 'acme', name: 'game', issue: { ...issue, title } }
+      return json({ issues: [mine], total: 1, next_after: null })
+    }
     if (path === BASE) return json({ ...repoInfo, owner: 'acme', name: 'game', visibility })
     if (path === `${BASE}/me`) return json({ permissions })
     const missing = json({ code: 'not_found', message: 'x' }, 404)
@@ -83,6 +91,15 @@ function stubServer({
       return json({ code: 'conflict', message: 'refused' }, 409)
     if (path === `${BASE}/issues/4` || path === `${BASE}/issues/5`)
       return json({ ...issue, internal })
+    if (path === `${BASE}/assignees`) {
+      const q = new URLSearchParams(search).get('q')
+      return json({
+        assignees: [who(q ? 'carol' : 'alice')],
+        teams: [{ slug: 'art', name: 'Art' }],
+        next_after: null,
+      })
+    }
+    if (path === `${BASE}/issues/4/team-assignees/art`) return json(issue)
     if (path === `${BASE}/issues/4/assignees/bob`) return json(issue)
     if (path === `${BASE}/issues/4/close`) return json({ ...issue, state: 'closed' })
     if (path.endsWith('/comments') && method === 'POST') {
@@ -193,6 +210,34 @@ describe('issues', () => {
     w.findComponent(PynIssuePage).vm.$emit(event, payload)
     await flushPromises()
     expect(counts()).toBe(before + 1)
+  })
+
+  it('offers the teams and people the server finds, and assigns a team', async () => {
+    const { w, calls } = await open('/acme/game/issues/4')
+    const page = w.findComponent(PynIssuePage)
+    expect(page.props('teamCandidates')).toMatchObject([{ slug: 'art', name: 'Art' }])
+    expect(page.props('assigneeCandidates')).toEqual([who('bob'), who('alice')])
+    page.vm.$emit('searchAssignees', 'car')
+    await flushPromises()
+    expect(page.props('assigneeCandidates')).toEqual([who('carol')])
+    page.vm.$emit('assignTeam', 'art')
+    page.vm.$emit('unassignTeam', 'art')
+    await flushPromises()
+    const sent = calls.filter((c) => c.url === `${BASE}/issues/4/team-assignees/art`)
+    expect(sent.map((c) => c.method)).toContain('PUT')
+  })
+
+  it('does not ask who can be assigned without the right to assign', async () => {
+    const { calls } = await open('/acme/game/issues/4', { permissions: ['read'] })
+    expect(calls.map((c) => c.url)).not.toContain(`${BASE}/assignees`)
+  })
+
+  it('lists the issues of your teams apart from your own', async () => {
+    const { w, calls } = await open('/_/issues')
+    const list = w.findComponent(PynMyWorkList)
+    expect(list.props('teamItems')).toMatchObject([{ issue: { title: 'Team banner' } }])
+    expect(list.props('items')).toMatchObject([{ issue: { title: 'Drawbridge is grey' } }])
+    expect(calls.map((c) => c.url)).toContain('/v1/me/issues?relation=team_assigned&state=open')
   })
 
   it('posts the typed comment before closing', async () => {

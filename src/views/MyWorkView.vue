@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { PynMyWorkList, PynViewHeader, PynViewSummary } from '@avalon-initiative/pyn-common-ui'
 import type { MyIssueItem, MyPullItem } from '@avalon-initiative/pyn-common-ui'
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useT } from '../state/i18n.state'
 import {
   myIssuesPage,
   myIssueTotal,
   myPullsPage,
   myPullTotal,
+  myTeamIssuesPage,
   myWorkSupported,
 } from '../state/my-work.state'
 import { usePagedList } from '../state/paged.state'
@@ -21,7 +22,17 @@ const list = usePagedList<MyIssueItem | MyPullItem>((after) => page({ after }))
 const total = computed(() => (props.kind === 'issues' ? myIssueTotal.value : myPullTotal.value))
 const title = computed(() => (props.kind === 'issues' ? t('appNav.myIssues') : t('appNav.myPulls')))
 
-onMounted(list.load)
+const teamTotal = ref(0)
+const teamList = usePagedList<MyIssueItem>(async (after) => {
+  const found = await myTeamIssuesPage({ after })
+  teamTotal.value = found.total
+  return found
+})
+
+onMounted(() => {
+  void list.load()
+  if (props.kind === 'issues') void teamList.load()
+})
 </script>
 
 <template>
@@ -40,6 +51,13 @@ onMounted(list.load)
       :error="list.error.value || undefined"
       @more="list.more"
       @retry="list.load"
+      :team-items="teamList.items.value"
+      :team-total="teamTotal"
+      :team-has-more="!!teamList.next.value"
+      :team-busy="teamList.busy.value"
+      :team-error="teamList.error.value || undefined"
+      @more-teams="teamList.more"
+      @retry-teams="teamList.load"
     />
   </template>
 </template>
