@@ -104,7 +104,18 @@ export function orgBoard(org: string, number: number): BoardSource {
     completeSprint: (s, moveTo) =>
       call(
         api.POST('/v1/orgs/{org}/boards/{number}/sprints/{sprint}/complete', {
-          params: { path: { ...path, sprint: s }, query: { move_to: moveTo } },
+          params: {
+            path: { ...path, sprint: s },
+            query:
+              typeof moveTo === 'object'
+                ? {
+                    move_to: 'new',
+                    title: moveTo.new.title,
+                    starts_on: moveTo.new.startsOn,
+                    ends_on: moveTo.new.endsOn,
+                  }
+                : { move_to: String(moveTo) },
+          },
         }),
       ),
     deleteSprint: (s, moveTo) =>

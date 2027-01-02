@@ -7,6 +7,9 @@
   "newEpic": "New epic",
   "discard": "Discard what you have written and not sent?",
   "milestoneNotSet": "The issue was opened, but its milestone was not set: {error}",
+  "labelsNotSet": "The issue was opened, but its labels were not all set: {error}",
+  "assigneesNotSet": "The issue was opened, but it was not assigned as chosen: {error}",
+  "created": "Issue #{number} was opened.",
   "teamOnly": "Team only",
   "signInToComment": "Sign in to comment."
 }

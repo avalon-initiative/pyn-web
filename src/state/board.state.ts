@@ -429,14 +429,16 @@ export function useBoard(
   // Each rereads at once, before the filter's watcher would.
   const completeSprint = ({ number, moveTo }: SprintEnd) =>
     write(sprintWrites.complete, async () => {
-      sprints.upsert(await source.completeSprint(number, String(moveTo ?? 'backlog')))
+      sprints.upsert(await source.completeSprint(number, moveTo ?? 'backlog'))
       await reread()
       await sprints.refresh()
     })
 
   const deleteSprint = ({ number, moveTo }: SprintEnd) =>
     write(sprintWrites.delete, async () => {
-      await source.deleteSprint(number, moveTo === null ? undefined : String(moveTo))
+      // A delete never offers a new sprint.
+      const to = moveTo === null || typeof moveTo === 'object' ? undefined : String(moveTo)
+      await source.deleteSprint(number, to)
       sprints.forget(number)
       await reread()
       await sprints.refresh()

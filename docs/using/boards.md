@@ -50,7 +50,8 @@ reopens it.
 
 Whoever manages a board creates a sprint (title, first and last day), starts it, completes it, edits or deletes it. One
 sprint runs on a board at a time, and only starting it by hand starts it. Completing a sprint, or deleting one that is not
-completed, asks where its open issues go: another sprint or the backlog.
+completed, asks where its open issues go: another sprint or the backlog. Completing can also create a new sprint for
+them, with a suggested name and dates; it is created and the issues moved together, or not at all.
 
 The sprint list above the columns shows all issues, the running sprint, the backlog (issues in no planned or running
 sprint) or one sprint; the choice is kept in the page's address. A card's menu puts an issue in a sprint or takes it out,

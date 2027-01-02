@@ -2120,6 +2120,7 @@ export interface paths {
     /**
      * Complete a sprint
      * @description A completed sprint cannot be started again, and keeps what it held. `move_to` is required, even with nothing open.
+     *     `move_to=new` with `title`, `starts_on` and `ends_on` plans that sprint and moves them into it, both or neither.
      */
     post: operations['complete_sprint']
     delete?: never
@@ -6339,6 +6340,10 @@ export interface components {
     CompareChangeKind: 'added' | 'modified' | 'deleted'
     /** @enum {string} */
     CompareStatus: 'identical' | 'ahead' | 'behind' | 'diverged'
+    /** @description The completed sprint, and the one created to take its open issues. */
+    CompletedSprint: components['schemas']['Sprint'] & {
+      created?: components['schemas']['Sprint'] | null
+    }
     /** @description How to reach a person, set by the person; empty until then. Shown only to members of their organizations. */
     ContactDetails: {
       /** @description A chat handle, at most 64 characters. */
@@ -17416,8 +17421,14 @@ export interface operations {
   complete_sprint: {
     parameters: {
       query: {
-        /** @description another sprint's number or `backlog`, for its open issues */
+        /** @description another sprint's number, `backlog` or `new`, for its open issues */
         move_to: string
+        /** @description the new sprint's title, 1 to 256 characters on one line; with `new` only */
+        title?: string
+        /** @description its first planned day; with `new` only */
+        starts_on?: string
+        /** @description its last planned day, not before `starts_on`; with `new` only */
+        ends_on?: string
       }
       header?: never
       path: {
@@ -17437,10 +17448,10 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['Sprint']
+          'application/json': components['schemas']['CompletedSprint']
         }
       }
-      /** @description invalid_request: no or bad move_to */
+      /** @description invalid_request: no or bad move_to, or a bad or missing title or date */
       400: {
         headers: {
           [name: string]: unknown
@@ -17467,7 +17478,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
-      /** @description sprint_not_started or sprint_completed */
+      /** @description sprint_not_started, sprint_completed or sprint_dates_overlap */
       409: {
         headers: {
           [name: string]: unknown
