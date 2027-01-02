@@ -10,6 +10,16 @@ export const listBoards = (org: string) =>
 export const createBoard = (org: string, body: Wire['CreateBoard']) =>
   call<Wire['Board']>(api.POST('/v1/orgs/{org}/boards', { params: { path: { org } }, body }))
 
+export const getBoardSettings = (org: string) =>
+  call<Wire['BoardSettings']>(
+    api.GET('/v1/orgs/{org}/board-settings', { params: { path: { org } } }),
+  )
+
+export const setBoardSettings = (org: string, body: Wire['UpdateBoardSettings']) =>
+  call<Wire['BoardSettings']>(
+    api.PUT('/v1/orgs/{org}/board-settings', { params: { path: { org } }, body }),
+  )
+
 export function orgBoard(org: string, number: number): BoardSource {
   const path = { org, number }
   const at = { params: { path } }
@@ -17,6 +27,8 @@ export function orgBoard(org: string, number: number): BoardSource {
   const status = (id: number) => ({ ...path, status: id })
   return {
     get: () => call(api.GET('/v1/orgs/{org}/boards/{number}', at)),
+    edit: (body) => call(api.PATCH('/v1/orgs/{org}/boards/{number}', { ...at, body })),
+    delete: () => call(api.DELETE('/v1/orgs/{org}/boards/{number}', at)),
     items: (query) =>
       call(api.GET('/v1/orgs/{org}/boards/{number}/items', { params: { path, query } })),
     put: (repo, n, to) =>
@@ -30,11 +42,11 @@ export function orgBoard(org: string, number: number): BoardSource {
       call(api.DELETE('/v1/orgs/{org}/boards/{number}/items/{repo}/{issue}', issue(repo, n))),
     addStatus: (name) =>
       call(api.POST('/v1/orgs/{org}/boards/{number}/statuses', { ...at, body: { name } })),
-    renameStatus: (id, name) =>
+    updateStatus: (id, body) =>
       call(
         api.PATCH('/v1/orgs/{org}/boards/{number}/statuses/{status}', {
           params: { path: status(id) },
-          body: { name },
+          body,
         }),
       ),
     reorderStatuses: (statuses) =>
