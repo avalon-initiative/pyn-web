@@ -1084,6 +1084,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/me/boards': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the boards and sprints of your organizations
+     * @description Across every organization you belong to whose boards the credential may read, each narrowed by what is sent.
+     *     With `sprint`, only the boards that have such a sprint. With `repo`, sprint counts are that repository's.
+     *     `sprints=false` leaves sprints and counts out.
+     */
+    get: operations['my_boards']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/me/commit-email': {
     parameters: {
       query?: never
@@ -1591,6 +1613,27 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/me/sprint-items': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the issues of your sprints
+     * @description The issues you can read in the sprints of the boards `/v1/me/boards` lists, by organization, board and sprint,
+     *     then newest first. A completed sprint lists what it held.
+     */
+    get: operations['my_sprint_items']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/me/two-factor': {
     parameters: {
       query?: never
@@ -1931,6 +1974,26 @@ export interface paths {
     patch: operations['update_board']
     trace?: never
   }
+  '/v1/orgs/{org}/boards/{number}/filter-values': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The values a filter key offers
+     * @description For suggestions, from only what the caller can read; none for a key there is no filter for.
+     */
+    get: operations['board_filter_values']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/orgs/{org}/boards/{number}/items': {
     parameters: {
       query?: never
@@ -1940,8 +2003,9 @@ export interface paths {
     }
     /**
      * The issues on a board
-     * @description Those the caller can read, newest issue first, with how many of them have each status. `sprint` narrows both; a
-     *     completed sprint lists what it held, on the board still or not, and `carried_over` says which were open then.
+     * @description Those the caller can read, in the board's manual order, with how many of them have each status. `q`, `status` and
+     *     `sprint` narrow them; a completed sprint lists what it held, on the board still or not, and `carried_over` says which
+     *     were open then.
      */
     get: operations['list_board_items']
     put?: never
@@ -1969,6 +2033,27 @@ export interface paths {
     post?: never
     /** Take an issue off a board */
     delete: operations['remove_board_item']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/orgs/{org}/boards/{number}/items/{repo}/{issue}/move': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Move an item in the board's order
+     * @description The issue goes behind `after`, or to the start. With `status` it also takes that status, closing or reopening as
+     *     `PUT` does. Items the caller cannot read keep their order.
+     */
+    post: operations['move_board_item']
+    delete?: never
     options?: never
     head?: never
     patch?: never
@@ -5721,8 +5806,14 @@ export interface components {
       /** Format: date-time */
       updated_at: string
     }
+    BoardFilterValues: {
+      /** @description What may follow the key's colon; quote one holding a space or comma. */
+      values: string[]
+    }
     /** @description An issue on a board. */
     BoardItem: {
+      /** @description Whether the caller may move or change it on this board. */
+      can_edit: boolean
       /** @description Only when a completed sprint is listed: whether it was open then and carried over. */
       carried_over?: boolean | null
       issue: components['schemas']['IssueSummary']
@@ -5748,10 +5839,18 @@ export interface components {
        */
       status: number | null
     }
+    BoardItemGroup: {
+      /** Format: int64 */
+      count: number
+      /** @description As a filter names it: a status, login or `@org/team`, label, repository, sprint number, milestone or type. */
+      value: string | null
+    }
     BoardItemPage: {
-      /** @description Whatever the filter: no status first, then each status in the board's order. */
+      /** @description Per status, whatever `status` asks but narrowed by `q` and `sprint`: no status first, then the board's order. */
       counts: components['schemas']['BoardItemCount'][]
-      /** @description Newest issue first. */
+      /** @description Only with `group`: the matching items per value, across every page; none first. */
+      groups?: components['schemas']['BoardItemGroup'][] | null
+      /** @description In the order asked, the board's own unless `sort` says otherwise. */
       items: components['schemas']['BoardItem'][]
       /** @description Pass as `after` to fetch the next page; null on the last page. */
       next_after: string | null
@@ -5760,6 +5859,13 @@ export interface components {
        * @description The items matching the filter that the caller can read, across every page.
        */
       total: number
+    }
+    /** @description Another item of the board. */
+    BoardItemRef: {
+      /** Format: int64 */
+      issue: number
+      /** @description One of the organization's repositories. */
+      repo: string
     }
     BoardList: {
       /** @description By number. */
@@ -7419,6 +7525,28 @@ export interface components {
     }
     /** @enum {string} */
     Mode: 'shared' | 'exclusive'
+    MoveBoardItem: {
+      after?: components['schemas']['BoardItemRef'] | null
+      /**
+       * Format: int64
+       * @description A status id, or `null` for none; omitted leaves it.
+       */
+      status?: number | null
+    }
+    /** @description A board of one of the caller's organizations, with its sprints. */
+    MyBoard: {
+      board: components['schemas']['Board']
+      /** @description The organization's name. */
+      owner: string
+      /** @description By number; those the request asked for. */
+      sprints: components['schemas']['Sprint'][]
+    }
+    MyBoardList: {
+      /** @description By organization name, then board number. */
+      boards: components['schemas']['MyBoard'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
+    }
     /** @description An issue with the repository it is in. */
     MyIssue: {
       issue: components['schemas']['IssueSummary']
@@ -7499,6 +7627,36 @@ export interface components {
        * @description The matching pull requests across every page.
        */
       total: number
+    }
+    MySprint: {
+      /** Format: int64 */
+      number: number
+      state: components['schemas']['SprintState']
+      title: string
+    }
+    /** @description An issue of a sprint, with where it is. */
+    MySprintItem: {
+      /**
+       * Format: int64
+       * @description The board's number.
+       */
+      board: number
+      board_title: string
+      /** @description Only in a completed sprint: whether it was open then and carried over. */
+      carried_over?: boolean | null
+      issue: components['schemas']['IssueSummary']
+      /** @description The repository's name. */
+      name: string
+      /** @description The organization that has the board and the repository. */
+      owner: string
+      sprint: components['schemas']['MySprint']
+      status: components['schemas']['BoardStatus'] | null
+    }
+    MySprintItemPage: {
+      /** @description By organization, board and sprint, then newest issue first. */
+      items: components['schemas']['MySprintItem'][]
+      /** @description Pass as `after` to fetch the next page; null on the last page. */
+      next_after: string | null
     }
     /** @description A status to add. */
     NewBoardStatus: {
@@ -13797,6 +13955,58 @@ export interface operations {
       }
     }
   }
+  my_boards: {
+    parameters: {
+      query?: {
+        /** @description only this organization's */
+        org?: string
+        /** @description `owner/name`: the owner's boards, counting this repository's issues */
+        repo?: string
+        /** @description a board's number, or its title in any letter case */
+        board?: string
+        /** @description `current` (the running ones), `open` (planned or running), a sprint's number, or its title in any letter case */
+        sprint?: string
+        /** @description false: every board's `sprints` is empty; default true */
+        sprints?: boolean
+        /** @description the `next_after` of the previous page */
+        after?: string
+        /** @description 1 to 100, default 30 */
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description by organization, then board number */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MyBoardList']
+        }
+      }
+      /** @description invalid_request for a bad repo or cursor */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   get_commit_email: {
     parameters: {
       query?: never
@@ -15156,6 +15366,59 @@ export interface operations {
       }
     }
   }
+  my_sprint_items: {
+    parameters: {
+      query?: {
+        /** @description only this organization's */
+        org?: string
+        /** @description `owner/name`: only this repository's issues */
+        repo?: string
+        /** @description a board's number, or its title in any letter case */
+        board?: string
+        /** @description `current`, `open` (planned or running), a sprint's number or title; every sprint if omitted */
+        sprint?: string
+        /** @description only issues assigned to this account */
+        assignee?: string
+        /** @description open or closed; both if omitted */
+        state?: string
+        /** @description the `next_after` of the previous page */
+        after?: string
+        /** @description 1 to 100, default 30 */
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MySprintItemPage']
+        }
+      }
+      /** @description invalid_request for a bad repo, state or cursor */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   two_factor_status: {
     parameters: {
       query?: never
@@ -16450,6 +16713,42 @@ export interface operations {
       }
     }
   }
+  board_filter_values: {
+    parameters: {
+      query: {
+        /** @description a filter key, such as `label` */
+        key: string
+      }
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BoardFilterValues']
+        }
+      }
+      /** @description org_not_found or board_not_found (also for a caller who is not a member) */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
   list_board_items: {
     parameters: {
       query?: {
@@ -16457,6 +16756,12 @@ export interface operations {
         status?: string
         /** @description a sprint number, `current` (the running one) or `none` (in no planned or running sprint) */
         sprint?: string
+        /** @description a filter: `key:value` tokens, `-` excludes, commas mean any of, quotes hold spaces; other words match title, body or issue number. Keys: status, label, assignee, repo, sprint, milestone, type, is, no, has */
+        q?: string
+        /** @description manual (default), number, title, status, type, repo, sprint, milestone, assignee, created or updated; `-` in front for descending */
+        sort?: string
+        /** @description status, assignee, label, repo, sprint, milestone or type: adds `groups` */
+        group?: string
         /** @description the `next_after` of the previous page */
         after?: string
         /** @description 1 to 100, default 30 */
@@ -16481,7 +16786,7 @@ export interface operations {
           'application/json': components['schemas']['BoardItemPage']
         }
       }
-      /** @description invalid_request for a bad status, sprint or cursor */
+      /** @description invalid_request for a bad status, sprint, sort, group or cursor, or a filter too long */
       400: {
         headers: {
           [name: string]: unknown
@@ -16595,6 +16900,74 @@ export interface operations {
         }
       }
       /** @description org_not_found, board_not_found, repo_not_found or issue_not_found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description too_many_attempts: the account's hourly limit */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+    }
+  }
+  move_board_item: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description the organization's name */
+        org: string
+        /** @description the board's number */
+        number: number
+        /** @description one of the organization's repositories */
+        repo: string
+        /** @description the issue's number there */
+        issue: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MoveBoardItem']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BoardItem']
+        }
+      }
+      /** @description invalid_request: the issue or `after` is not on the board */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description forbidden: needs the checkin permission in the repository and the issues grant */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description org_not_found, board_not_found, board_status_not_found, repo_not_found or issue_not_found */
       404: {
         headers: {
           [name: string]: unknown

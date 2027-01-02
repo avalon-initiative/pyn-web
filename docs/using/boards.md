@@ -20,9 +20,19 @@ owners create any board; a team's lead creates boards for that team.
 
 Whoever manages a board changes its title and description, or deletes it, under **Edit Board**.
 
+## Layouts and filtering
+
+A board opens as a table, one row per issue. **View** switches to the board or roadmap layout and sets grouping, sorting
+and the shown fields; column headers do the same and drag into order. The filter bar takes `key:value` words, `-` to
+exclude and free text; `@current`, `@next` and `@previous` name sprints and `@me` is you. Layout and filter are kept in
+the page's address, so it can be shared and reloaded.
+
+Cells and titles are edited in the table, and a title opens the issue in a side panel. The row at the bottom adds an
+existing issue, written `repository#12`. The roadmap places each issue on its sprint's dates.
+
 ## Issues on a board
 
-A board shows a column per status, after **No status**. **Add Issue** takes an issue of one of the organization's
+The board layout shows a column per status, after **No status**; a status the filter rules out has no column. **Add Issue** takes an issue of one of the organization's
 repositories, written `repository#12`. Drag a card to another column, or move or remove it from the card's menu.
 Changing what is on a board needs check-in access to the issue's repository; the server's refusal is shown on the page.
 
