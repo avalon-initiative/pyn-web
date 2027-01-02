@@ -52,15 +52,36 @@ const art = (role: string) => ({
 type Call = { url: string; method: string; body: unknown }
 
 /** An organization `acme` with one board holding issue 1 in no status and issue 2 in "Doing". */
-function stubServer({ role = 'member', teamRole = 'member', refused = false } = {}) {
+const sprint = (number: number, state: string) => ({
+  number,
+  title: `Sprint ${number}`,
+  starts_on: '2026-10-05',
+  ends_on: '2026-10-18',
+  state,
+  started_at: null,
+  completed_at: null,
+  created_at: '2026-10-01T09:00:00Z',
+  updated_at: '2026-10-01T09:00:00Z',
+  issues: { open: 0, closed: 0, hidden: null },
+})
+
+// Without `sprinting` the server has no sprint routes.
+function stubServer({
+  role = 'member',
+  teamRole = 'member',
+  refused = false,
+  sprinting = false,
+} = {}) {
   const calls: Call[] = []
-  let items = [issue(1, null), issue(2, 5)]
+  let items = [issue(1, null), issue(2, 5)].map((i) => ({ ...i, sprint: null as number | null }))
+  let sprints = [sprint(1, 'running'), sprint(2, 'planned')]
+  if (sprinting) items[1]!.sprint = 1
   let statuses: { id: number; name: string; closes_as?: string | null }[] = board.statuses
   let settings = { move_changes_state: true, reopen_restores_status: true }
-  const counts = () =>
+  const counts = (listed = items) =>
     [null, ...statuses.map((s) => s.id)].map((status) => ({
       status,
-      count: items.filter((i) => i.status === status).length,
+      count: listed.filter((i) => i.status === status).length,
     }))
   stubFetch((url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
@@ -94,8 +115,35 @@ function stubServer({ role = 'member', teamRole = 'member', refused = false } = 
     if (path === `${BOARDS}/1`) return json({ ...board, statuses, can_manage: role === 'owner' })
     if (path === `${BOARDS}/1/items`) {
       const wanted = query.get('status')
-      const held = items.filter((i) => wanted === null || String(i.status ?? 'none') === wanted)
-      return json({ items: held, next_after: null, total: held.length, counts: counts() })
+      const within = query.get('sprint')
+      const number = within === 'current' ? 1 : Number(within)
+      const listed = items.filter(
+        (i) => within === null || (within === 'none' ? i.sprint === null : i.sprint === number),
+      )
+      const held = listed.filter((i) => wanted === null || String(i.status ?? 'none') === wanted)
+      return json({ items: held, next_after: null, total: held.length, counts: counts(listed) })
+    }
+    if (sprinting && path.startsWith(`${BOARDS}/1/sprints`)) {
+      const [, , , , , , , n, action, , of] = path.split('/')
+      const number = Number(n)
+      if (action === 'items') {
+        const held = items.find((i) => i.issue.number === Number(of))!
+        held.sprint = method === 'PUT' ? number : null
+        return method === 'PUT' ? json(held) : reply(204)
+      }
+      if (action === 'complete') {
+        sprints = sprints.map((x) => (x.number === number ? { ...x, state: 'completed' } : x))
+        return json(sprint(number, 'completed'))
+      }
+      if (method === 'DELETE') {
+        sprints = sprints.filter((x) => x.number !== number)
+        return reply(204)
+      }
+      if (method === 'POST' && !n) {
+        sprints = [...sprints, { ...sprint(3, 'planned'), ...body }]
+        return json(sprints.at(-1))
+      }
+      return json({ sprints })
     }
     if (path.startsWith(`${BOARDS}/1/items/game/`)) {
       if (refused) return refuse(403, 'forbidden', 'no check-in there')
@@ -104,8 +152,8 @@ function stubServer({ role = 'member', teamRole = 'member', refused = false } = 
       if (method === 'DELETE') return reply(204)
       const put = issue(number, body.status)
       if (statuses.find((s) => s.id === body.status)?.closes_as) put.issue.state = 'closed'
-      items.push(put)
-      return json(put)
+      items.push({ ...put, sprint: null })
+      return json({ ...put, sprint: null })
     }
     if (path === `${BOARDS}/1/statuses/5` && method === 'DELETE') {
       statuses = statuses.filter((s) => s.id !== 5)
@@ -247,5 +295,79 @@ describe('organization boards', () => {
     await flushPromises()
     expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ move_changes_state: false })
     expect(page.props('settings')).toEqual({ moveChangesState: false, reopenRestoresStatus: true })
+  })
+
+  it('shows no sprints on a server without them', async () => {
+    const { w, calls } = await open('/acme/-/boards/1?sprint=current')
+    const page = w.findComponent(PynBoard)
+    expect(page.props('sprints')).toBeUndefined()
+    expect(calls.some((c) => c.url.includes('sprint='))).toBe(false)
+    expect(shown(page.props('columns'))[1]).toEqual([5, 1, [2]])
+  })
+
+  it('reads the sprint the address names and keeps the choice there', async () => {
+    const { w, calls } = await open('/acme/-/boards/1?sprint=backlog', { sprinting: true })
+    const page = w.findComponent(PynBoard)
+    expect(page.props('sprint')).toBe('backlog')
+    expect(shown(page.props('columns'))).toEqual([
+      [null, 1, [1]],
+      [5, 0, []],
+      [6, 0, []],
+    ])
+    page.vm.$emit('update:sprint', 1)
+    await flushPromises()
+    expect(w.vm.$route.query.sprint).toBe('1')
+    expect(shown(page.props('columns'))).toEqual([
+      [null, 0, []],
+      [5, 1, [2]],
+      [6, 0, []],
+    ])
+    expect(calls.filter((c) => c.url.includes('/items?')).at(-1)?.url).toContain('sprint=1')
+  })
+
+  it('moves issues between sprints and adds a new one to a sprint', async () => {
+    const { w, calls } = await open('/acme/-/boards/1?sprint=1', { sprinting: true })
+    const page = w.findComponent(PynBoard)
+    page.vm.$emit('removeFromSprint', { owner: 'acme', name: 'game', number: 2, sprint: 1 })
+    await flushPromises()
+    expect(shown(page.props('columns'))[1]).toEqual([5, 0, []])
+    page.vm.$emit('add', { owner: 'acme', name: 'game', number: 3, status: 5, sprint: 1 })
+    await flushPromises()
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.url)).toEqual([
+      `${BOARDS}/1/items/game/3`,
+      `${BOARDS}/1/sprints/1/items/game/3`,
+    ])
+    expect(shown(page.props('columns'))[1]?.[2]).toEqual([3])
+    expect(page.props('busy')).toBe(false)
+  })
+
+  it('creates, completes and deletes sprints', async () => {
+    const { w, calls } = await open('/acme/-/boards/1?sprint=current', {
+      role: 'owner',
+      sprinting: true,
+    })
+    const page = w.findComponent(PynBoard)
+    page.vm.$emit('createSprint', { title: 'Next', startsOn: '2026-11-01', endsOn: '2026-11-14' })
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      title: 'Next',
+      starts_on: '2026-11-01',
+      ends_on: '2026-11-14',
+    })
+    page.vm.$emit('completeSprint', { number: 1, moveTo: 'backlog' })
+    await flushPromises()
+    expect(calls.some((c) => c.url === `${BOARDS}/1/sprints/1/complete?move_to=backlog`)).toBe(true)
+    page.vm.$emit('deleteSprint', { number: 1, moveTo: null })
+    page.vm.$emit('deleteSprint', { number: 2, moveTo: 3 })
+    await flushPromises()
+    expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.url)).toEqual([
+      `${BOARDS}/1/sprints/1`,
+    ])
+    page.vm.$emit('deleteSprint', { number: 2, moveTo: 3 })
+    await flushPromises()
+    expect(calls.filter((c) => c.method === 'DELETE').at(-1)?.url).toBe(
+      `${BOARDS}/1/sprints/2?move_to=3`,
+    )
+    expect(page.props('sprints')?.map((s) => s.number)).toEqual([3])
   })
 })

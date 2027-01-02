@@ -7,14 +7,28 @@ export interface BoardSource {
   get(): Promise<Wire['Board']>
   edit(body: Wire['UpdateBoard']): Promise<Wire['Board']>
   delete(): Promise<void>
-  /** `status` is a status id or `none`; `counts` cover the whole board whatever the filter. */
-  items(query: { status?: string; after?: string; limit?: number }): Promise<Wire['BoardItemPage']>
+  /** `status` is a status id or `none`; `sprint` a number, `current` or `none`, narrowing `counts` too. */
+  items(query: {
+    status?: string
+    sprint?: string
+    after?: string
+    limit?: number
+  }): Promise<Wire['BoardItemPage']>
   put(repo: string, issue: number, status: number | null): Promise<Wire['BoardItem']>
   remove(repo: string, issue: number): Promise<void>
   addStatus(name: string): Promise<Wire['Board']>
   updateStatus(id: number, body: Wire['UpdateBoardStatus']): Promise<Wire['Board']>
   reorderStatuses(ids: number[]): Promise<Wire['Board']>
   deleteStatus(id: number, moveTo: number | null): Promise<Wire['Board']>
+  sprints(): Promise<Wire['SprintList']>
+  createSprint(body: Wire['CreateSprint']): Promise<Wire['Sprint']>
+  editSprint(sprint: number, body: Wire['UpdateSprint']): Promise<Wire['Sprint']>
+  startSprint(sprint: number): Promise<Wire['Sprint']>
+  /** `moveTo` is a sprint number or `backlog`, taking the open issues. */
+  completeSprint(sprint: number, moveTo: string): Promise<Wire['Sprint']>
+  deleteSprint(sprint: number, moveTo?: string): Promise<void>
+  addToSprint(sprint: number, repo: string, issue: number): Promise<Wire['BoardItem']>
+  removeFromSprint(sprint: number, repo: string, issue: number): Promise<void>
 }
 
 /** The requests of an organization's board settings. */

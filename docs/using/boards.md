@@ -1,6 +1,6 @@
 ---
 title: 'Organization boards'
-description: 'Creating, editing and deleting boards, moving issues between statuses, closing statuses and board settings.'
+description: 'Creating, editing and deleting boards, moving issues between statuses, sprints, closing statuses and board settings.'
 audience: user
 ---
 
@@ -31,6 +31,17 @@ Statuses**. Removing one asks where its issues go.
 
 A status can be set to close issues, with a close reason. Moving an issue into it closes the issue, and moving it out
 reopens it.
+
+## Sprints
+
+Whoever manages a board creates a sprint (title, first and last day), starts it, completes it, edits or deletes it. One
+sprint runs on a board at a time, and only starting it by hand starts it. Completing a sprint, or deleting one that is not
+completed, asks where its open issues go: another sprint or the backlog.
+
+The sprint list above the columns shows all issues, the running sprint, the backlog (issues in no planned or running
+sprint) or one sprint; the choice is kept in the page's address. A card's menu puts an issue in a sprint or takes it out,
+and **Add Issue** can choose a sprint for a new one. A completed sprint lists what it held and marks the issues carried
+over. Sprints need a server that has them.
 
 ## Board settings
 

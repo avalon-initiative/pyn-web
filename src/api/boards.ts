@@ -25,6 +25,10 @@ export function orgBoard(org: string, number: number): BoardSource {
   const at = { params: { path } }
   const issue = (repo: string, n: number) => ({ params: { path: { ...path, repo, issue: n } } })
   const status = (id: number) => ({ ...path, status: id })
+  const sprint = (s: number) => ({ params: { path: { ...path, sprint: s } } })
+  const held = (s: number, repo: string, n: number) => ({
+    params: { path: { ...path, sprint: s, repo, issue: n } },
+  })
   return {
     get: () => call(api.GET('/v1/orgs/{org}/boards/{number}', at)),
     edit: (body) => call(api.PATCH('/v1/orgs/{org}/boards/{number}', { ...at, body })),
@@ -59,6 +63,39 @@ export function orgBoard(org: string, number: number): BoardSource {
             query: { move_to: moveTo === null ? 'none' : String(moveTo) },
           },
         }),
+      ),
+    sprints: () => call(api.GET('/v1/orgs/{org}/boards/{number}/sprints', at)),
+    createSprint: (body) =>
+      call(api.POST('/v1/orgs/{org}/boards/{number}/sprints', { ...at, body })),
+    editSprint: (s, body) =>
+      call(api.PATCH('/v1/orgs/{org}/boards/{number}/sprints/{sprint}', { ...sprint(s), body })),
+    startSprint: (s) =>
+      call(api.POST('/v1/orgs/{org}/boards/{number}/sprints/{sprint}/start', sprint(s))),
+    completeSprint: (s, moveTo) =>
+      call(
+        api.POST('/v1/orgs/{org}/boards/{number}/sprints/{sprint}/complete', {
+          params: { path: { ...path, sprint: s }, query: { move_to: moveTo } },
+        }),
+      ),
+    deleteSprint: (s, moveTo) =>
+      call(
+        api.DELETE('/v1/orgs/{org}/boards/{number}/sprints/{sprint}', {
+          params: { path: { ...path, sprint: s }, query: { move_to: moveTo } },
+        }),
+      ),
+    addToSprint: (s, repo, n) =>
+      call(
+        api.PUT(
+          '/v1/orgs/{org}/boards/{number}/sprints/{sprint}/items/{repo}/{issue}',
+          held(s, repo, n),
+        ),
+      ),
+    removeFromSprint: (s, repo, n) =>
+      call(
+        api.DELETE(
+          '/v1/orgs/{org}/boards/{number}/sprints/{sprint}/items/{repo}/{issue}',
+          held(s, repo, n),
+        ),
       ),
   }
 }

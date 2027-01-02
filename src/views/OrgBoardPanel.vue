@@ -6,25 +6,27 @@ import {
   isOrgOwner,
   orgPath,
 } from '@avalon-initiative/pyn-common-ui'
-import type { TeamInfo } from '@avalon-initiative/pyn-common-ui'
+import type { SprintFilter, TeamInfo } from '@avalon-initiative/pyn-common-ui'
 import { computed, inject, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { getBoardSettings, orgBoard, setBoardSettings } from '../api/boards'
 import { listTeams } from '../api/teams'
 import { toBoard, useBoard, useBoardSettings } from '../state/board.state'
 import { orgKey } from '../state/context.state'
 import { canWrite } from '../state/freeze.state'
+import { sprintFilterOf } from '../state/sprint.state'
 
 // Mounted anew for each board.
 const props = defineProps<{ org: string; number: number }>()
 
 const { org: owning, frozen } = inject(orgKey)!
 const router = useRouter()
+const route = useRoute()
 const teams = ref<TeamInfo[]>([])
 const managing = ref(false)
 const editing = ref(false)
 const configuring = ref(false)
-const state = useBoard(orgBoard(props.org, props.number))
+const state = useBoard(orgBoard(props.org, props.number), () => sprintFilterOf(route.query.sprint))
 const { board, columns, busy, errors } = state
 const shown = computed(() => board.value && toBoard(board.value, props.org, teams.value))
 const canManage = computed(() => canWrite(board.value?.can_manage ?? false, frozen.value))
@@ -34,6 +36,11 @@ const automations = useBoardSettings({
   set: (body) => setBoardSettings(props.org, body),
 })
 const canManageSettings = computed(() => canWrite(isOrgOwner(owning.value), frozen.value))
+
+const showSprint = (next: SprintFilter) =>
+  router.replace({
+    query: { ...route.query, sprint: next === 'all' ? undefined : String(next) },
+  })
 
 const destroy = async () => {
   if (await state.delete()) await router.push(orgPath(props.org, 'boards'))
@@ -73,6 +80,17 @@ void listTeams(props.org)
     :title-error="errors.title.value || undefined"
     :description-error="errors.description.value || undefined"
     :delete-error="errors.delete.value || undefined"
+    :sprint="state.sprint.value"
+    :sprints="state.sprints.value"
+    :sprints-error="state.sprintsError.value || undefined"
+    :sprint-busy="state.sprintBusy.value"
+    :sprint-create-error="errors.sprintCreate.value || undefined"
+    :sprint-edit-error="errors.sprintEdit.value || undefined"
+    :sprint-start-error="errors.sprintStart.value || undefined"
+    :sprint-complete-error="errors.sprintComplete.value || undefined"
+    :sprint-delete-error="errors.sprintDelete.value || undefined"
+    :add-to-sprint-error="errors.addToSprint.value || undefined"
+    :remove-from-sprint-error="errors.removeFromSprint.value || undefined"
     :can-manage-settings="canManageSettings"
     :settings="automations.settings.value"
     :settings-error="automations.error.value || undefined"
@@ -80,6 +98,14 @@ void listTeams(props.org)
     @move="state.move"
     @remove="state.remove"
     @load-more="state.more"
+    @update:sprint="showSprint"
+    @add-to-sprint="state.addToSprint"
+    @remove-from-sprint="state.removeFromSprint"
+    @create-sprint="state.createSprint"
+    @edit-sprint="state.editSprint"
+    @start-sprint="state.startSprint"
+    @complete-sprint="state.completeSprint"
+    @delete-sprint="state.deleteSprint"
     @add-status="state.addStatus"
     @rename-status="state.renameStatus"
     @reorder-statuses="state.reorderStatuses"
